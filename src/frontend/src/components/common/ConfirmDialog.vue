@@ -6,7 +6,6 @@
 -->
 <script setup lang="ts">
 import {
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -69,20 +68,31 @@ const { open, state, confirm, cancel, onOpenChange } = useConfirmDialogState();
                 {{ state.cancelText }}
               </button>
             </AlertDialogCancel>
-            <AlertDialogAction as-child>
-              <button
-                type="button"
-                class="flex-1 sm:flex-none"
-                :class="
-                  state.variant === 'danger'
-                    ? 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-danger px-4 py-2.5 text-sm font-medium text-white pressable hover:opacity-90'
-                    : 'btn-primary'
-                "
-                @click="confirm"
-              >
-                {{ state.confirmText }}
-              </button>
-            </AlertDialogAction>
+            <!--
+              确认按钮刻意不用 AlertDialogAction。
+
+              AlertDialogAction 内部是 DialogClose，自带 onClick → onOpenChange(false)；
+              而 as-child 的 props 合并顺序是 [reka 的关闭, 子按钮自己的 @click]
+              （reka-ui Primitive/Slot.ts：mergeProps(attrs, child.props)）。
+              于是点击时先关闭 → settle(false) 把 Promise 结算成 false 并清空 resolver，
+              后面的 confirm() 就变成空操作 —— 所有 await confirmAction() 的操作
+              （删除板块 / 删帖 / 退出板块 / 转让 …）都会被静默取消。
+
+              改用普通按钮：由 settle() 自己写 open = false 关弹窗，
+              取消按钮仍用 AlertDialogCancel（它还负责弹窗打开时的初始焦点）。
+            -->
+            <button
+              type="button"
+              class="flex-1 sm:flex-none"
+              :class="
+                state.variant === 'danger'
+                  ? 'inline-flex items-center justify-center gap-1.5 rounded-lg bg-danger px-4 py-2.5 text-sm font-medium text-white pressable hover:opacity-90'
+                  : 'btn-primary'
+              "
+              @click="confirm"
+            >
+              {{ state.confirmText }}
+            </button>
           </div>
         </div>
       </AlertDialogContent>

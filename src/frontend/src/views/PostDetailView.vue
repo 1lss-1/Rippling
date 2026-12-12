@@ -4,7 +4,7 @@
   改造亮点：
     - 去除正文、评论区与输入框的双层卡片套娃
     - 主标题 20px–22px/30px font-bold，正文 15px / 1.7 阅读行高
-    - 置顶 / 编辑 / 删除 / 复制链接收口至 AppDropdown（reka-ui DropdownMenu）
+    - 置顶 / 编辑 / 删除 / 复制链接 / 举报收口至 AppDropdown（reka-ui DropdownMenu）
     - 删除二次确认接入 ConfirmDialog（reka-ui AlertDialog）
     - 吸底评论框改为中栏内 sticky bottom-0，桌面端完美贴合 660px 中栏宽度
     - 保留 data-tour="post-actions" 与 ImageLightbox 大图查看
@@ -127,6 +127,15 @@ const moreMenuItems = computed<DropdownItem[]>(() => {
   const list: DropdownItem[] = [
     { key: "share", label: "复制链接", icon: "copy" },
   ];
+  // 举报：自己的帖子不需要举报入口
+  if (!isAuthor.value) {
+    list.push({
+      key: "report",
+      label: "举报帖子",
+      icon: "flag",
+      separatorBefore: true,
+    });
+  }
   if (canPin.value) {
     list.push({
       key: "pin",
@@ -330,8 +339,17 @@ async function copyShareLink(): Promise<void> {
   }
 }
 
+/** 举报帖子：跳转工单创建页并预填目标（未登录由路由守卫带回登录页） */
+function goReport(): void {
+  void router.push({
+    path: "/ticket/create",
+    query: { type: "report", targetType: "post", targetId: postId },
+  });
+}
+
 function onSelectMenu(key: string): void {
   if (key === "share") void copyShareLink();
+  else if (key === "report") goReport();
   else if (key === "pin") void onTogglePin();
   else if (key === "edit") startEdit();
   else if (key === "delete") void onDelete();

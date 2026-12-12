@@ -61,6 +61,7 @@ import {
   PERM_CREATE_VOTE,
   MASK_VIEW_SITE,
   MASK_SUBMIT_TIMELINE,
+  MASK_SET_NAME_BADGE,
   MASK_MANAGE_BLOCK,
   DEFAULT_USER_PERMISSIONS,
 } from "../shared/permissions";
@@ -322,7 +323,12 @@ async function handleAppeal(
   return "已批准，恢复默认权限";
 }
 
-/** 认证：approve 添加 submit_timeline 权限 + 昵称改浅蓝 */
+/**
+ * 认证：approve 添加 submit_timeline + set_name_badge 权限 + 昵称改浅蓝
+ *
+ * - submit_timeline：可提交大事记，同时也是「认证用户」等级（蓝色昵称）的判定依据
+ * - set_name_badge：可设置名字牌子（ROLE_VERIFIED 的语义，认证用户的标识）
+ */
 async function handleVerification(
   db: D1Database,
   ticket: TicketInfo,
@@ -334,7 +340,11 @@ async function handleVerification(
   }
 
   const current = (await getUserPermissions(db, ticket.submittedBy)) ?? 0n;
-  await setUserPermissionsDirect(db, ticket.submittedBy, current | MASK_SUBMIT_TIMELINE);
+  await setUserPermissionsDirect(
+    db,
+    ticket.submittedBy,
+    current | MASK_SUBMIT_TIMELINE | MASK_SET_NAME_BADGE
+  );
   await updateUserNameColor(db, ticket.submittedBy, VERIFIED_NAME_COLOR);
 
   return "已批准，认证通过";
@@ -457,8 +467,12 @@ ticketRoutes.post("/", async (c) => {
   }
 
   // 提交权限检查（无权限 = 404）
+  //
+  // 申诉例外：封禁会把权限压到只剩 view_site，如果照常校验权限位，
+  // 被封禁用户反而无法申诉（申诉入口形同虚设）。所以申诉只要求已登录，
+  // 是否通过仍由管理员在工单详情页审核。
   const permBit = TICKET_TYPE_PERMISSIONS[type];
-  if (permBit !== null && !can(user as CurrentUser, permBit)) {
+  if (type !== "appeal" && permBit !== null && !can(user as CurrentUser, permBit)) {
     return errorResponse(c, NOT_FOUND);
   }
 
@@ -535,6 +549,13 @@ ticketRoutes.get("/my", async (c) => {
 
 // ------------------------------------------------------------
 //  GET /my-verification  — 我的认证工单状态
+//
+//  前端按 pending / approved / rejected 三态展示「申请认证」入口，
+//  这里把库里原始的 open / closed 状态映射过去：
+//    open / processing → pending
+//    closed + 结果以「已批准」开头 → approved
+//    其余 closed → rejected
+//  与 /api/timeline/my 的审核状态映射保持一致。
 // ------------------------------------------------------------
 
 ticketRoutes.get("/my-verification", async (c) => {
@@ -550,9 +571,16 @@ ticketRoutes.get("/my-verification", async (c) => {
     });
   }
 
+  const status =
+    ticket.status === "open" || ticket.status === "processing"
+      ? "pending"
+      : ticket.result?.startsWith("已批准")
+        ? "approved"
+        : "rejected";
+
   return c.json({
     success: true,
-    data: { exists: true, status: ticket.status, ticketId: ticket.id },
+    data: { exists: true, status, ticketId: ticket.id },
   });
 });
 

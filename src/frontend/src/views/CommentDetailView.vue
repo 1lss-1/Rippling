@@ -148,6 +148,14 @@ async function onDelete(): Promise<void> {
   }
 }
 
+/** 举报评论：跳转工单创建页并预填目标（未登录由路由守卫带回登录页） */
+function goReport(): void {
+  void router.push({
+    path: "/ticket/create",
+    query: { type: "report", targetType: "comment", targetId: commentId },
+  });
+}
+
 function openChainNode(node: PostInfo): void {
   if (!node.parentId) {
     void router.push({ name: "post-detail", params: { id: node.id } });
@@ -245,6 +253,16 @@ onMounted(load);
             >
               <AppSvgIcon name="thumbUp" :size="15" />
               {{ formatNumber(likeCount) }}
+            </button>
+
+            <button
+              v-if="!canDelete"
+              type="button"
+              class="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-ink-muted hover:bg-danger-soft hover:text-danger pressable"
+              @click="goReport"
+            >
+              <AppSvgIcon name="flag" :size="14" />
+              举报
             </button>
 
             <button

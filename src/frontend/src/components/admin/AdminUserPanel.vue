@@ -2,13 +2,16 @@
   管理面板 — 用户管理子面板（Elk 紧凑分割行 + AppDialog 弹窗 + ConfirmDialog 确认）
 -->
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import FeedSkeleton from "../common/FeedSkeleton.vue";
 import EmptyState from "../common/EmptyState.vue";
 import ErrorState from "../common/ErrorState.vue";
 import AppDialog from "../common/AppDialog.vue";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
+import SitePermissionEditor from "./SitePermissionEditor.vue";
 import { useConfirm } from "../../composables/useConfirm";
+import { useAuthStore } from "../../stores/auth";
+import { PERM_ACCESS_ADMIN_PANEL } from "../../utils/permission";
 import {
   listUsersForAdmin,
   getAdminUser,
@@ -23,6 +26,7 @@ import type { AdminUserInfo } from "../../types";
 const props = defineProps<{ canManage: boolean }>();
 
 const { confirm } = useConfirm();
+const auth = useAuthStore();
 
 const PAGE_SIZE = 20;
 const BANNED_MASK = "1";
@@ -43,8 +47,11 @@ const detailLoading = shallowRef(false);
 /** 权限编辑弹窗 */
 const permOpen = shallowRef(false);
 const permUser = ref<AdminUserInfo | null>(null);
-const permInput = shallowRef("");
 const permSaving = shallowRef(false);
+/** 正在编辑自己的权限：禁止移除管理面板入口，避免把自己锁在面板外 */
+const permIsSelf = computed(
+  () => Boolean(permUser.value && auth.userId === permUser.value.id)
+);
 
 function statusOf(user: AdminUserInfo): { label: string; cls: string } {
   if (user.isDeactivated) {
@@ -113,20 +120,39 @@ async function openDetail(user: AdminUserInfo): Promise<void> {
 
 function openPermEditor(user: AdminUserInfo): void {
   permUser.value = user;
-  permInput.value = user.permissions;
   permOpen.value = true;
 }
 
-async function submitPermissions(): Promise<void> {
+/**
+ * 保存权限（SitePermissionEditor 产出十进制字符串）
+ *
+ * 前端再兜一道底：即便是高级输入，也不允许移除自己的管理面板入口。
+ */
+async function applyPermissions(permissions: string): Promise<void> {
   if (!permUser.value || permSaving.value) return;
-  const raw = permInput.value.trim();
-  if (!/^\d+$/.test(raw)) {
+
+  let mask: bigint;
+  try {
+    mask = BigInt(permissions);
+  } catch {
     showToast("权限掩码须为非负十进制整数", "error");
     return;
   }
+  if (mask < 0n) {
+    showToast("权限掩码须为非负十进制整数", "error");
+    return;
+  }
+  if (
+    permIsSelf.value &&
+    (mask & (1n << BigInt(PERM_ACCESS_ADMIN_PANEL))) === 0n
+  ) {
+    showToast("不能移除自己的管理面板权限", "error");
+    return;
+  }
+
   permSaving.value = true;
   try {
-    await setUserPermissions(permUser.value.id, BigInt(raw).toString());
+    await setUserPermissions(permUser.value.id, mask.toString());
     showToast("权限已更新", "success");
     permOpen.value = false;
     permUser.value = null;
@@ -367,48 +393,14 @@ onUnmounted(() => {
       </template>
     </AppDialog>
 
-    <!-- 权限编辑弹窗（AppDialog） -->
-    <AppDialog
+    <!-- 权限编辑弹窗（分组开关 + 高级十进制输入） -->
+    <SitePermissionEditor
       v-model:open="permOpen"
-      :title="permUser ? `修改权限 · ${permUser.username}` : '修改权限'"
-      description="输入十进制权限掩码（后端以 BigInt 校验保存）"
-      size="sm"
-      :dismissible="!permSaving"
-    >
-      <form id="admin-perm-form" @submit.prevent="submitPermissions">
-        <label for="admin-perm-input" class="sr-only">十进制权限掩码</label>
-        <input
-          id="admin-perm-input"
-          v-model="permInput"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          spellcheck="false"
-          class="input-base font-mono"
-          placeholder="例如 274877906943…"
-        />
-      </form>
-
-      <template #footer>
-        <div class="flex gap-2.5">
-          <button
-            type="button"
-            class="btn-secondary flex-1"
-            :disabled="permSaving"
-            @click="permOpen = false"
-          >
-            取消
-          </button>
-          <button
-            type="submit"
-            form="admin-perm-form"
-            class="btn-primary flex-1"
-            :disabled="permSaving"
-          >
-            {{ permSaving ? "保存中…" : "保存" }}
-          </button>
-        </div>
-      </template>
-    </AppDialog>
+      :username="permUser?.username ?? ''"
+      :permissions="permUser?.permissions ?? '0'"
+      :saving="permSaving"
+      :is-self="permIsSelf"
+      @save="applyPermissions"
+    />
   </div>
 </template>

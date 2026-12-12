@@ -113,6 +113,14 @@ async function onDelete(): Promise<void> {
   }
 }
 
+/** 举报评论：跳转工单创建页并预填目标（未登录由路由守卫带回登录页） */
+function goReport(): void {
+  void router.push({
+    path: "/ticket/create",
+    query: { type: "report", targetType: "comment", targetId: props.comment.id },
+  });
+}
+
 function openCommentDetail(): void {
   void router.push({ name: "comment-detail", params: { id: props.comment.id } });
 }
@@ -195,6 +203,16 @@ function openCommentDetail(): void {
       >
         <AppSvgIcon name="comment" :size="13" />
         回复
+      </button>
+
+      <button
+        v-if="!canDelete"
+        type="button"
+        class="inline-flex items-center gap-1 hover:text-danger pressable"
+        @click="goReport"
+      >
+        <AppSvgIcon name="flag" :size="13" />
+        举报
       </button>
 
       <button

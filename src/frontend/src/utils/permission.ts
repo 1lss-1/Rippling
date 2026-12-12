@@ -49,6 +49,87 @@ export const PERM_VIEW_ADMIN_LOG = 35;
 export const PERM_UPLOAD_IMAGE = 36;
 export const PERM_CREATE_VOTE = 37;
 
+/** 全部 38 个站点权限位全开（0-37 位全 1，与后端 ALL_PERMISSIONS_MASK 一致） */
+export const ALL_SITE_PERMISSION_MASK = (1n << 38n) - 1n;
+
+/** 站点权限位元信息（用于权限编辑弹窗展示） */
+export interface SitePermissionItem {
+  bit: number;
+  label: string;
+  /** 风险或后果提示（仅高危权限需要） */
+  hint?: string;
+}
+
+/** 站点权限分组（顺序即弹窗展示顺序，覆盖全部 0-37 位） */
+export const SITE_PERMISSION_GROUPS: {
+  key: string;
+  label: string;
+  items: SitePermissionItem[];
+}[] = [
+  {
+    key: "visit",
+    label: "访问与浏览",
+    items: [
+      { bit: PERM_VIEW_SITE, label: "进入站点", hint: "关闭后该用户将无法进入站点" },
+      { bit: PERM_VIEW_POST, label: "查看帖子" },
+      { bit: PERM_VIEW_TIMELINE, label: "查看大事记" },
+      { bit: PERM_VIEW_CONFESSION, label: "查看表白墙" },
+      { bit: PERM_VIEW_QUESTION_BOX, label: "查看提问箱" },
+    ],
+  },
+  {
+    key: "content",
+    label: "内容发布",
+    items: [
+      { bit: PERM_CREATE_POST, label: "发帖" },
+      { bit: PERM_COMMENT, label: "评论" },
+      { bit: PERM_LIKE, label: "点赞" },
+      { bit: PERM_EDIT_OWN_POST, label: "编辑自己的帖子" },
+      { bit: PERM_DELETE_OWN_POST, label: "删除自己的帖子" },
+      { bit: PERM_CREATE_CONFESSION, label: "发布表白墙" },
+      { bit: PERM_SUBMIT_TIMELINE, label: "提交大事记" },
+      { bit: PERM_UPLOAD_IMAGE, label: "发布图片" },
+      { bit: PERM_CREATE_VOTE, label: "创建投票" },
+    ],
+  },
+  {
+    key: "account",
+    label: "账号与社交",
+    items: [
+      { bit: PERM_MODIFY_OWN_USERNAME, label: "修改用户名" },
+      { bit: PERM_SET_NAME_BADGE, label: "设置昵称徽章" },
+      { bit: PERM_MODIFY_PASSWORD, label: "修改密码" },
+      { bit: PERM_FOLLOW_USER, label: "关注他人" },
+      { bit: PERM_ENABLE_QUESTION_BOX, label: "启用提问箱" },
+      { bit: PERM_ASK_QUESTION, label: "向提问箱提问" },
+      { bit: PERM_SUBMIT_VERIFICATION, label: "提交认证" },
+      { bit: PERM_SUBMIT_PERMISSION_REQUEST, label: "提交权限申请" },
+      { bit: PERM_SUBMIT_REPORT, label: "提交举报" },
+      { bit: PERM_SUBMIT_APPEAL, label: "提交申诉" },
+      { bit: PERM_SUBMIT_BLOCK_CREATE, label: "提交创建板块申请" },
+    ],
+  },
+  {
+    key: "admin",
+    label: "站点管理",
+    items: [
+      { bit: PERM_ACCESS_ADMIN_PANEL, label: "进入管理面板", hint: "管理面板入口" },
+      { bit: PERM_EDIT_OTHERS_POST, label: "编辑他人帖子" },
+      { bit: PERM_DELETE_OTHERS_POST, label: "删除他人帖子" },
+      { bit: PERM_PIN_POST, label: "置顶帖子" },
+      { bit: PERM_REVIEW_TIMELINE, label: "审核大事记" },
+      { bit: PERM_MANAGE_BLOCK, label: "全站板块管理" },
+      { bit: PERM_VIEW_TICKET, label: "查看工单" },
+      { bit: PERM_HANDLE_TICKET, label: "处理工单" },
+      { bit: PERM_VIEW_ANONYMOUS_IDENTITY, label: "查看匿名身份" },
+      { bit: PERM_VIEW_ADMIN_LOG, label: "查看管理日志" },
+      { bit: PERM_VIEW_DATABASE, label: "查看数据库", hint: "可读取全站数据" },
+      { bit: PERM_EDIT_DATABASE, label: "执行 SQL", hint: "高危：可直接操作数据库" },
+      { bit: PERM_EDIT_OTHERS_PERMISSION, label: "编辑他人权限", hint: "可修改其他用户权限" },
+    ],
+  },
+];
+
 // ============================================================
 //  板块权限位（0-14），与后端 shared/permissions.ts 一致
 // ============================================================

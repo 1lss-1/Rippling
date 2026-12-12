@@ -38,6 +38,20 @@ const APPS = [
     warm: false,
   },
   {
+    name: "申请权限",
+    icon: "lock",
+    to: "/ticket/create?type=permission_request",
+    note: "申请上传图片、创建投票等权限",
+    warm: false,
+  },
+  {
+    name: "申诉",
+    icon: "alertTriangle",
+    to: "/ticket/create?type=appeal",
+    note: "对处罚或处理结果有异议时提交",
+    warm: false,
+  },
+  {
     name: "我的工单",
     icon: "file",
     to: "/tickets",

@@ -857,8 +857,11 @@ export type PinPostResult =
  *   - 非板块帖：全站 pin_post 权限
  *   - 板块帖：block_pin_post 板块权限；锁定板块禁止（除非 manage_block）
  *
+ * 只接受顶级帖（parentId 为空）且未归档的帖子：置顶区按这两条过滤，
+ * 接受评论 / 归档帖会得到"成功但永远看不到"的假象。
+ *
  * @returns { ok: true, pinned } 表示切换后的状态；
- *          { ok: false } 表示无权限或帖子不存在（两种情况都不改动数据）
+ *          { ok: false } 表示无权限、帖子不存在、是评论或已归档（都不改动数据）
  */
 export async function pinPost(
   db: D1Database,
@@ -868,11 +871,24 @@ export async function pinPost(
   if (!user) return { ok: false, reason: "forbidden" };
 
   const post = await db
-    .prepare("SELECT id, isPinned, blockId FROM post WHERE id = ? AND isDeleted = 0")
+    .prepare(
+      "SELECT id, isPinned, blockId, parentId, isArchived FROM post WHERE id = ? AND isDeleted = 0"
+    )
     .bind(id)
-    .first<{ id: string; isPinned: number; blockId: string | null }>();
+    .first<{
+      id: string;
+      isPinned: number;
+      blockId: string | null;
+      parentId: string | null;
+      isArchived: number;
+    }>();
 
   if (!post) return { ok: false, reason: "not_found" };
+
+  // 评论与已归档帖子不参与置顶：置顶区只收顶级帖、且过滤 isArchived = 0，
+  // 允许它们置顶等于返回"成功"却永远看不到（docs/pinning.md 里那类最难查的 bug）。
+  // 与"不存在 / 无权限"同样回 404，不额外暴露帖子状态。
+  if (post.parentId || post.isArchived) return { ok: false, reason: "not_found" };
 
   if (post.blockId) {
     // 板块帖：锁定检查 + block_pin_post 权限（manage_block 绕过）

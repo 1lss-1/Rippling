@@ -120,12 +120,21 @@ npx wrangler login
 浏览器会打开 Cloudflare 授权页面。授权完成后执行：
 
 ```bash
-npx wrangler d1 migrations apply rippling --remote
+npm run db:migrate
 ```
 
-如果你的数据库不叫 `rippling`，把命令最后的名称换成你的数据库名称。
+它等价于 `npx wrangler d1 migrations apply rdfzsz --remote --config wrangler.worker.jsonc`，
+库名和配置文件都已写死在脚本里，不需要手改。想先确认还有哪些没应用：
 
-看到 `Applied 001_initial_schema.sql`、`Applied 002_indexes.sql` 和 `003_question_box_owner_index.sql` 之类的成功提示，才算完成。
+```bash
+npm run db:list
+```
+
+看到 `Applied 001_initial_schema.sql`、`002_indexes.sql`、`003_question_box_owner_index.sql`
+之类的成功提示，才算完成。
+
+> 如果你的 D1 库不叫 `rdfzsz`，把 `package.json` 里 `db:list` / `db:migrate` 两处的库名
+> 和 `wrangler.worker.jsonc` 的 `database_name` 一起改掉，别只改一处。
 
 如果不想安装 Wrangler，也可以在 D1 的 SQL Console 中按顺序执行 `migrations/001_initial_schema.sql`、`migrations/002_indexes.sql`、`migrations/003_question_box_owner_index.sql`。
 
@@ -158,9 +167,46 @@ npx wrangler d1 migrations apply rippling --remote
 
 其中 `ENCRYPTION_KEY` 必须和 Cloudflare Worker 中的值完全一致。API Token 只授予所需 Cloudflare 账户的 D1 编辑权限，不要使用全权限 Token。
 
+> **`D1_DATABASE_ID` 要填 `rdfzsz` 的 database_id**（也就是 `wrangler.worker.jsonc` 里
+> `d1_databases[0].database_id`），不是旧版 `rippling-test` 那个 id。填错的话归档脚本会去改另一个库，
+> 站点上完全看不出变化。
+>
+> 保留天数默认 30 天，由 workflow 的 `ARCHIVE_DAYS` 决定；仓库 **Settings → Secrets and variables →
+> Actions → Variables** 里加一个 `ARCHIVE_DAYS` 就能改。管理面板里的「自动归档天数」不影响定时任务。
+
 ## 10. 部署完成后的日常更新
 
-以后修改代码只需要：
+日常只有两条命令，都在仓库根目录执行：
+
+```bash
+npm run db:migrate   # 只有本次改动带了 migrations/*.sql 才需要
+npm run deploy
+```
+
+`npm run deploy` 做三件事：
+
+1. `npm run typecheck` —— 类型检查，不通过就不往下走；
+2. `npm run build` —— `src/frontend` 构建前端到 `public/`，并把 `archive/` 复制到 `public/archive/`；
+3. `wrangler deploy --config wrangler.worker.jsonc` —— 上传到 Worker `rdfzsz-demo`。
+
+它**不会碰数据库**。数据库的改动要单独应用：
+
+```bash
+npm run db:list      # 先看线上库还有哪几条迁移没执行（只读，安全）
+npm run db:migrate   # 再应用，等价于：
+                     # wrangler d1 migrations apply rdfzsz --remote --config wrangler.worker.jsonc
+```
+
+**数据库迁移不会因为网站重新部署而自动执行**——部署只上传代码和静态资源，迁移才会改 D1
+里的表结构。只部署不迁移，新代码一旦用到新的表或列，就会报 `no such table` /
+`no such column`。顺序上建议「先迁移，再部署」。
+
+> 注意库名和配置文件必须成对出现：线上是 Worker `rdfzsz-demo` + D1 `rdfzsz`，
+> 配置是 `wrangler.worker.jsonc`。仓库里那份 `wrangler.pages.legacy.toml` 是旧版 Pages
+> 配置（`rippling-test` 测试库），已停用——所以不要跑不带 `--config` 的 wrangler 命令，
+> 那会打到错误的库上。
+
+推送代码到 GitHub 只是备份，**不会让线上更新**：
 
 ```bash
 git add .
@@ -168,13 +214,7 @@ git commit -m "更新网站"
 git push origin main
 ```
 
-重新构建并部署 Worker。若新增了数据库迁移，必须先执行：
-
-```bash
-npx wrangler d1 migrations apply rippling --remote
-```
-
-数据库迁移不会因为网站重新部署而自动执行。
+线上只有你执行了 `npm run deploy` 才会变。先在本地验证可以 `npm run dev`。
 
 ## 常见问题
 
@@ -192,15 +232,22 @@ npx wrangler d1 migrations apply rippling --remote
 
 ### 修改变量后没有效果
 
-环境变量和绑定修改后必须在 Cloudflare 的 **Deployments** 中点击 **Retry deployment**。
+- 用 `npx wrangler secret put <NAME> --config wrangler.worker.jsonc` 写入的 secret 立即生效；
+- 改 `wrangler.worker.jsonc` 里的绑定或环境变量后，要重新 `npm run deploy`；
+- 前端有 Service Worker（`public/sw.js`），改完记得 `Ctrl+F5` 强刷，必要时在
+  DevTools → Application → Service Workers 里 Unregister。
 
-### 想使用 Worker CLI 部署
+### `npm run dev` 起不来，报 workerd 错误
 
-当前 `main` 已经使用 Worker。部署时修改 `wrangler.worker.jsonc` 中的 Worker 名称、D1 Database ID 和域名，然后执行：
+本项目用的是 wrangler 3，本地运行时（workerd）**不支持太新的 Node**。如果看到
+`std::terminate() called with no exception` 或 `The Workers runtime failed to start`，
+先用 `node --version` 看版本，换到 **Node 20 或 22 LTS** 再试（Node 26 上会直接崩）。
+
+### 本地调试与部署
+
+当前主版本只有一条部署路径，见第 10 章：
 
 ```bash
-npm run build
-npx wrangler deploy --config wrangler.worker.jsonc
+npm run dev      # 本地 Worker 运行时，不影响线上
+npm run deploy   # typecheck + build + wrangler deploy
 ```
-
-如果只想本地调试，可以执行 `npm run dev`；它会启动 Worker 本地运行时和静态资源。

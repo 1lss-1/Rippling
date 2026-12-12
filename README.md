@@ -60,7 +60,8 @@ cp .env.example .env
 ├── migrations/                # D1 数据库迁移
 ├── archive/                   # 归档数据
 ├── public/                    # 静态资源 & 构建输出
-├── wrangler.toml              # Cloudflare 配置
+├── wrangler.worker.jsonc      # Worker 部署配置（当前主版本，npm run deploy 用它）
+├── wrangler.pages.legacy.toml # 旧版 Pages 配置，已停用，别改回 wrangler.toml
 ├── package.json
 ├── tsconfig.json
 └── .env.example               # 敏感配置模板

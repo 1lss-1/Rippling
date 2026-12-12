@@ -2,7 +2,7 @@
   // 测试 Worker 的配置（独立于 Pages 的 wrangler.toml）
   // 用法：npx wrangler deploy --config wrangler.worker.jsonc
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "longgaobei-final",
+  "name": "rdfzsz-demo",
   "main": "src/worker.ts",
   "compatibility_date": "2025-07-18",
   "compatibility_flags": ["nodejs_compat"],
@@ -19,8 +19,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "longgao",
-      "database_id": "88689860-1a54-43ab-b1f7-47a2df08ca59"
+      "database_name": "rdfzsz",
+      "database_id": "a438650c-f968-4cca-96a4-39fcc36f7578"
     }
   ],
 
@@ -30,9 +30,7 @@
   // 自定义域名：workers.dev 在国内基本不可达（共享域名），用自己的域名才行
   // 这是 Custom Domain（不是普通 Route），Cloudflare 会自动建 DNS 记录并签发证书
   "routes": [
-    { "pattern": "longgaobei.618271.xyz", "custom_domain": true },
-    // 短地址：学生手打更省事，老站点公告里就指向它
-    { "pattern": "lg.618271.xyz", "custom_domain": true }
+    { "pattern": "rdfzsz.dpdns.org", "custom_domain": true }
   ],
 
   "observability": { "enabled": true }

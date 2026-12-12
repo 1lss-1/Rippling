@@ -5,9 +5,12 @@
   "description": "可部署的校园社区论坛系统",
   "license": "MIT",
   "scripts": {
-    "build": "node -e \"require('child_process').execSync('cp -r src/functions functions && cp -r src/auth src/config src/db src/middleware src/routes src/shared src/utils . && cd src/frontend && npm install && npm run build', { stdio: 'inherit' })\"",
+    "build": "node scripts/build.mjs",
     "dev": "wrangler dev --config wrangler.worker.jsonc --local",
-    "deploy": "npm run build && wrangler deploy --config wrangler.worker.jsonc",
+    "deploy": "npm run typecheck && npm run build && wrangler deploy --config wrangler.worker.jsonc",
+    "db:list": "wrangler d1 migrations list rdfzsz --remote --config wrangler.worker.jsonc",
+    "db:migrate": "wrangler d1 migrations apply rdfzsz --remote --config wrangler.worker.jsonc",
+    "db:migrate:local": "wrangler d1 migrations apply rdfzsz --local --config wrangler.worker.jsonc",
     "typecheck": "tsc --noEmit",
     "setup:wizard": "node scripts/setup-wizard.mjs"
   },

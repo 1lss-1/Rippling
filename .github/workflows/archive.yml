@@ -39,7 +39,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
-          ARCHIVE_DAYS: "30"
+          ARCHIVE_DAYS: ${{ vars.ARCHIVE_DAYS || '30' }}
         run: npx tsx scripts/archive.ts
 
       - name: Commit and push archive files

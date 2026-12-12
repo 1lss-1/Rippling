@@ -99,7 +99,7 @@ Cloudflare 需要能访问到 Rippling 的源码。
 ├── src/                            # 全部源码（前端 + 后端 + 站点初始配置）
 ├── public/                         # 静态资源目录
 ├── package.json
-└── wrangler.toml
+└── wrangler.worker.jsonc           # Worker 部署配置（当前主版本）
 ```
 
 ---
@@ -208,14 +208,17 @@ Cloudflare 需要能访问到 Rippling 的源码。
 2. 将你的 GitHub 仓库克隆到本地：
    - 安装 [GitHub Desktop](https://desktop.github.com) 后克隆（图形界面，适合新手）；
    - 或在终端执行 `git clone 你的仓库地址`
-3. 用文本编辑器（如记事本、VS Code）打开仓库根目录的 `wrangler.toml`，
-   找到 `database_id = "待填写"`，把引号里的内容替换为第二章记录的 database_id，保存：
+3. 用文本编辑器（如记事本、VS Code）打开仓库根目录的 `wrangler.worker.jsonc`，
+   把 `d1_databases[0].database_id` 换成本章记录的 database_id，保存：
 
-   ```toml
-   [[d1_databases]]
-   binding = "DB"
-   database_name = "rippling"
-   database_id = "1a2b3c4d-5e6f-7890-abcd-ef1234567890"
+   ```jsonc
+   "d1_databases": [
+     {
+       "binding": "DB",
+       "database_name": "rdfzsz",
+       "database_id": "1a2b3c4d-5e6f-7890-abcd-ef1234567890"
+     }
+   ],
    ```
 
    > 建议把这行修改提交回 GitHub，方便以后本地调试（database_id 不是机密）。
@@ -232,11 +235,12 @@ Cloudflare 需要能访问到 Rippling 的源码。
 5. 执行迁移：
 
    ```powershell
-   wrangler d1 migrations apply rippling --remote
+   npm run db:migrate
+   # 等价于：npx wrangler d1 migrations apply rdfzsz --remote --config wrangler.worker.jsonc
    ```
 
    看到类似 `Applied 001_initial_schema.sql`、`Applied 002_indexes.sql`
-   的输出，说明两张迁移脚本都执行成功。
+   的输出，说明迁移脚本都执行成功。想先看还有哪些没应用，跑 `npm run db:list`（只读）。
 
 ### 方式 B：Cloudflare Dashboard Console（无需安装任何软件）
 
@@ -310,17 +314,34 @@ Cloudflare Dashboard 首页右侧边栏即显示 **Account ID**，直接复制�
 
 ---
 
-## 十一、重新部署
+## 十一、重新部署（Worker 版）
 
-日常更新网站非常简单：
+> 本节对应当前主版本（Worker + Static Assets）。前面第五章起的 Pages 流程属于旧版参考，
+> 线上 Worker 的行为以 `wrangler.worker.jsonc` 为准。
 
-1. 修改代码后，推送到 GitHub 仓库的 `main` 分支
-2. Cloudflare Pages 自动检测到变更并开始构建
-3. 在 Pages 项目 → **Deployments** 页面可以查看构建进度
-4. 构建完成后（约 2~5 分钟），刷新你的网址即可看到更新
+日常更新只有两条命令，都在仓库根目录执行：
 
-> 提示：修改了 `src/functions/` 下的后端代码后，构建命令会自动重新复制，
-> 无需额外操作。
+```bash
+npm run db:migrate   # 只有本次改动带了 migrations/*.sql 才需要
+npm run deploy
+```
+
+`npm run deploy` = `tsc --noEmit` → `npm run build` → `wrangler deploy --config wrangler.worker.jsonc`。
+部署目标由 `wrangler.worker.jsonc` 定义：Worker `rdfzsz-demo`、D1 `rdfzsz`、自定义域名 `rdfzsz.dpdns.org`。
+`npm run build` 除了构建前端到 `public/`，还会把仓库根的 `archive/` 复制到 `public/archive/`，
+否则归档查看器读不到加密文件（见常见问题 4）。
+
+数据库迁移独立于部署，不会因为重新部署而自动执行：
+
+```bash
+npm run db:list      # 查看线上 D1 还有哪些迁移未应用（只读，安全）
+npm run db:migrate   # 应用迁移（--remote 打到线上库）
+```
+
+**推送到 GitHub 不会自动上线**：仓库里只有一个 `archive.yml` workflow，它只负责每日归档并
+提交 `archive/` 目录，不做部署。要让线上生效，必须在你本地执行一次 `npm run deploy`。
+
+> 想本地先验证：`npm run dev`（wrangler 本地模式，不会动线上）。
 
 ---
 
@@ -348,8 +369,11 @@ Cloudflare Dashboard 首页右侧边栏即显示 **Account ID**，直接复制�
 **4. 归档文件无法在归档查看器中读取**
 
 - 确认归档 workflow 已成功运行（仓库 Actions 页面无红叉）
-- 确认 `archive/` 目录已随仓库推送，并作为静态资源部署
-- 确认 Pages 与 GitHub Actions 的 `ENCRYPTION_KEY` 完全一致（不一致会解密失败）
+- 确认 `archive/` 目录已随仓库推送，并且 `npm run build` 已把它复制进 `public/archive/`
+  （Worker 的静态资源目录是 `public/`，没复制进去访问 `/archive/...` 就是 404，
+  归档回退也会静默失效；`npm run deploy` 会自动跑构建，所以正常部署即可）
+- 确认 Worker 与 GitHub Actions 的 `ENCRYPTION_KEY` 完全一致（不一致会解密失败，且
+  `wrangler secret list` 可能显示空数组，别据此判断"没配密钥"）
 
 **5. 注册时提示学号格式错误**
 
@@ -377,7 +401,7 @@ Cloudflare Dashboard 首页右侧边栏即显示 **Account ID**，直接复制�
 | --- | --- |
 | 站点名称 | 显示在页面标题的站名 |
 | 学号格式正则 / 提示 | 控制注册时允许的学号格式 |
-| 归档天数 | 超过该天数的内容会被每日归档 |
+| 归档天数 | 超过该天数的内容会被每日归档（真正的阈值由归档 workflow 的 `ARCHIVE_DAYS` 决定，见第十章） |
 | 推荐流权重 | 点赞 / 评论 / 关注等对首页推荐分的影响系数 |
 | 主题配色 | 预设主题（light / dark / campus / warm）与自定义颜色 |
 | 默认权限 | 新用户注册时获得的权限（见管理面板用户管理） |
@@ -403,7 +427,7 @@ Cloudflare Dashboard 首页右侧边栏即显示 **Account ID**，直接复制�
 - 想让 json 重新生效，得先删掉数据库里的 `site_config` 那一行（等于重置配置，
   管理面板里没做这个按钮，一般不这么干）。
 
-### 2. 推代码更新：数据、密钥、绑定都不受影响
+### 2. 部署更新（`npm run deploy`）：数据、密钥、绑定都不受影响
 
 | 东西 | 存在哪 | 推代码会不会动它 |
 | --- | --- | --- |
@@ -418,11 +442,11 @@ Cloudflare Dashboard 首页右侧边栏即显示 **Account ID**，直接复制�
 必须先在本地执行一次，否则新代码查一个不存在的列会全线 500：
 
 ```bash
-wrangler d1 migrations apply rippling --remote
+npm run db:list      # 先看还有哪些没应用（只读）
+npm run db:migrate   # 再应用
 ```
 
-（把 `rippling` 换成你的数据库名。）当前仓库里的置顶修复**没有新增迁移**，
-直接推送即可。
+（脚本里写的是线上库 `rdfzsz` + `wrangler.worker.jsonc`。换库要同时改 `package.json` 和配置文件。）
 
 ### 关于"预览部署"
 
@@ -434,17 +458,24 @@ wrangler d1 migrations apply rippling --remote
   所以别在预览站点上删东西；
 - 预览站点平时用来"看界面对不对"，改完验证没问题再合并到 `main`。
 
-### 本地开发的一个坑
+### 本地开发的一个坑（旧 Pages 版）
 
-`wrangler.toml` 用的是 `[pages] pages_build_output_dir`，**wrangler 3 不认这个字段**。
-所以 `npm run dev` 已经改成 `wrangler pages dev public`（显式指定静态目录），
-wrangler 3 和 4 都能跑。如果本地起不来，先确认是不是用了旧命令。
+> 以下属于旧版 Pages 流程，配置文件已改名为 `wrangler.pages.legacy.toml`。
+> 当前 `npm run dev` 走的是 `wrangler dev --config wrangler.worker.jsonc --local`，与本节无关。
 
-另外 `wrangler.toml` 里的 `database_id` 是**上游作者自己的测试库**：
+`wrangler.pages.legacy.toml` 用的是 `[pages] pages_build_output_dir`，**wrangler 3 不认这个字段**，
+所以旧版构建曾经用 `wrangler pages dev public`（显式指定静态目录）绕开它。
+
+另外这份配置里的 `database_id` 是**上游作者自己的测试库**：
 
 - 走 GitHub 集成的构建不看它（用的是 Cloudflare 后台绑定的那个库）；
-- 只有手动 `npm run deploy` / `wrangler pages deploy` 才看它 ——
-  用这条路之前记得把 `wrangler.toml` 里的 id 换成自己的。
+- 只有手动 `wrangler pages deploy` 才看它 —— 用这条路之前记得把 id 换成自己的。
+
+**为什么改名**：wrangler 会自动发现名为 `wrangler.toml` 的配置。只要那份文件还叫这个名字，
+任何不带 `--config` 的命令（尤其是 `npx wrangler d1 migrations apply xxx --remote`）
+都会按它里面的测试库执行，很容易把迁移打到错的库上。现在的规则很简单：
+wrangler 命令一律通过 `npm run deploy` / `npm run db:list` / `npm run db:migrate` 调用，
+脚本里已经写死了 `--config wrangler.worker.jsonc` 和线上库 `rdfzsz`。
 
 ---
 
@@ -452,22 +483,29 @@ wrangler 3 和 4 都能跑。如果本地起不来，先确认是不是用了旧
 
 | 变量 | 位置 | 用途 |
 | --- | --- | --- |
-| `DATABASE_ID` | Cloudflare Pages | D1 数据库 ID（归档工具预留） |
-| `ENCRYPTION_KEY` | Cloudflare Pages + GitHub | 归档加密密钥（两处必须一致） |
-| `B2_BUCKET_NAME` | Cloudflare Pages | B2 存储桶名 |
-| `B2_ACCESS_KEY_ID` | Cloudflare Pages | B2 keyID |
-| `B2_SECRET_ACCESS_KEY` | Cloudflare Pages | B2 applicationKey |
-| `B2_ENDPOINT` | Cloudflare Pages | B2 S3 兼容端点 |
-| `REGISTER_QUESTIONS` | Cloudflare Pages | 注册验证问题（JSON） |
-| `TRUSTED_ORIGINS` | Cloudflare Pages | 你的站点域名 |
-| `MAIL_PROVIDER_API_KEY` | Cloudflare Pages | 邮件服务（预留，留空） |
+| `DATABASE_ID` | Cloudflare Worker | D1 数据库 ID（归档工具预留） |
+| `ENCRYPTION_KEY` | Cloudflare Worker + GitHub | 归档加密密钥（两处必须一致） |
+| `B2_BUCKET_NAME` | Cloudflare Worker | B2 存储桶名 |
+| `B2_ACCESS_KEY_ID` | Cloudflare Worker | B2 keyID |
+| `B2_SECRET_ACCESS_KEY` | Cloudflare Worker | B2 applicationKey |
+| `B2_ENDPOINT` | Cloudflare Worker | B2 S3 兼容端点 |
+| `REGISTER_QUESTIONS` | Cloudflare Worker | 注册验证问题（JSON） |
+| `TRUSTED_ORIGINS` | Cloudflare Worker | 你的站点域名 |
+| `MAIL_PROVIDER_API_KEY` | Cloudflare Worker | 邮件服务（预留，留空） |
 | `CLOUDFLARE_API_TOKEN` | GitHub Actions | 归档脚本读写 D1 |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions | Cloudflare 账户 ID |
 | `D1_DATABASE_ID` | GitHub Actions | D1 数据库 ID |
 
+Worker 的 secret 用 `npx wrangler secret put <NAME> --config wrangler.worker.jsonc` 设置，
+或者写进本地 `.env` 后由 `scripts/setup-wizard.mjs` 生成。
+
 ---
 
 ## 附录二：线上实际拓扑（2026-11-07 起）
+
+> ⚠️ 本节记录的是 2026-11 的旧站拓扑（`longgaobei` 系列域名 + `longgaobei-final` Worker），
+> 仅作运维参考。仓库当前的部署目标是 Worker `rdfzsz-demo`（`rdfzsz.dpdns.org`，D1 `rdfzsz`），
+> 以 `wrangler.worker.jsonc` 和 `npm run deploy` 为准。
 
 主站已经是 **Worker**，不再是 Pages Functions。`.pages.dev` 那几个地址现在只发"搬家公告"。
 

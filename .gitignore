@@ -7,6 +7,9 @@ node_modules/
 # Build output
 dist/
 
+# 构建时从 archive/ 复制进静态资源目录的副本（见 scripts/build.mjs）
+/public/archive/
+
 # Environment & secrets
 .env
 .dev.vars

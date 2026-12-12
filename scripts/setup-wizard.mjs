@@ -60,7 +60,7 @@ function buildNotes({ deploymentPath, siteUrl, databaseId, imageHosting, archive
 
 ## 你的选择
 
-- 部署方式：${deploymentPath === "pages" ? "Cloudflare Pages + GitHub（推荐）" : "Cloudflare Worker CLI"}
+- 部署方式：${deploymentPath === "pages" ? "Cloudflare Pages（旧版流程，已不再维护）" : "Cloudflare Worker（当前主版本）"}
 ${originLine}
 ${databaseLine}
 ${imageLine}
@@ -84,9 +84,10 @@ ${archiveLine}
 ## 下一步
 
 1. 打开 \`docs/beginner-deployment.md\`，从第 1 步开始执行。
-2. 创建 D1 后运行数据库迁移，不能跳过。
+2. 创建 D1 后运行数据库迁移：\`npm run db:migrate\`（不能跳过，部署不会自动迁移）。
 3. 首次访问网站时打开 \`/setup\`，创建站点和超级管理员。
-4. 部署完成后删除或妥善保存本文件；它不含密钥，但记录了你的部署信息。
+4. 以后更新网站：\`npm run deploy\`；推送 GitHub 不会自动上线。
+5. 部署完成后删除或妥善保存本文件；它不含密钥，但记录了你的部署信息。
 `;
 }
 
@@ -116,10 +117,10 @@ async function main() {
     printHeader("2/4 选择部署方式");
     const deploymentPath = await askChoice(
       rl,
-      "第一次部署建议选择 Cloudflare Pages，它可以通过 GitHub 自动更新。",
+      "当前主版本用 Cloudflare Worker + Static Assets（仓库里的 wrangler.worker.jsonc 和 npm run deploy 都按 Worker 写的）。",
       [
-        { value: "pages", label: "Cloudflare Pages", description: "最适合零基础用户，网页操作为主" },
-        { value: "worker", label: "Cloudflare Worker", description: "适合熟悉 Wrangler 和命令行的用户" },
+        { value: "worker", label: "Cloudflare Worker", description: "当前主版本，用 npm run deploy 部署（推荐）" },
+        { value: "pages", label: "Cloudflare Pages", description: "旧版流程，仓库已不再维护" },
       ],
       1
     );

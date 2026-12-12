@@ -1,0 +1,19 @@
+# ⚠️ 旧版 Cloudflare Pages 配置 —— 已停用，仅作历史参考。
+#
+# 当前主版本走 Worker + Static Assets，部署配置见 wrangler.worker.jsonc：
+#     npm run deploy
+#
+# 这个文件刻意不叫 wrangler.toml：wrangler 会自动发现名为 wrangler.toml 的配置，
+# 一旦改回去，所有不带 --config 的命令（例如 npx wrangler d1 migrations apply xxx --remote）
+# 都会按下面这个测试库去执行，而不是线上库 rdfzsz。
+
+name = "rippling"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rippling-test"
+database_id = "14ea9388-168e-417b-a1af-d1c99726c0ec"
+
+[pages]
+pages_build_output_dir = "public"

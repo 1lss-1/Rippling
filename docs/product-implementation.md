@@ -192,6 +192,10 @@ Rippling 使用 BigInt 权限位掩码。
 
 归档密钥只应该放在 Cloudflare 和 GitHub Secrets 中，不应提交到仓库。
 
+读归档时，`npm run build` 会把 `archive/` 复制进静态资源目录 `public/archive/`，
+Worker 部署后这些加密文件就能通过 `SITE_URL/archive/...` 访问；否则请求会落到单页应用
+兜底页，解密失败、归档回退静默失效。
+
 ## 十二、部署原理
 
 推荐部署流程是：

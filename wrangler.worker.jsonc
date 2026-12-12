@@ -7,6 +7,14 @@
   "compatibility_date": "2025-07-18",
   "compatibility_flags": ["nodejs_compat"],
 
+  "vars": {
+    "B2_ACCESS_KEY_ID": "b3a6b52c23a564a3a4230f13",
+    "B2_BUCKET_NAME": "rdfzsz",
+    "B2_ENDPOINT": "s3.ca-east-006.backblazeb2.com",
+    "DATABASE_ID": "a438650c-f968-4cca-96a4-39fcc36f7578",
+    "TRUSTED_ORIGINS": "https://rdfzsz.dpdns.org/"
+  },
+
   // 静态资源：public/ 就是 vite build 的输出目录
   "assets": {
     "directory": "./public",

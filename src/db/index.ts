@@ -28,6 +28,7 @@ export {
   updateUsername,
   countRecentUsernameChanges,
   updateAvatar,
+  updateSignature,
   updatePermissions,
   deactivateUser,
   reactivateUser,
@@ -192,3 +193,24 @@ export {
   getUnreadCount,
   deleteNotification,
 } from "./notification";
+
+// 私信
+export {
+  createPrivateMessage,
+  markConversationRead,
+  softDeletePrivateMessage,
+  getPrivateMessageById,
+  getMessagePeers,
+  getMessagePeer,
+  listConversations,
+  countUnreadPrivateMessages,
+  listConversationMessages,
+  countConversationMessages,
+} from "./privateMessage";
+export type {
+  PrivateMessageInfo,
+  PrivateMessageRecord,
+  MessagePeerInfo,
+  ConversationSummary,
+  ConversationListData,
+} from "./privateMessage";

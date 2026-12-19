@@ -2,7 +2,7 @@
   站点权限编辑弹窗（管理面板 — 用户管理）
 
   背景：
-    后端 user_profile.permissions 是一个 BigInt 位掩码（0-37 位，十进制字符串传输）。
+    后端 user_profile.permissions 是一个 BigInt 位掩码（0-38 位，十进制字符串传输）。
     旧版弹窗只让站长手填十进制数，算错一位就会多给/少给权限，
     因此这里改为「分组开关 + 可选的高级十进制输入」：
       - 开关是唯一常用入口，实时算出提交值；
@@ -102,7 +102,7 @@ const diff = computed(() => {
   return { added, removed };
 });
 
-/** 超出 0-37 位：多出的位不仅无效，还会让超级管理员判定（整值相等）失效 */
+/** 超出 0-38 位：多出的位不仅无效，还会让超级管理员判定（整值相等）失效 */
 const overRange = computed(() => mask.value > ALL_SITE_PERMISSION_MASK);
 
 /** 自己且移除了管理面板入口 → 禁止保存 */
@@ -163,7 +163,7 @@ function onAdvancedInput(event: Event): void {
   }
   const next = BigInt(raw);
   if (next > ALL_SITE_PERMISSION_MASK) {
-    advancedError.value = "只使用 0-37 位，最大值为 274877906943";
+    advancedError.value = "只使用 0-38 位，最大值为 549755813887";
     return;
   }
   advancedError.value = "";
@@ -193,7 +193,7 @@ function submit(): void {
         <span class="text-xs text-ink-soft">
           已授予
           <span class="font-medium tabular-nums text-ink">{{ enabledCount }}</span>
-          / 38 项
+          / 39 项
         </span>
         <span class="flex items-baseline gap-1.5 text-xs text-ink-muted">
           提交值
@@ -276,12 +276,12 @@ function submit(): void {
             autocomplete="off"
             spellcheck="false"
             class="input-base font-mono"
-            placeholder="例如 274877906943"
+            placeholder="例如 549755813887"
             @input="onAdvancedInput"
             @keyup.enter="submit"
           />
           <p class="mt-1.5 text-xs leading-relaxed text-ink-muted">
-            只使用 0-37 位（最大 274877906943）。整值会覆盖原权限，缺的位等同于移除。
+            只使用 0-38 位（最大 549755813887）。整值会覆盖原权限，缺的位等同于移除。
           </p>
           <p v-if="advancedError" class="mt-1 text-xs text-danger">
             {{ advancedError }}
@@ -304,7 +304,7 @@ function submit(): void {
           不能移除自己的「进入管理面板」权限，请重新勾选后再保存。
         </p>
         <p v-if="overRange" class="text-danger">
-          权限值超出 0-37 位范围，请修正后再保存。
+           权限值超出 0-38 位范围，请修正后再保存。
         </p>
       </div>
     </div>

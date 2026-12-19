@@ -317,6 +317,15 @@ onMounted(() => {
           <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
         </RouterLink>
 
+        <RouterLink
+          to="/messages"
+          class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
+        >
+          <AppSvgIcon name="message" :size="17" class="shrink-0 text-ink-muted" />
+          <span class="min-w-0 flex-1">我的私信</span>
+          <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
+        </RouterLink>
+
         <button
           type="button"
           class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink hover:bg-hover pressable sm:px-5"

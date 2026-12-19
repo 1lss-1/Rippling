@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import FollowButton from "./FollowButton.vue";
 import UserAvatar from "./UserAvatar.vue";
+import AppSvgIcon from "../layout/AppSvgIcon.vue";
 import type { UserPublicProfile } from "../../types";
 
 defineProps<{
@@ -51,6 +52,15 @@ const emit = defineEmits<{
               :following="profile.isFollowedByMe"
               @change="emit('follow-change', $event)"
             />
+            <RouterLink
+              v-if="!isSelf"
+              :to="{ name: 'message-chat', params: { peerId: profile.userId } }"
+              class="btn-secondary shrink-0 !rounded-full !px-3.5 !py-1.5 text-xs"
+              :aria-label="`给 ${profile.username} 发送私信`"
+            >
+              <AppSvgIcon name="message" :size="14" />
+              <span>发私信</span>
+            </RouterLink>
           </slot>
         </div>
       </div>
@@ -70,6 +80,14 @@ const emit = defineEmits<{
           {{ profile.badge }}
         </span>
       </div>
+
+      <!-- 个性签名 -->
+      <p
+        v-if="profile.signature"
+        class="mt-2 break-words text-sm leading-relaxed text-ink-secondary"
+      >
+        {{ profile.signature }}
+      </p>
 
       <!-- 统计数字（tabular-nums 对齐） -->
       <div class="mt-3 flex items-center gap-5 text-sm">

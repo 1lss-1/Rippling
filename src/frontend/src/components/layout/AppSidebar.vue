@@ -121,6 +121,7 @@ const navItems = computed<SidebarItem[]>(() => {
       icon: "bell",
       badgeDot: notification.hasUnread,
     },
+    { name: "messages", to: "/messages", label: "私信", icon: "message" },
     { name: "profile", to: "/profile", label: "我的", icon: "user" },
   ];
 

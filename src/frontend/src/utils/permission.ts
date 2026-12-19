@@ -1,13 +1,13 @@
 /**
  * 权限工具
  *
- * 与后端 src/shared/permissions.ts 的权限位定义保持一致（全站位 0-37，板块位 0-14）。
+ * 与后端 src/shared/permissions.ts 的权限位定义保持一致（全站位 0-38，板块位 0-14）。
  * 后端权限掩码以十进制字符串返回（BigInt 无法 JSON 序列化），
  * hasPermission 同时接受 bigint / 十进制字符串 / 数字。
  */
 
 // ============================================================
-//  全站权限位（0-37），与后端一一对应
+//  全站权限位（0-38），与后端一一对应
 // ============================================================
 
 export const PERM_VIEW_SITE = 0;
@@ -48,9 +48,10 @@ export const PERM_VIEW_ANONYMOUS_IDENTITY = 34;
 export const PERM_VIEW_ADMIN_LOG = 35;
 export const PERM_UPLOAD_IMAGE = 36;
 export const PERM_CREATE_VOTE = 37;
+export const PERM_SEND_PRIVATE_MESSAGE = 38;
 
-/** 全部 38 个站点权限位全开（0-37 位全 1，与后端 ALL_PERMISSIONS_MASK 一致） */
-export const ALL_SITE_PERMISSION_MASK = (1n << 38n) - 1n;
+/** 全部 39 个站点权限位全开（0-38 位全 1，与后端 ALL_PERMISSIONS_MASK 一致） */
+export const ALL_SITE_PERMISSION_MASK = (1n << 39n) - 1n;
 
 /** 站点权限位元信息（用于权限编辑弹窗展示） */
 export interface SitePermissionItem {
@@ -60,7 +61,7 @@ export interface SitePermissionItem {
   hint?: string;
 }
 
-/** 站点权限分组（顺序即弹窗展示顺序，覆盖全部 0-37 位） */
+/** 站点权限分组（顺序即弹窗展示顺序，覆盖全部 0-38 位） */
 export const SITE_PERMISSION_GROUPS: {
   key: string;
   label: string;
@@ -100,6 +101,7 @@ export const SITE_PERMISSION_GROUPS: {
       { bit: PERM_SET_NAME_BADGE, label: "设置昵称徽章" },
       { bit: PERM_MODIFY_PASSWORD, label: "修改密码" },
       { bit: PERM_FOLLOW_USER, label: "关注他人" },
+      { bit: PERM_SEND_PRIVATE_MESSAGE, label: "发送私信" },
       { bit: PERM_ENABLE_QUESTION_BOX, label: "启用提问箱" },
       { bit: PERM_ASK_QUESTION, label: "向提问箱提问" },
       { bit: PERM_SUBMIT_VERIFICATION, label: "提交认证" },

@@ -106,6 +106,8 @@ export interface UserPublicProfile {
   nameColor: string | null;
   /** 名字牌子（认证 / 头衔标识） */
   badge: string | null;
+  /** 个性签名（未设置为 null） */
+  signature: string | null;
   /** 年级标识（如 2024级） */
   grade?: string | null;
   /** 头像 URL（无头像为 null） */
@@ -468,7 +470,7 @@ export interface TicketInfo {
 /** 通知（服务器只存未读；不返回 userId） */
 export interface NotificationInfo {
   id: string;
-  /** comment / follow / system */
+  /** comment / follow / message / system */
   type: string;
   targetType: string | null;
   targetId: string | null;
@@ -511,6 +513,57 @@ export interface QuestionInfo {
   answered: boolean;
   createdAt: string;
   answeredAt: string | null;
+}
+
+// ============================================================
+//  私信
+// ============================================================
+
+/** 私信 */
+export interface PrivateMessageInfo {
+  id: string;
+  senderId: string;
+  receiverId: string;
+  content: string;
+  /** 接收方是否已读 */
+  isRead: boolean;
+  createdAt: string;
+  readAt: string | null;
+}
+
+/** 私信对方（公开资料摘要，不含学号） */
+export interface MessagePeer {
+  id: string;
+  username: string;
+  nameColor: string | null;
+  badge: string | null;
+  avatar: string | null;
+}
+
+/** 会话列表项 */
+export interface ConversationSummary {
+  peer: MessagePeer;
+  lastMessage: PrivateMessageInfo;
+  /** 我收到的未读条数 */
+  unreadCount: number;
+  lastMessageAt: string;
+}
+
+/** 会话列表响应（GET /api/private-message/conversations） */
+export interface ConversationListData {
+  conversations: ConversationSummary[];
+  /** 全部会话未读总数 */
+  unreadCount: number;
+}
+
+/** 单个会话响应（GET /api/private-message/conversation） */
+export interface PrivateMessageThread {
+  peer: MessagePeer;
+  /** 按时间正序的私信（最近 limit 条） */
+  messages: PrivateMessageInfo[];
+  total: number;
+  /** 是否还有更早的消息 */
+  hasMore: boolean;
 }
 
 // ============================================================
@@ -632,4 +685,3 @@ export interface SiteConfig {
   /** 登录墙档位（旧配置可能缺失 → 按 hard 处理，见 utils/loginWall.ts） */
   loginWall?: LoginWallMode;
 }
-

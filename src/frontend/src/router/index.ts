@@ -34,6 +34,8 @@ const SearchView = () => import("../views/SearchView.vue");
 const LoginView = () => import("../views/LoginView.vue");
 const RegisterView = () => import("../views/RegisterView.vue");
 const NotificationView = () => import("../views/NotificationView.vue");
+const MessagesView = () => import("../views/MessagesView.vue");
+const MessageChatView = () => import("../views/MessageChatView.vue");
 const SettingsView = () => import("../views/SettingsView.vue");
 const AdminView = () => import("../views/AdminView.vue");
 const TimelineView = () => import("../views/TimelineView.vue");
@@ -156,6 +158,18 @@ const routes: RouteRecordRaw[] = [
         name: "notifications",
         component: NotificationView,
         meta: { title: "通知", showBack: true, requiresAuth: true },
+      },
+      {
+        path: "messages",
+        name: "messages",
+        component: MessagesView,
+        meta: { title: "私信", showBack: true, requiresAuth: true },
+      },
+      {
+        path: "messages/:peerId",
+        name: "message-chat",
+        component: MessageChatView,
+        meta: { title: "私信", showBack: true, showTabbar: false, requiresAuth: true },
       },
       {
         path: "settings",

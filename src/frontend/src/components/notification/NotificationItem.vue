@@ -1,7 +1,7 @@
 <!--
   通知列表项（Elk 无边框紧凑分割行）
 
-  按通知类型显示语义图标（评论 / 关注 / 系统）；
+  按通知类型显示语义图标（评论 / 关注 / 私信 / 系统）；
   左侧主体按钮点击跳转并已读，右侧独立删除按钮仅标记已读（避免交互元素嵌套）。
 -->
 <script setup lang="ts">
@@ -35,6 +35,12 @@ const typeMeta = computed(() => {
         icon: "user",
         badgeClass: "bg-accent-warm-soft text-accent-warm",
         label: "新增关注",
+      };
+    case "message":
+      return {
+        icon: "message",
+        badgeClass: "bg-accent-soft text-primary",
+        label: "新私信",
       };
     default:
       return {

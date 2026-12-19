@@ -7,7 +7,7 @@
  *     superadmin > admin > owner > verified > active > normal
  *
  * 等级判断规则（当前版本）：
- *   - superadmin：permissions 等于全部权限掩码（0-37 位全 1，即 274877906943）
+ *   - superadmin：permissions 等于全部权限掩码（0-38 位全 1，即 549755813887）
  *   - admin：拥有 access_admin_panel 权限
  *   - owner：板块内 owner（单次用户信息查询无法判断时由调用方传入标记）
  *   - verified：拥有 submit_timeline 权限
@@ -45,8 +45,8 @@ export const USER_LEVELS: ReadonlyArray<{ key: UserLevel; label: string }> = [
   { key: "superadmin", label: "站长/超级管理员" },
 ];
 
-/** 全部权限掩码：权限位 0-37 全为 1（十进制 274877906943） */
-export const ALL_PERMISSIONS_MASK = (1n << 38n) - 1n;
+/** 全部权限掩码：权限位 0-38 全为 1（十进制 549755813887） */
+export const ALL_PERMISSIONS_MASK = (1n << 39n) - 1n;
 
 /** 内置默认等级颜色（站点未配置时的兜底） */
 export const DEFAULT_NAME_COLORS: Record<UserLevel, string> = {

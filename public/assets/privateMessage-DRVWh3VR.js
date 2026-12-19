@@ -1,0 +1,1 @@
+import{a9 as s,aj as n}from"./index-DXUQQOVV.js";function i(a,e){return n("/api/private-message",{receiverId:a,content:e})}function o(){return s("/api/private-message/conversations")}function p(a,e=50,t=0){return s("/api/private-message/conversation",{params:{peerId:a,limit:e,offset:t}})}export{p as a,o as g,i as s};

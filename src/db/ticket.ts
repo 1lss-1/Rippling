@@ -6,7 +6,7 @@
  *
  * 工单类型：
  *   - permission_request  权限申请
- *   - report              举报（帖子/评论/表白墙）
+ *   - report              举报（帖子/评论/表白墙/私信）
  *   - appeal              申诉（封禁等处罚）
  *   - verification        认证申请
  *   - block_create        创建板块申请
@@ -34,7 +34,7 @@ export interface TicketInfo {
   submittedBy: string;
   assignedTo: string | null;
   result: string | null;
-  /** 举报目标类型（post / comment / confession） */
+  /** 举报目标类型（post / comment / confession / private_message） */
   targetType: string | null;
   /** 举报目标 ID */
   targetId: string | null;

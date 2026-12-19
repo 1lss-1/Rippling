@@ -18,7 +18,7 @@ import { useNotificationStore } from "../stores/notification";
 import { showToast } from "../utils/toast";
 import type { NotificationInfo } from "../types";
 
-type NotificationFilter = "all" | "comment" | "follow" | "system";
+type NotificationFilter = "all" | "comment" | "follow" | "message" | "system";
 
 const router = useRouter();
 const notification = useNotificationStore();
@@ -35,8 +35,13 @@ const commentItems = computed(() =>
 const followItems = computed(() =>
   notification.notifications.filter((n) => n.type === "follow")
 );
+const messageItems = computed(() =>
+  notification.notifications.filter((n) => n.type === "message")
+);
 const systemItems = computed(() =>
-  notification.notifications.filter((n) => n.type !== "comment" && n.type !== "follow")
+  notification.notifications.filter(
+    (n) => n.type !== "comment" && n.type !== "follow" && n.type !== "message"
+  )
 );
 
 const filteredNotifications = computed<NotificationInfo[]>(() => {
@@ -45,6 +50,8 @@ const filteredNotifications = computed<NotificationInfo[]>(() => {
       return commentItems.value;
     case "follow":
       return followItems.value;
+    case "message":
+      return messageItems.value;
     case "system":
       return systemItems.value;
     default:
@@ -69,6 +76,11 @@ const filterTabs = computed<TabOption[]>(() => [
     count: followItems.value.length || undefined,
   },
   {
+    value: "message",
+    label: "私信",
+    count: messageItems.value.length || undefined,
+  },
+  {
     value: "system",
     label: "系统",
     count: systemItems.value.length || undefined,
@@ -81,6 +93,8 @@ const emptyHint = computed(() => {
       return "暂无新的评论回复通知";
     case "follow":
       return "暂无新的关注通知";
+    case "message":
+      return "暂无新的私信通知";
     case "system":
       return "暂无系统通知";
     default:
@@ -89,7 +103,7 @@ const emptyHint = computed(() => {
 });
 
 function onFilterChange(val: string): void {
-  if (val === "comment" || val === "follow" || val === "system") {
+  if (val === "comment" || val === "follow" || val === "message" || val === "system") {
     activeFilter.value = val;
   } else {
     activeFilter.value = "all";
@@ -114,6 +128,7 @@ async function load(): Promise<void> {
  *
  * comment：按 targetType 跳帖子 / 评论 / 大事记详情；
  * follow：后端 targetId 存的是被关注者（即收件人自己），跳本人主页；
+ * message：后端 targetId 存的是发送者，跳到与发送者的私信会话；
  * system：无跳转。
  */
 function resolveTarget(item: NotificationInfo): RouteLocationRaw | null {
@@ -132,6 +147,9 @@ function resolveTarget(item: NotificationInfo): RouteLocationRaw | null {
   }
   if (item.type === "follow") {
     return { name: "user-profile", params: { id: item.targetId } };
+  }
+  if (item.type === "message") {
+    return { name: "message-chat", params: { peerId: item.targetId } };
   }
   return null;
 }

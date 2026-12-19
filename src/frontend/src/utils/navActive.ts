@@ -14,6 +14,7 @@ export type SidebarNavName =
   | "question-box"
   | "apps"
   | "notifications"
+  | "messages"
   | "profile"
   | "admin";
 
@@ -44,6 +45,7 @@ export function resolveActiveNav(path: string): NavTabName | null {
     case "settings":
     case "notification":
     case "notifications":
+    case "messages":
     case "question-box":
     case "admin":
       return "profile";
@@ -79,6 +81,8 @@ export function resolveActiveSidebarNav(path: string): SidebarNavName | null {
     case "notification":
     case "notifications":
       return "notifications";
+    case "messages":
+      return "messages";
     case "profile":
     case "user":
     case "settings":

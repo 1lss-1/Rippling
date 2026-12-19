@@ -8,6 +8,7 @@
  *   PUT  /username   修改用户名（modify_own_username，每月最多 4 次）
  *   PUT  /avatar     修改头像（登录即可，URL 写入 user.image）
  *   PUT  /badge      修改名字牌子（set_name_badge，0-7 字，无换行与控制字符）
+ *   PUT  /signature  修改个性签名（登录即可，0-100 字，无换行与控制字符）
  *   POST /password   修改密码（modify_password，Better Auth changePassword）
  *
  * 敏感信息（学号 / email / permissions）不在本模块返回。
@@ -31,6 +32,7 @@ import {
   updateUsername,
   countRecentUsernameChanges,
   updateAvatar,
+  updateSignature,
   listUserPosts,
   listUserComments,
   enrichPosts,
@@ -58,6 +60,8 @@ const USERNAME_CHANGE_LIMIT = 4;
 const AVATAR_URL_MAX = 500;
 /** 名字牌子长度上限 */
 const BADGE_MAX = 7;
+/** 个性签名长度上限 */
+const SIGNATURE_MAX = 100;
 
 /**
  * 头像 URL 合法性判断
@@ -330,6 +334,38 @@ userRoutes.put("/badge", requirePermission(PERM_SET_NAME_BADGE), async (c) => {
     .run();
 
   return c.json({ success: true, data: { badge } });
+});
+
+// ============================================================
+//  PUT /signature  — 修改个性签名（登录即可，0-100 字）
+// ============================================================
+
+userRoutes.put("/signature", async (c) => {
+  const user = c.get("user");
+  if (!user) return unauthorized(c);
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    return badRequest(c, "请求体格式错误");
+  }
+
+  const signature = typeof body.signature === "string" ? body.signature.trim() : "";
+
+  // 长度校验：0-100 字（留空表示清除个性签名）
+  if (signature.length > SIGNATURE_MAX) {
+    return badRequest(c, `个性签名最多 ${SIGNATURE_MAX} 字`);
+  }
+  // 字符校验：不含换行与控制字符（\x00-\x1F、\x7F）
+  if (/[\x00-\x1F\x7F]/.test(signature)) {
+    return badRequest(c, "个性签名不能包含换行或控制字符");
+  }
+
+  const ok = await updateSignature(c.env.DB, user.id, signature);
+  if (!ok) return notFound(c);
+
+  return c.json({ success: true, data: { signature } });
 });
 
 // ============================================================

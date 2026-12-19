@@ -55,6 +55,7 @@ const REQUESTABLE_PERMISSIONS = [
   { key: "submit_timeline", label: "提交大事记" },
   { key: "create_confession", label: "发布表白" },
   { key: "create_vote", label: "创建投票" },
+  { key: "send_private_message", label: "发送私信" },
 ] as const;
 
 const PERMISSION_SELECT_OPTIONS: readonly SelectOptionItem[] = REQUESTABLE_PERMISSIONS.map((p) => ({
@@ -66,6 +67,7 @@ const REPORT_TARGET_TYPES = [
   { value: "post", label: "帖子" },
   { value: "comment", label: "评论" },
   { value: "confession", label: "表白" },
+  { value: "private_message", label: "私信" },
 ] as const;
 
 const REPORT_SELECT_OPTIONS: readonly SelectOptionItem[] = REPORT_TARGET_TYPES.map((t) => ({
@@ -83,7 +85,11 @@ const content = shallowRef("");
 const eventDate = shallowRef("");
 const reportTargetType = shallowRef<string>((route.query.targetType as string) ?? "post");
 const reportTargetId = shallowRef<string>((route.query.targetId as string) ?? "");
-const requestedPermission = shallowRef<string>(REQUESTABLE_PERMISSIONS[0].key);
+const requestedPermission = shallowRef<string>(
+  REQUESTABLE_PERMISSIONS.some((p) => p.key === (route.query.permission as string | undefined))
+    ? (route.query.permission as string)
+    : REQUESTABLE_PERMISSIONS[0].key
+);
 const attachmentUrl = shallowRef("");
 const submitting = shallowRef(false);
 

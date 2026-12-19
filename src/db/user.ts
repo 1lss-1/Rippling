@@ -53,6 +53,8 @@ export interface PublicUserProfile {
   nameColor: string | null;
   /** 徽章 */
   badge: string | null;
+  /** 个性签名（未设置为 null） */
+  signature: string | null;
   /** 年级标识（如 2024级） */
   grade?: string | null;
   /** 提问箱是否启用 */
@@ -88,7 +90,7 @@ export async function getUserProfileById(
 ): Promise<PublicUserProfile | FullUserProfile | null> {
   const row = await db
     .prepare(
-      `SELECT userId, studentId, username, permissions, nameColor, badge,
+      `SELECT userId, studentId, username, permissions, nameColor, badge, signature,
               questionBoxEnabled, violationCount, createdAt
        FROM user_profile WHERE userId = ?`
     )
@@ -100,6 +102,7 @@ export async function getUserProfileById(
       permissions: number;
       nameColor: string | null;
       badge: string | null;
+      signature: string | null;
       questionBoxEnabled: number;
       violationCount: number;
       createdAt: string;
@@ -131,6 +134,7 @@ export async function getUserProfileById(
     username: row.username,
     nameColor: computeNameColor(BigInt(row.permissions), nameColors),
     badge: row.badge,
+    signature: row.signature,
     grade,
     questionBoxEnabled: !!row.questionBoxEnabled,
     followingCount: followingRow?.count ?? 0,
@@ -162,7 +166,7 @@ export async function getUserProfileByUsername(
 ): Promise<PublicUserProfile | null> {
   const row = await db
     .prepare(
-      `SELECT userId, username, permissions, badge, questionBoxEnabled, createdAt
+      `SELECT userId, username, permissions, badge, signature, questionBoxEnabled, createdAt
        FROM user_profile WHERE username = ?`
     )
     .bind(username)
@@ -171,6 +175,7 @@ export async function getUserProfileByUsername(
       username: string;
       permissions: number;
       badge: string | null;
+      signature: string | null;
       questionBoxEnabled: number;
       createdAt: string;
     }>();
@@ -195,6 +200,7 @@ export async function getUserProfileByUsername(
     username: row.username,
     nameColor: computeNameColor(BigInt(row.permissions), nameColors),
     badge: row.badge,
+    signature: row.signature,
     questionBoxEnabled: !!row.questionBoxEnabled,
     followingCount: followingRow?.count ?? 0,
     followerCount: followerRow?.count ?? 0,
@@ -233,7 +239,7 @@ export async function getUserPublicProfile(
   // 避免用户在设置中开启提问箱后入口仍不显示。
   const row = await db
     .prepare(
-      `SELECT p.userId, p.username, p.studentId, p.permissions, p.badge, p.createdAt,
+      `SELECT p.userId, p.username, p.studentId, p.permissions, p.badge, p.signature, p.createdAt,
               u.image AS avatar, COALESCE(qb.enabled, 0) AS boxEnabled
        FROM user_profile p
        LEFT JOIN user u ON u.id = p.userId
@@ -247,6 +253,7 @@ export async function getUserPublicProfile(
       studentId: string | null;
       permissions: number;
       badge: string | null;
+      signature: string | null;
       createdAt: string;
       avatar: string | null;
       boxEnabled: number;
@@ -286,6 +293,7 @@ export async function getUserPublicProfile(
     username: row.username,
     nameColor: computeNameColor(BigInt(row.permissions), nameColors),
     badge: row.badge,
+    signature: row.signature,
     grade,
     avatar: row.avatar,
     questionBoxEnabled: !!row.boxEnabled,
@@ -417,6 +425,38 @@ export async function updateAvatar(
       "INSERT INTO user_log (id, userId, action, detail, createdAt) VALUES (?, ?, 'change_avatar', ?, ?)"
     )
     .bind(generateUUID(), userId, JSON.stringify({ avatarUrl }), now)
+    .run();
+
+  return true;
+}
+
+/**
+ * 修改用户个性签名
+ *
+ * 留空（空字符串）时写入 NULL，表示清除个性签名；同时记录到 user_log。
+ *
+ * @returns false 表示用户不存在
+ */
+export async function updateSignature(
+  db: D1Database,
+  userId: string,
+  signature: string
+): Promise<boolean> {
+  const now = nowISO();
+  const value = signature || null;
+
+  const result = await db
+    .prepare("UPDATE user_profile SET signature = ?, updatedAt = ? WHERE userId = ?")
+    .bind(value, now, userId)
+    .run();
+
+  if (!result.meta.changes) return false;
+
+  await db
+    .prepare(
+      "INSERT INTO user_log (id, userId, action, detail, createdAt) VALUES (?, ?, 'change_signature', ?, ?)"
+    )
+    .bind(generateUUID(), userId, JSON.stringify({ signature: value }), now)
     .run();
 
   return true;

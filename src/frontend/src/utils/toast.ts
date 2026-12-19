@@ -5,7 +5,8 @@
  *   showToast("保存成功", "success");
  *
  * 视觉样式直接复用 Design Tokens（--bg-surface / --border-subtle / --text-primary /
- * --c-success / --c-danger / --shadow-popover / --dur-base），浅/深色自动适配并尊重减少动画。
+ * --accent / --success / --danger / --shadow-popover / --dur-base），
+ * 浅/深色自动适配并尊重减少动画。
  */
 
 import type { ToastType } from "../types";
@@ -52,15 +53,15 @@ function isReducedMotion(): boolean {
 /** 各类型对应的点色与边框/文字 token */
 const TOAST_STYLES: Record<ToastType, { dot: string; border: string }> = {
   success: {
-    dot: "var(--c-success)",
-    border: "color-mix(in srgb, var(--c-success) 32%, var(--border-subtle))",
+    dot: "var(--success)",
+    border: "color-mix(in srgb, var(--success) 32%, var(--border-subtle))",
   },
   error: {
-    dot: "var(--c-danger)",
-    border: "color-mix(in srgb, var(--c-danger) 35%, var(--border-subtle))",
+    dot: "var(--danger)",
+    border: "color-mix(in srgb, var(--danger) 35%, var(--border-subtle))",
   },
   info: {
-    dot: "var(--c-primary)",
+    dot: "var(--accent)",
     border: "var(--border-subtle)",
   },
 };

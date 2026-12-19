@@ -58,6 +58,7 @@ Rippling 是一个面向校园场景的社区论坛系统。它的核心思路�
 - `/api/question`：提问箱
 - `/api/block`：板块管理
 - `/api/ticket`：举报、申诉和权限工单
+- `/api/private-message`：私信会话与发送（需 `send_private_message` 权限）
 - `/api/admin`：管理员功能
 - `/api/upload` 和 `/api/image`：图片上传与读取
 - `/api/user`：用户资料和账号设置
@@ -129,6 +130,7 @@ Rippling 使用 BigInt 权限位掩码。
 - 帖子、评论、点赞和可见性表。
 - 表白墙、大事记和投票表。
 - 关注、提问箱和提问表。
+- 私信表（`private_message`，一对一私信、未读状态与举报后的软删除）。
 - 板块、成员、加入申请和黑名单表。
 - 工单、通知、管理日志和归档索引表。
 

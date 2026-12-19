@@ -72,6 +72,11 @@ export function updateBadge(badge: string): Promise<{ badge: string }> {
   return apiPut<{ badge: string }>("/api/user/badge", { badge });
 }
 
+/** 修改个性签名（登录即可，0-100 字，无换行与控制字符；留空清除） */
+export function updateSignature(signature: string): Promise<{ signature: string }> {
+  return apiPut<{ signature: string }>("/api/user/signature", { signature });
+}
+
 /** 修改密码（modify_password 权限；新密码至少 8 位） */
 export function updatePassword(
   currentPassword: string,

@@ -31,6 +31,13 @@ const APPS = [
     warm: false,
   },
   {
+    name: "私信",
+    icon: "message",
+    to: "/messages",
+    note: "与同学一对一私密交流",
+    warm: false,
+  },
+  {
     name: "创建板块",
     icon: "plusSquare",
     to: "/ticket/create?type=block_create",

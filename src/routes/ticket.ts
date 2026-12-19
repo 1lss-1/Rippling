@@ -35,6 +35,8 @@ import {
   updateTicketStatus,
   softDeletePost,
   softDeleteConfession,
+  softDeletePrivateMessage,
+  getPrivateMessageById,
   createBlock,
   createTimelineFromTicket,
   deactivateUser,
@@ -59,6 +61,7 @@ import {
   PERM_UPLOAD_IMAGE,
   PERM_CREATE_CONFESSION,
   PERM_CREATE_VOTE,
+  PERM_SEND_PRIVATE_MESSAGE,
   MASK_VIEW_SITE,
   MASK_SUBMIT_TIMELINE,
   MASK_SET_NAME_BADGE,
@@ -136,10 +139,11 @@ const REQUESTABLE_PERMISSIONS: Record<string, number> = {
   submit_timeline: PERM_SUBMIT_TIMELINE,
   create_confession: PERM_CREATE_CONFESSION,
   create_vote: PERM_CREATE_VOTE,
+  send_private_message: PERM_SEND_PRIVATE_MESSAGE,
 };
 
 /** 举报目标类型白名单 */
-const REPORT_TARGET_TYPES = ["post", "comment", "confession"] as const;
+const REPORT_TARGET_TYPES = ["post", "comment", "confession", "private_message"] as const;
 
 /** 违规次数封禁阈值：达到该次数自动封禁 */
 const VIOLATION_BAN_THRESHOLD = 3;
@@ -212,6 +216,15 @@ async function resolveReportTargetAuthor(
     return row?.authorId ?? null;
   }
 
+  if (targetType === "private_message") {
+    // 私信的发送者即被举报内容的作者
+    const row = await db
+      .prepare("SELECT senderId FROM private_message WHERE id = ? AND isDeleted = 0")
+      .bind(targetId)
+      .first<{ senderId: string }>();
+    return row?.senderId ?? null;
+  }
+
   return null;
 }
 
@@ -282,6 +295,8 @@ async function handleReport(
     let deleted = false;
     if (ticket.targetType === "confession") {
       deleted = await softDeleteConfession(db, ticket.targetId!, admin);
+    } else if (ticket.targetType === "private_message") {
+      deleted = await softDeletePrivateMessage(db, ticket.targetId!, admin);
     } else {
       // post / comment 均在 post 表
       deleted = await softDeletePost(db, ticket.targetId!, admin);
@@ -459,7 +474,7 @@ ticketRoutes.post("/", async (c) => {
   const content = (body.content as string) ?? "";
   const targetType = (body.targetType as string) ?? undefined;
   const targetId = (body.targetId as string) ?? undefined;
-  const extraData = (body.extraData as Record<string, unknown> | undefined) ?? undefined;
+  let extraData = (body.extraData as Record<string, unknown> | undefined) ?? undefined;
 
   // 工单类型校验
   if (!(type in TICKET_TYPE_PERMISSIONS)) {
@@ -492,10 +507,33 @@ ticketRoutes.post("/", async (c) => {
   if (type === "report") {
     // 举报必须指明目标
     if (!targetType || !REPORT_TARGET_TYPES.includes(targetType as any)) {
-      return errorResponse(c, VALIDATION_ERROR, "targetType 须为 post / comment / confession");
+      return errorResponse(
+        c,
+        VALIDATION_ERROR,
+        "targetType 须为 post / comment / confession / private_message"
+      );
     }
     if (!targetId) {
       return errorResponse(c, VALIDATION_ERROR, "举报必须提供 targetId");
+    }
+
+    // 私信举报：只有收发双方可以举报；并把消息快照存入 extraData 供管理员审核
+    // （快照由服务端读取并写入，不信任客户端提交的 extraData）
+    if (targetType === "private_message") {
+      const message = await getPrivateMessageById(c.env.DB, targetId);
+      if (!message || message.isDeleted) {
+        return errorResponse(c, VALIDATION_ERROR, "举报的私信不存在或已删除");
+      }
+      if (message.senderId !== user.id && message.receiverId !== user.id) {
+        return errorResponse(c, NOT_FOUND);
+      }
+      extraData = {
+        ...(extraData ?? {}),
+        messageContent: message.content,
+        messageSenderId: message.senderId,
+        messageReceiverId: message.receiverId,
+        messageCreatedAt: message.createdAt,
+      };
     }
   }
 

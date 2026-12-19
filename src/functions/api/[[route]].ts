@@ -18,6 +18,7 @@
  *   - /api/follow       关注
  *   - /api/question     提问箱
  *   - /api/notification 通知
+ *   - /api/private-message 私信
  *   - /api/block        板块管理
  *   - /api/ticket       工单系统
  *   - /api/admin        管理员用户管理
@@ -41,7 +42,7 @@ import { loginWall } from "../../middleware/loginWall";
 import type { AppContextVars } from "../../middleware/auth";
 import { deviceMiddleware } from "../../middleware/device";
 import { edgeCache } from "../../middleware/edgeCache";
-import { postRoutes, likeRoutes, confessionRoutes, timelineRoutes, voteRoutes, recommendRoutes, searchRoutes, followRoutes, questionRoutes, notificationRoutes, blockRoutes, ticketRoutes, adminRoutes, adminLogRoutes, permissionRoutes, uploadRoutes, imageRoutes, userRoutes, setupRoutes } from "../../routes";
+import { postRoutes, likeRoutes, confessionRoutes, timelineRoutes, voteRoutes, recommendRoutes, searchRoutes, followRoutes, questionRoutes, notificationRoutes, privateMessageRoutes, blockRoutes, ticketRoutes, adminRoutes, adminLogRoutes, permissionRoutes, uploadRoutes, imageRoutes, userRoutes, setupRoutes } from "../../routes";
 import { nowISO } from "../../utils/time";
 import { NOT_FOUND } from "../../utils/errors";
 import { getSiteConfig } from "../../db";
@@ -156,6 +157,9 @@ app.route("/api/question", questionRoutes);
 
 // 通知
 app.route("/api/notification", notificationRoutes);
+
+// 私信
+app.route("/api/private-message", privateMessageRoutes);
 
 // 板块管理
 app.route("/api/block", blockRoutes);

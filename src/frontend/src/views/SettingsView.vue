@@ -18,6 +18,7 @@ import {
   updateAvatar,
   updatePassword,
   updateBadge,
+  updateSignature,
   getUserProfile,
   getUserDevices,
   deleteUserDevice,
@@ -52,6 +53,7 @@ const { confirm } = useConfirm();
 const isSuperAdmin = shallowRef(false);
 const canSetBadge = shallowRef(false);
 const myBadge = shallowRef("");
+const mySignature = shallowRef("");
 const myNameColor = shallowRef<string | null>(null);
 const myAvatarUrl = shallowRef<string | null>(null);
 
@@ -71,10 +73,12 @@ onMounted(async () => {
     try {
       const profile = await getUserProfile(auth.userId);
       myBadge.value = profile.badge ?? "";
+      mySignature.value = profile.signature ?? "";
       myNameColor.value = profile.nameColor ?? null;
       if (profile.avatar) myAvatarUrl.value = profile.avatar;
     } catch {
       myBadge.value = "";
+      mySignature.value = "";
     }
   }
   await loadQuestionBox();
@@ -186,6 +190,42 @@ async function submitBadge(): Promise<void> {
     // client.ts 已自动 Toast
   } finally {
     badgeSubmitting.value = false;
+  }
+}
+
+// ============================================================
+//  修改个性签名（AppDialog，0-100 字）
+// ============================================================
+
+const signatureSheet = shallowRef(false);
+const signatureDraft = shallowRef("");
+const signatureSubmitting = shallowRef(false);
+
+function openSignatureSheet(): void {
+  signatureDraft.value = mySignature.value;
+  signatureSheet.value = true;
+}
+
+async function submitSignature(): Promise<void> {
+  const signature = signatureDraft.value.trim();
+  if (signature.length > 100) {
+    showToast("个性签名最多 100 个字", "error");
+    return;
+  }
+  if (/[\n\r\t]/.test(signature)) {
+    showToast("个性签名不能包含换行或控制字符", "error");
+    return;
+  }
+  signatureSubmitting.value = true;
+  try {
+    await updateSignature(signature);
+    showToast("个性签名已更新", "success");
+    mySignature.value = signature;
+    signatureSheet.value = false;
+  } catch {
+    // client.ts 已自动 Toast
+  } finally {
+    signatureSubmitting.value = false;
   }
 }
 
@@ -475,6 +515,20 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
           <span class="text-ink">名字牌子</span>
           <span class="flex items-center gap-1.5 text-ink-muted">
             <span>{{ myBadge || "未设置" }}</span>
+            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0" />
+          </span>
+        </button>
+
+        <!-- 个性签名 -->
+        <button
+          v-if="auth.isLoggedIn"
+          type="button"
+          class="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 py-3 text-left text-sm hover:bg-hover pressable"
+          @click="openSignatureSheet"
+        >
+          <span class="text-ink">个性签名</span>
+          <span class="flex min-w-0 items-center gap-1.5 text-ink-muted">
+            <span class="truncate">{{ mySignature || "未设置" }}</span>
             <AppSvgIcon name="chevronRight" :size="15" class="shrink-0" />
           </span>
         </button>
@@ -848,6 +902,52 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
           :disabled="badgeSubmitting"
         >
           {{ badgeSubmitting ? "提交中…" : "确认修改" }}
+        </button>
+      </div>
+    </template>
+  </AppDialog>
+
+  <!-- 修改个性签名弹窗（AppDialog） -->
+  <AppDialog
+    v-model:open="signatureSheet"
+    title="个性签名"
+    description="最多 100 个字，不能包含换行或控制字符；留空可移除。将展示在你的个人主页。"
+    size="sm"
+    :dismissible="!signatureSubmitting"
+  >
+    <form id="signature-form" @submit.prevent="submitSignature">
+      <label for="signature-draft-input" class="sr-only">个性签名</label>
+      <input
+        id="signature-draft-input"
+        v-model="signatureDraft"
+        type="text"
+        autocomplete="off"
+        class="input-base"
+        maxlength="100"
+        placeholder="写一句想展示在个人主页的话…"
+      />
+      <p class="mt-2 text-right text-xs tabular-nums text-ink-muted">
+        {{ signatureDraft.length }}/100
+      </p>
+    </form>
+
+    <template #footer>
+      <div class="flex gap-2.5">
+        <button
+          type="button"
+          class="btn-secondary flex-1"
+          :disabled="signatureSubmitting"
+          @click="signatureSheet = false"
+        >
+          取消
+        </button>
+        <button
+          type="submit"
+          form="signature-form"
+          class="btn-primary flex-1"
+          :disabled="signatureSubmitting"
+        >
+          {{ signatureSubmitting ? "提交中…" : "确认修改" }}
         </button>
       </div>
     </template>

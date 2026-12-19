@@ -17,7 +17,7 @@ import { UNAUTHORIZED, FORBIDDEN } from "../utils/errors";
 /**
  * 创建权限检查中间件
  *
- * @param permissionBit - 权限位位置（0-37），会自动转换为掩码进行位运算
+ * @param permissionBit - 权限位位置（0-38），会自动转换为掩码进行位运算
  * @returns Hono 中间件
  *
  * @example

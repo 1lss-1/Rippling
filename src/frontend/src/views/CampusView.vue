@@ -127,7 +127,7 @@ async function decide(item: Row, action: string) {
 }
 </script>
 <template>
-  <main class="space-y-4 px-4 py-5 text-sm">
+  <section class="case-list">
     <div class="flex justify-between">
       <strong>{{
         queue ? "待处理案件" : saved ? "我的收藏" : "处理记录"
@@ -136,11 +136,11 @@ async function decide(item: Row, action: string) {
         刷新
       </button>
     </div>
-    <WeeklyReview v-if="queue" />
-    <p v-if="queue" class="text-ink-muted">
+
+    <p v-if="queue" class="text-sm text-ink-secondary">
       优先显示隐私举报，同类按等待时间排列。建议撤下须由另一位管理员确认。
     </p>
-    <div v-if="queue" class="flex flex-wrap gap-2 items-center">
+    <div v-if="queue" class="case-tools flex flex-wrap gap-2 items-center">
       <select
         data-tour="case-filter" aria-label="案件分类"
         v-model="filter"
@@ -164,6 +164,7 @@ async function decide(item: Row, action: string) {
         返回自选列表
       </button>
     </div>
+    <WeeklyReview v-if="queue" />
     <p v-if="error" role="alert">加载失败，请确认权限后刷新。</p>
     <p v-else-if="loading">加载中…</p>
     <p v-else-if="!rows.length" class="py-12 text-center text-ink-muted">
@@ -190,7 +191,7 @@ async function decide(item: Row, action: string) {
         <div v-if="queue" class="flex flex-wrap items-center gap-2 text-xs">
           <strong class="text-danger" v-if="row.risk">隐私风险</strong>
           <span>已等待 {{ waitTime(row.created) }}</span>
-          <button v-if="!picked" class="text-primary" @click="picked = row.id">
+          <button v-if="!picked" class="ml-auto text-sm font-semibold text-primary" @click="picked = row.id">
             单独查看
           </button>
         </div>
@@ -204,7 +205,7 @@ async function decide(item: Row, action: string) {
         >
         <p
           v-if="row.detail"
-          class="whitespace-pre-wrap rounded-xl bg-canvas-soft p-3"
+          class="whitespace-pre-wrap border-l-2 border-primary pl-3 text-ink-secondary"
         >
           举报材料 · {{ row.detail }}
         </p>
@@ -217,6 +218,7 @@ async function decide(item: Row, action: string) {
           class="space-y-3"
         >
           <textarea
+            :aria-label="queue ? '处理理由' : '申诉说明'"
             v-model="messages[row.id]"
             maxlength="500"
             class="input-base"
@@ -244,7 +246,7 @@ async function decide(item: Row, action: string) {
               <button class="btn-primary" @click="decide(row, 'keep')">
                 保留并结案
               </button>
-              <button class="btn-secondary" @click="decide(row, 'remove')">
+              <button class="btn-secondary text-danger" @click="decide(row, 'remove')">
                 {{ row.state === "open" ? "建议撤下，交复审" : "确认撤下" }}
               </button>
             </template>
@@ -260,5 +262,5 @@ async function decide(item: Row, action: string) {
     >
       加载更多
     </button>
-  </main>
+  </section>
 </template>

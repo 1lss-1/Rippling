@@ -32,6 +32,9 @@ const MEMOS_ROUTE_NAMES = new Set([
 
 const route = useRoute();
 const router = useRouter();
+const workspace = computed(() =>
+  ["review", "maintenance", "admin", "admin-log", "clubs"].includes(String(route.name))
+);
 const modal=ref(false);
 watch(()=>route.name, name=>{
   modal.value=false;
@@ -75,6 +78,7 @@ watch(
 
 <template>
   <div
+    :class="{ workbench: workspace }"
     :data-surface="surfaceMode"
     class="min-h-screen min-h-dvh w-full transition-colors"
   >
@@ -97,6 +101,7 @@ watch(
 
         <main
           id="main-content"
+          :data-page="route.name"
           class="flex-1"
           :class="
             showTabbar
@@ -115,7 +120,7 @@ watch(
       </div>
 
       <!-- 右侧辅助发现区（仅 >=1280px 显示） -->
-      <AppRightRail />
+      <AppRightRail v-if="!workspace" />
     </div>
 
     <!-- 移动端底部导航（仅 <768px 显示） -->

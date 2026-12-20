@@ -464,7 +464,6 @@ onMounted(load);
             {{ post.title }}
           </h1>
 
-          <CampusActions v-if="auth.isLoggedIn" :key="post.id" :id="post.id" />
           <!-- 正文：阅读模式 / 编辑模式 -->
           <div
             v-if="!editing"
@@ -501,10 +500,11 @@ onMounted(load);
             </div>
           </div>
 
+          <CampusActions v-if="auth.isLoggedIn" :key="post.id" :id="post.id" />
           <!-- 操作栏（保留 data-tour="post-actions"） -->
           <div
             data-tour="post-actions"
-            class="mt-5 flex items-center gap-5 border-t border-subtle pt-3 text-xs tabular-nums text-ink-muted"
+            class="mt-4 flex items-center justify-between gap-2 border-t border-subtle pt-3 text-xs tabular-nums text-ink-muted"
           >
             <button
               type="button"
@@ -513,12 +513,12 @@ onMounted(load);
               :disabled="likeBusy"
               @click="onToggleLike"
             >
-              <AppSvgIcon name="thumbUp" :size="16" />
+              <AppSvgIcon name="heart" :size="19" />
               {{ formatNumber(likeCount) }}
             </button>
 
             <span class="inline-flex items-center gap-1.5 px-1 py-1">
-              <AppSvgIcon name="comment" :size="16" />
+              <AppSvgIcon name="comment" :size="19" />
               {{ formatNumber(post.commentCount ?? comments.length) }}
             </span>
 
@@ -528,11 +528,11 @@ onMounted(load);
               aria-label="分享帖子"
               @click="copyShareLink"
             >
-              <AppSvgIcon name="share" :size="15" />
+              <AppSvgIcon name="share" :size="19" />
               分享
             </button>
 
-            <div class="ml-auto">
+            <div>
               <AppDropdown
                 :items="moreMenuItems"
                 trigger-label="帖子更多操作"

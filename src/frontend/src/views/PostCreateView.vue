@@ -54,10 +54,10 @@ type PublishMode = "public" | "private" | "selected" | "block";
 const mode = shallowRef<PublishMode>("public");
 
 const MODE_OPTIONS: readonly { value: PublishMode; label: string }[] = [
-  { value: "public", label: "公开" },
+  { value: "public", label: "全校广场" },
   { value: "private", label: "仅自己" },
   { value: "selected", label: "指定用户" },
-  { value: "block", label: "板块" },
+  { value: "block", label: "发到吧" },
 ];
 
 // ------------------------------------------------------------
@@ -168,7 +168,7 @@ const validationError = computed(() => {
   if (title.value.length > TITLE_LIMIT) return `标题最多 ${TITLE_LIMIT} 字`;
   if (content.value.length > CONTENT_LIMIT) return `正文最多 ${CONTENT_LIMIT} 字`;
   if (mode.value === "selected" && selectedUsers.value.length === 0) return "请至少选择一名可见用户";
-  if (mode.value === "block" && !selectedBlockId.value) return "请选择板块";
+  if (mode.value === "block" && !selectedBlockId.value) return "请选择一个吧，或切换到全校广场";
   return "";
 });
 
@@ -255,22 +255,24 @@ async function onImagePicked(event: Event): Promise<void> {
 
 const previewContent = computed(() => content.value || "（暂无内容）");
 
-onMounted(() => {
-  void loadBlocks().then(async () => {
-    const qBlockId = route.query.blockId;
-    if (!draftStatus.value && typeof qBlockId === "string" && qBlockId) {
-      mode.value = "block";
-      selectedBlockId.value = qBlockId;
-      if (!blocks.value.some((b) => b.id === qBlockId)) {
-        try {
-          const detail = await getBlockDetail(qBlockId);
-          blocks.value = [{ ...detail }, ...blocks.value];
-        } catch {
-          // 无权访问时忽略预选
-        }
-      }
+onMounted(async () => {
+  // 先确定来源，列表加载完成后不再改变用户选择的发布范围。
+  const source = route.query.blockId;
+  if (!draftStatus.value && typeof source === "string" && source) {
+    mode.value = "block";
+    selectedBlockId.value = source;
+  }
+  if (mode.value !== "block") return;
+  const id = selectedBlockId.value;
+  await loadBlocks();
+  if (id && !blocks.value.some((b) => b.id === id)) {
+    try {
+      const detail = await getBlockDetail(id);
+      blocks.value = [{ ...detail }, ...blocks.value];
+    } catch {
+      // 无权访问时不补充吧信息。
     }
-  });
+  }
 });
 
 onBeforeUnmount(() => {
@@ -285,6 +287,103 @@ onBeforeUnmount(() => {
   >
     <p v-if="draftStatus" role="status" class="text-xs text-ink-muted">{{draftStatus}}</p>
     <fieldset :disabled="submitting" class="min-w-0 space-y-5">
+    <!-- 发布范围 -->
+    <section>
+      <h2 class="mb-2 text-sm font-medium text-ink">发布到</h2>
+      <div class="grid grid-cols-4 gap-1" role="radiogroup" aria-label="发布范围">
+        <button
+          v-for="option in MODE_OPTIONS"
+          :key="option.value"
+          type="button"
+          role="radio"
+          :aria-checked="mode === option.value"
+          class="rounded-full border px-0.5 py-2 text-xs font-medium pressable"
+          :class="
+            mode === option.value
+              ? 'border-primary bg-accent-soft text-primary'
+              : 'border-subtle bg-surface text-ink-secondary hover:bg-hover hover:text-ink'
+          "
+          @click="selectMode(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
+      <!-- 指定用户选择器 -->
+      <div v-if="mode === 'selected'" class="mt-3 space-y-2.5">
+        <label for="post-user-search" class="sr-only">搜索可见用户</label>
+        <input
+          id="post-user-search"
+          v-model="userKeyword"
+          type="search"
+          autocomplete="off"
+          class="input-base"
+          placeholder="按用户名搜索可见用户…"
+          @input="onUserKeywordInput"
+        />
+
+        <div
+          v-if="userResults.length > 0"
+          class="rounded-xl border border-subtle bg-surface p-1"
+        >
+          <button
+            v-for="user in userResults"
+            :key="user.userId"
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-hover pressable"
+            @click="addUser(user)"
+          >
+            <UserAvatar
+              :src="user.avatar"
+              :name="user.username"
+              :name-color="user.nameColor"
+              size="xs"
+            />
+            <span
+              class="min-w-0 flex-1 truncate"
+              :style="user.nameColor ? { color: user.nameColor } : undefined"
+            >
+              {{ user.username }}
+            </span>
+            <span class="shrink-0 text-xs font-medium text-primary">添加</span>
+          </button>
+        </div>
+        <p v-else-if="searchingUsers" class="px-1 text-xs text-ink-muted">搜索中…</p>
+
+        <div v-if="selectedUsers.length > 0" class="flex flex-wrap gap-2">
+          <span
+            v-for="user in selectedUsers"
+            :key="user.userId"
+            class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-primary"
+          >
+            <span>{{ user.username }}</span>
+            <button
+              type="button"
+              class="rounded-full p-0.5 hover:bg-hover"
+              :aria-label="`移除 ${user.username}`"
+              @click="removeUser(user.userId)"
+            >
+              <AppSvgIcon name="close" :size="12" />
+            </button>
+          </span>
+        </div>
+      </div>
+
+      <!-- 板块选择器（AppSelect） -->
+      <div v-if="mode === 'block'" class="mt-3 space-y-1.5">
+        <AppSelect
+          v-model="selectedBlockId"
+          :options="blockOptions"
+          :disabled="blocksLoading"
+          :placeholder="blocksLoading ? '加载板块中…' : '选择要发到的吧'"
+          aria-label="选择要发到的吧"
+        />
+        <p class="px-0.5 text-xs text-ink-muted">
+          仅成员可在吧内发帖。要全局发布，请选「全校广场」。
+        </p>
+      </div>
+    </section>
+
     <!-- 标题输入 -->
     <div>
       <div class="mb-1.5 flex items-baseline justify-between">
@@ -364,106 +463,9 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 发布范围 -->
-    <section>
-      <h2 class="mb-2 text-sm font-medium text-ink">发布范围</h2>
-      <div class="grid grid-cols-4 gap-2" role="radiogroup" aria-label="发布范围">
-        <button
-          v-for="option in MODE_OPTIONS"
-          :key="option.value"
-          type="button"
-          role="radio"
-          :aria-checked="mode === option.value"
-          class="rounded-lg border px-2 py-2 text-xs font-medium pressable"
-          :class="
-            mode === option.value
-              ? 'border-primary bg-accent-soft text-primary'
-              : 'border-subtle bg-surface text-ink-secondary hover:bg-hover hover:text-ink'
-          "
-          @click="selectMode(option.value)"
-        >
-          {{ option.label }}
-        </button>
-      </div>
-
-      <!-- 指定用户选择器 -->
-      <div v-if="mode === 'selected'" class="mt-3 space-y-2.5">
-        <label for="post-user-search" class="sr-only">搜索可见用户</label>
-        <input
-          id="post-user-search"
-          v-model="userKeyword"
-          type="search"
-          autocomplete="off"
-          class="input-base"
-          placeholder="按用户名搜索可见用户…"
-          @input="onUserKeywordInput"
-        />
-
-        <div
-          v-if="userResults.length > 0"
-          class="rounded-xl border border-subtle bg-surface p-1"
-        >
-          <button
-            v-for="user in userResults"
-            :key="user.userId"
-            type="button"
-            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-hover pressable"
-            @click="addUser(user)"
-          >
-            <UserAvatar
-              :src="user.avatar"
-              :name="user.username"
-              :name-color="user.nameColor"
-              size="xs"
-            />
-            <span
-              class="min-w-0 flex-1 truncate"
-              :style="user.nameColor ? { color: user.nameColor } : undefined"
-            >
-              {{ user.username }}
-            </span>
-            <span class="shrink-0 text-xs font-medium text-primary">添加</span>
-          </button>
-        </div>
-        <p v-else-if="searchingUsers" class="px-1 text-xs text-ink-muted">搜索中…</p>
-
-        <div v-if="selectedUsers.length > 0" class="flex flex-wrap gap-2">
-          <span
-            v-for="user in selectedUsers"
-            :key="user.userId"
-            class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-primary"
-          >
-            <span>{{ user.username }}</span>
-            <button
-              type="button"
-              class="rounded-full p-0.5 hover:bg-hover"
-              :aria-label="`移除 ${user.username}`"
-              @click="removeUser(user.userId)"
-            >
-              <AppSvgIcon name="close" :size="12" />
-            </button>
-          </span>
-        </div>
-      </div>
-
-      <!-- 板块选择器（AppSelect） -->
-      <div v-if="mode === 'block'" class="mt-3 space-y-1.5">
-        <AppSelect
-          v-model="selectedBlockId"
-          :options="blockOptions"
-          :disabled="blocksLoading"
-          :placeholder="blocksLoading ? '加载板块中…' : '选择发布板块'"
-          aria-label="选择发布板块"
-        />
-        <p class="px-0.5 text-xs text-ink-muted">
-          发帖需为该板块成员，锁定板块内容仅成员可见。
-        </p>
-      </div>
-    </section>
-
     <p class="rounded-xl bg-canvas-soft p-3 text-sm">
-      {{mode==="block" ? "发布到 "+(blocks.find(b=>b.id===selectedBlockId)?.name||"待选择的吧")+" · 吧内可见" :
-        mode==="selected" ? "指定可见 · "+selectedUsers.length+" 人" : mode==="private" ? "仅自己可见" : "校园广场 · 公开"}}
+      {{mode==="block" ? "发布到 "+(blocks.find(b=>b.id===selectedBlockId)?.name||"待选择的吧")+"" :
+        mode==="selected" ? "指定可见 · "+selectedUsers.length+" 人" : mode==="private" ? "仅自己可见" : "全校广场 · 公开"}}
       <span class="mt-1 block text-xs text-ink-muted">正文中可加 0–3 个 #话题</span>
     </p>
     <!-- 校验提示 -->

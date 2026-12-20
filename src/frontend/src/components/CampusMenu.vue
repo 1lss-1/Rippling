@@ -16,7 +16,7 @@ onMounted(async () => {
 });
 </script>
 <template>
-  <div class="flex flex-col gap-4 px-4 py-4 text-sm">
+  <div class="profile-links flex flex-col border-y border-subtle px-4">
     <RouterLink to="/saved">我的收藏</RouterLink>
     <RouterLink to="/cases">举报与申诉</RouterLink>
     <RouterLink to="/clubs">社团认证与建吧</RouterLink>

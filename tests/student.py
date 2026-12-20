@@ -99,6 +99,12 @@ with sync_playwright() as pw:
         p.get_by_role("button",name="发布帖子",exact=True).last.click()
         p.get_by_text("发布未确认",exact=False).wait_for()
     assert len(sent)==2 and sent[0]==sent[1] and sent[0]["visibility"]=="private"
+    p.goto(origin+"/post/create?blockId=photography")
+    p.get_by_role("radio",name="全校广场").click()
+    p.locator("#post-content").fill("不选吧的广场帖")
+    p.get_by_role("button",name="发布帖子",exact=True).last.click()
+    p.get_by_text("发布未确认",exact=False).wait_for()
+    assert sent[-1]["visibility"]=="public" and "blockId" not in sent[-1]
     p.evaluate("localStorage.setItem('ly.composer','modal')")
     p.reload()
     p.locator('[role=dialog] #post-content').wait_for()

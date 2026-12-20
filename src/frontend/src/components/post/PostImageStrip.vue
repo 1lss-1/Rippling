@@ -15,6 +15,7 @@ const props = withDefaults(
     urls: string[];
     /** 缩略图高度（px） */
     height?: number;
+    wide?: boolean;
   }>(),
   { height: 116 }
 );
@@ -35,8 +36,8 @@ const boxHeight = computed(() => `${props.height}px`);
       v-for="(url, index) in images"
       :key="url"
       type="button"
-      class="relative shrink-0 overflow-hidden rounded-lg bg-canvas-soft hover:opacity-95 pressable"
-      :style="{ height: boxHeight, minWidth: '92px', maxWidth: '240px' }"
+      class="relative shrink-0 overflow-hidden rounded-2xl bg-canvas-soft hover:opacity-95 pressable"
+      :style="wide ? { width: images.length === 1 ? '100%' : '48%', aspectRatio: images.length === 1 ? '16/10' : '1' } : { height: boxHeight, minWidth: '92px', maxWidth: '240px' }"
       :aria-label="`查看第 ${index + 1} 张图片`"
       @click.stop="emit('open', url, index)"
     >
@@ -46,7 +47,7 @@ const boxHeight = computed(() => `${props.height}px`);
         loading="lazy"
         decoding="async"
         class="h-full w-auto max-w-none object-cover"
-        :style="{ minWidth: '92px', maxWidth: '240px' }"
+        :style="wide ? { width: '100%' } : { minWidth: '92px', maxWidth: '240px' }"
         draggable="false"
       />
     </button>

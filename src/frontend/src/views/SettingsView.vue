@@ -6,6 +6,7 @@
   - 3 个手写底部弹层替换为 AppDialog，原生复选框替换为 AppSwitch，设备解绑接入 ConfirmDialog
 -->
 <script setup lang="ts">
+import { layoutEnabled, useFeedLayout } from "../composables/useFeedLayout";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
@@ -453,6 +454,7 @@ const ABOUT = {
   repoLabel: "BearThomas/Rippling",
 } as const;
 
+const { discovery, setLayout } = useFeedLayout();
 const modalComposer = ref(false);
 try { modalComposer.value=localStorage.getItem("ly.composer")==="modal"; } catch {}
 function updateComposer(){
@@ -464,6 +466,17 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
 
 <template>
   <div class="divide-y divide-[var(--border-subtle)] pb-10">
+    <section v-if="layoutEnabled" class="p-5">
+      <h2 class="mb-3 text-lg font-bold">首页布局</h2>
+      <div class="flex rounded-full bg-canvas-soft p-1" role="group" aria-label="首页布局">
+        <button v-for="grid in [false,true]" :key="String(grid)" type="button"
+          :aria-pressed="discovery === grid" @click="setLayout(grid)"
+          class="flex-1 rounded-full py-2 text-sm font-semibold"
+          :class="discovery === grid ? 'bg-canvas text-primary shadow-sm' : 'text-ink-secondary'">
+          {{ grid ? '图文瀑布流' : '单列讨论' }}
+        </button>
+      </div>
+    </section>
     <label class="flex items-center justify-between p-5 text-sm">
       发帖时使用弹窗<input type="checkbox" v-model="modalComposer" @change="updateComposer" />
     </label>

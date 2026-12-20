@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import UserAvatar from "../user/UserAvatar.vue";
+import AppSvgIcon from "../layout/AppSvgIcon.vue";
 import type { RecommendItem } from "../../types";
 import { extractImageUrls } from "../../utils/markdownImages";
 
@@ -30,29 +32,35 @@ function preview(item: RecommendItem) {
       item.type === "post"
         ? (item.data.authorVisible && item.data.author?.username) || "匿名用户"
         : labels[item.type],
+    avatar: item.type === "post" && item.data.authorVisible ? item.data.author?.avatar : undefined,
     image:
       item.type === "post"
         ? extractImageUrls(body).find((url) => url.startsWith("/api/image?"))
         : "",
     title: title || text || labels[item.type],
-    summary: title ? text : "",
+    cover: title && text ? text : labels[item.type],
   };
 }
 // 追加分页时保持已有卡片所在列，避免 CSS 分栏重新平衡造成跳动。
 const columns = computed(() => {
   const groups = Array.from(
     { length: count.value },
-    (): ReturnType<typeof preview>[] => [],
+    (): (ReturnType<typeof preview> & { ratio: number })[] => [],
   );
-  props.items.forEach((item, index) =>
-    groups[index % count.value].push(preview(item)),
-  );
+  const heights = groups.map(() => 0);
+  props.items.forEach((item, index) => {
+    const column = heights.indexOf(Math.min(...heights));
+    const card = preview(item);
+    const ratio = card.image ? [1.32, 0.91, 1.15, 1.04][index % 4] : 1;
+    groups[column].push({ ...card, ratio });
+    heights[column] += ratio + 0.4;
+  });
   return groups;
 });
 </script>
 
 <template>
-  <div ref="container" class="flex gap-2 bg-canvas-soft p-2 sm:gap-3 sm:p-3">
+  <div ref="container" class="flex gap-2 bg-canvas-soft p-2 md:gap-4 md:bg-canvas md:p-4">
     <div
       v-for="(column, i) in columns"
       :key="i"
@@ -62,36 +70,29 @@ const columns = computed(() => {
         v-for="card in column"
         :key="card.item.type + card.item.id"
         :to="{ name: card.item.type + '-detail', params: { id: card.item.id } }"
-        class="block overflow-hidden rounded-2xl border border-subtle bg-canvas hover:border-primary focus-visible:ring-2"
+        class="block overflow-hidden rounded-xl bg-canvas hover:bg-hover focus-visible:ring-2"
       >
-        <img
-          v-if="card.image"
-          :src="
-            card.image.startsWith('/api/image?key=photos%2F')
-              ? card.image + '&size=small'
-              : card.image
-          "
-          alt=""
-          loading="lazy"
-          decoding="async"
-          class="aspect-[4/3] w-full object-cover"
-          @error="($event.target as HTMLImageElement).hidden = true"
-        />
-        <div class="space-y-2 p-3 [overflow-wrap:anywhere]">
-          <h2 class="line-clamp-3 text-sm font-semibold leading-snug text-ink">
+        <div class="relative flex items-center overflow-hidden bg-accent-soft p-4 md:rounded-xl"
+          :style="{ aspectRatio: 1 / card.ratio }">
+          <span class="line-clamp-4 break-words text-base font-bold leading-snug text-ink md:text-xl">
+            {{ card.cover }}
+          </span>
+          <img v-if="card.image"
+            :src="card.image.startsWith('/api/image?key=photos%2F') ? card.image + '&size=small' : card.image"
+            alt="" loading="lazy" decoding="async"
+            class="absolute inset-0 h-full w-full bg-canvas-soft object-cover"
+            @error="($event.target as HTMLImageElement).hidden = true"
+          />
+        </div>
+        <div class="p-2 [overflow-wrap:anywhere]">
+          <h2 class="line-clamp-2 text-sm font-semibold leading-snug text-ink md:text-base">
             {{ card.title }}
           </h2>
-          <p
-            v-if="card.summary && !card.image"
-            class="line-clamp-3 text-xs leading-relaxed text-ink-secondary"
-          >
-            {{ card.summary }}
-          </p>
-          <div
-            class="flex flex-wrap items-center justify-between gap-1 text-xs text-ink-muted"
-          >
-            <span class="truncate">{{ card.author }}</span>
-            <span class="text-primary">{{ card.item.data.likeCount }} 赞</span>
+          <div class="mt-2 flex items-center gap-1 text-xs text-ink-secondary">
+            <UserAvatar :src="card.avatar" :name="card.author" size="xs" />
+            <span class="min-w-0 truncate">{{ card.author }}</span>
+            <AppSvgIcon name="heart" :size="17" class="ml-auto shrink-0" />
+            <span :aria-label="card.item.data.likeCount + ' 赞'">{{ card.item.data.likeCount }}</span>
           </div>
         </div>
       </RouterLink>

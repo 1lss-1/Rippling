@@ -9,6 +9,9 @@ withDefaults(defineProps<{ name: string; size?: number }>(), { size: 24 });
 
 /** 图标字典：name -> SVG 内部元素（stroke 风格，lucide 风格路径） */
 const ICONS: Record<string, string> = {
+  rows: '<path d="M3 5h18M3 12h18M3 19h18"/>',
+  tiles: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  bookmark: '<path d="M5 3h14v18l-7-5-7 5z"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   blocks:
     '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',

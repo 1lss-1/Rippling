@@ -10,6 +10,7 @@ import {
 } from "reka-ui";
 import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import AppSvgIcon from "./AppSvgIcon.vue";
 import UserAvatar from "../user/UserAvatar.vue";
 import { useAuthStore } from "../../stores/auth";
 const auth = useAuthStore(),
@@ -36,8 +37,8 @@ watch(
         class="drawer fixed inset-y-0 left-0 z-[81] w-[min(85vw,320px)] overflow-auto bg-canvas p-5 text-ink shadow-xl"
         style="padding-top: calc(1rem + env(safe-area-inset-top, 0px))"
       >
-        <DialogClose class="text-sm text-primary py-2">← 返回</DialogClose>
-        <div class="mt-4 flex items-center gap-3 border-b border-subtle pb-5">
+        <DialogClose class="flex h-10 w-10 items-center" aria-label="返回"><AppSvgIcon name="back" /></DialogClose>
+        <div class="mt-3 flex flex-col items-start gap-3 text-xl border-b border-subtle pb-5">
           <UserAvatar
             :name="auth.username || '同学'"
             :src="auth.session?.user?.image"
@@ -48,21 +49,21 @@ watch(
           }}</DialogTitle>
         </div>
         <nav
-          class="flex flex-col divide-y divide-[var(--border-subtle)]"
+          class="mt-2 flex flex-col"
           aria-label="个人快捷入口"
         >
           <RouterLink
-            v-for="[label, to] in [
-              ['我的主页', '/profile'],
-              ['我的关注', '/user/' + auth.userId + '/following'],
-              ['我的粉丝', '/user/' + auth.userId + '/followers'],
-              ['我的收藏', '/saved'],
-              ['设置', '/settings'],
+            v-for="[label, to, icon] in [
+              ['我的主页', '/profile', 'user'],
+              ['我的关注', '/user/' + auth.userId + '/following', 'users'],
+              ['我的粉丝', '/user/' + auth.userId + '/followers', 'heart'],
+              ['我的收藏', '/saved', 'bookmark'],
+              ['设置', '/settings', 'settings'],
             ]"
             :key="to"
             :to="to"
-            class="py-4 text-sm hover:text-primary"
-            >{{ label }}</RouterLink
+            class="flex items-center gap-5 py-4 text-lg font-semibold hover:text-primary"
+            ><AppSvgIcon :name="icon" />{{ label }}</RouterLink
           >
         </nav>
       </DialogContent>

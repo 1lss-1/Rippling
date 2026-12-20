@@ -47,7 +47,7 @@ async function send(action: string) {
   <section v-if="info" class="mt-4 space-y-3 text-sm">
     <aside
       v-if="info.dispute"
-      class="rounded-xl bg-canvas-soft p-3 break-words"
+      class="border-l-2 border-primary bg-accent-soft p-3 break-words"
     >
       <strong>存在争议 · 仅供参考</strong>
       <p>{{ info.dispute.detail }}</p>
@@ -55,14 +55,14 @@ async function send(action: string) {
         撤销标记
       </button>
     </aside>
-    <aside v-if="info.note" class="rounded-xl bg-canvas-soft p-3">
+    <aside v-if="info.note" class="border-l-2 border-primary bg-accent-soft p-3">
       <strong class="text-primary">社区批注</strong>
       <p class="whitespace-pre-wrap break-words">{{ info.note.note }}</p>
       <p class="break-all text-xs text-ink-muted">
         来源 · {{ info.note.source }}
       </p>
     </aside>
-    <div class="flex flex-wrap gap-4 text-primary">
+    <div class="flex flex-wrap gap-5 font-medium text-primary">
       <button
         v-if="info.annotate"
         @click="

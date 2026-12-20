@@ -75,7 +75,7 @@ const questionBoxTarget = computed<RouteLocationRaw>(() =>
 const navItems = computed<SidebarItem[]>(() => {
   const list: SidebarItem[] = [
     { name: "home", to: "/", label: "广场", icon: "home" },
-    { name: "blocks", to: "/blocks", label: "板块", icon: "blocks" },
+    { name: "blocks", to: "/blocks", label: "社区", icon: "blocks" },
     {
       name: "confession",
       to: "/confession",
@@ -98,7 +98,7 @@ const navItems = computed<SidebarItem[]>(() => {
       badgeDot: notification.hasUnread,
     },
     { name: "messages", to: "/messages", label: "私信", icon: "message" },
-    { name: "profile", to: "/profile", label: "我的", icon: "user" },
+    { name: "profile", to: "/profile", label: "我的主页", icon: "user" },
   ];
 
   return list;
@@ -203,7 +203,7 @@ function itemClass(item: SidebarItem): string {
               aria-label="发布帖子"
             >
               <AppSvgIcon name="penLine" :size="18" class="shrink-0" />
-              <span class="hidden text-sm font-semibold lg:inline">发布</span>
+              <span class="hidden text-sm font-semibold lg:inline">发帖</span>
             </RouterLink>
           </TooltipTrigger>
           <TooltipPortal>

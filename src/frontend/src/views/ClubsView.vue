@@ -76,13 +76,13 @@ async function submit(action: string, id = "", text = "") {
 onMounted(load);
 </script>
 <template>
-  <div class="space-y-5 p-4 text-sm">
+  <div class="operations">
     <button v-if="failed" class="btn-secondary" @click="load">
       加载失败，重试
     </button>
     <p v-else-if="!data">加载中…</p>
     <template v-else>
-      <div class="rounded-2xl bg-canvas-soft p-4 space-y-2">
+      <div class="space-y-3">
         <h2 class="font-semibold text-lg">社团负责人认证</h2>
         <p class="text-ink-muted">
           先认证任职，再申请建吧或接管已有社团吧。加入线上吧不会成为线下社员。
@@ -155,7 +155,7 @@ onMounted(load);
         <article
           v-for="r in data.pending"
           :key="r.id"
-          class="rounded-xl border border-subtle p-4 space-y-3 break-all"
+          class="border-t border-subtle py-4 space-y-3 break-all"
         >
           <h3 class="font-semibold text-primary">
             {{ r.name }} ·

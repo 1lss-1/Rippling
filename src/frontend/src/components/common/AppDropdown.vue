@@ -69,7 +69,7 @@ const emit = defineEmits<{
         :align="align"
         :side="side"
         :side-offset="sideOffset"
-        class="panel-pop z-[80] min-w-[152px] rounded-xl border border-subtle bg-surface p-1 shadow-popover outline-none"
+        class="action-menu panel-pop z-[80] min-w-[208px] rounded-2xl border border-subtle bg-surface p-1 shadow-popover outline-none"
         @click.stop
       >
         <template v-for="item in items" :key="item.key">
@@ -79,7 +79,7 @@ const emit = defineEmits<{
           />
           <DropdownMenuItem
             :disabled="item.disabled"
-            class="flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40"
+            class="flex cursor-pointer select-none items-center gap-4 rounded-xl px-4 py-3 text-[15px] font-semibold outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40"
             :class="
               item.danger
                 ? 'text-danger data-[highlighted]:bg-danger-soft'
@@ -90,7 +90,7 @@ const emit = defineEmits<{
             <AppSvgIcon
               v-if="item.icon"
               :name="item.icon"
-              :size="15"
+              :size="20"
               class="shrink-0 opacity-85"
             />
             <span class="flex-1 truncate">{{ item.label }}</span>

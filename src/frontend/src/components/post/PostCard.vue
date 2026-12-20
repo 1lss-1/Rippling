@@ -4,7 +4,7 @@
   层级结构（DESIGN.md 第 3、6 节）：
     - 顶行：作者头像 + 昵称（名字色）+ 轻量徽章/置顶胶囊 + 相对时间
     - 标题：15px–16px font-semibold，最多 2 行
-    - 摘要：14px 柔和正文，最多 3 行（break-words 避免英文单词硬截断）
+    - 摘要：15px 正文，最多 3 行（break-words 避免英文单词硬截断）
     - 配图：PostImageStrip 横滑缩略图
     - 底栏：低对比度点赞 / 评论 / 分享操作栏，悬停才显强调色
 -->
@@ -13,6 +13,7 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
 import PostImageStrip from "./PostImageStrip.vue";
+import AppDropdown from "../common/AppDropdown.vue";
 import UserAvatar from "../user/UserAvatar.vue";
 import { extractImageUrls, hasTextBesidesImages } from "../../utils/markdownImages";
 import { formatRelativeTime, formatNumber, truncateText } from "../../utils/format";
@@ -80,11 +81,11 @@ async function copyShareLink(): Promise<void> {
 
 <template>
   <article
-    class="feed-row-interactive"
-    role="button"
+    class="feed-row-interactive discussion"
+    role="link" aria-label="打开帖子"
     tabindex="0"
     @click="openDetail"
-    @keydown.enter="openDetail"
+    @keydown.enter.self="openDetail"
   >
     <!-- 作者与元信息行 -->
     <div class="flex items-center gap-2">
@@ -99,7 +100,7 @@ async function copyShareLink(): Promise<void> {
           :name="authorName"
           :name-color="post.author?.nameColor"
           :anonymous="isAnonymous"
-          size="sm"
+          size="lg"
         />
         <span
           class="truncate text-sm font-semibold text-ink"
@@ -110,7 +111,7 @@ async function copyShareLink(): Promise<void> {
       </RouterLink>
 
       <template v-else>
-        <UserAvatar :name="authorName" anonymous size="sm" />
+        <UserAvatar :name="authorName" anonymous size="lg" />
         <span class="truncate text-sm font-medium text-ink-secondary">{{ authorName }}</span>
       </template>
 
@@ -135,10 +136,19 @@ async function copyShareLink(): Promise<void> {
       >
         {{ formatRelativeTime(post.createdAt) }}
       </time>
+      <div class="shrink-0" @click.stop>
+        <AppDropdown trigger-label="帖子选项"
+          :items="[
+            { key: 'detail', label: '查看帖子与回复', icon: 'comment' },
+            { key: 'share', label: '复制链接', icon: 'link' },
+          ]"
+          @select="key => key === 'detail' ? openDetail() : copyShareLink()"
+        />
+      </div>
     </div>
 
     <!-- 正文区（与头像视觉对齐：左侧微缩进让扫视更利落） -->
-    <div class="mt-2 sm:pl-9">
+    <div class="discussion-body">
       <h3
         v-if="post.title"
         class="mb-1 line-clamp-2 text-[15px] font-semibold leading-[22px] text-ink sm:text-base"
@@ -148,33 +158,33 @@ async function copyShareLink(): Promise<void> {
 
       <p
         v-if="hasText"
-        class="line-clamp-3 break-words text-sm leading-6 text-ink-secondary"
+        class="line-clamp-3 break-words text-[15px] leading-[1.5] text-ink"
       >
         {{ preview }}
       </p>
 
-      <PostImageStrip :urls="imageUrls" @open="openDetail" />
+      <PostImageStrip wide :urls="imageUrls" @open="openDetail" />
 
       <!-- 底部低对比度操作栏（悬停显现强调色） -->
-      <div class="mt-2.5 flex items-center gap-5 text-xs tabular-nums text-ink-muted">
+      <div class="mt-2 flex items-center justify-between text-xs tabular-nums text-ink-muted">
         <span
           class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
           :class="post.liked ? 'font-medium text-primary' : ''"
         >
-          <AppSvgIcon name="thumbUp" :size="15" />
+          <AppSvgIcon name="heart" :size="18" />
           {{ formatNumber(post.likeCount ?? 0) }}
         </span>
         <span class="inline-flex items-center gap-1.5 transition-colors hover:text-primary">
-          <AppSvgIcon name="comment" :size="15" />
+          <AppSvgIcon name="comment" :size="18" />
           {{ formatNumber(post.commentCount ?? 0) }}
         </span>
         <button
           type="button"
-          class="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-muted hover:bg-hover hover:text-primary pressable"
+          class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-muted hover:bg-hover hover:text-primary pressable"
           aria-label="分享链接"
           @click.stop="copyShareLink"
         >
-          <AppSvgIcon name="share" :size="14" />
+          <AppSvgIcon name="share" :size="18" />
         </button>
       </div>
     </div>

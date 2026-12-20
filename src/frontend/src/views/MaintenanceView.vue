@@ -22,7 +22,7 @@ async function load() {
 onMounted(load);
 </script>
 <template>
-  <div class="space-y-5 p-4 text-sm">
+  <div class="operations">
     <button v-if="failed" class="btn-secondary" @click="load">
       权限不足或加载失败，重试
     </button>
@@ -32,7 +32,7 @@ onMounted(load);
         <h2 class="font-semibold">运行概况</h2>
         <button class="text-primary" @click="load">刷新</button>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-2 divide-x divide-[var(--border-subtle)]">
         <RouterLink
           v-for="item in [
             { key: 'waiting', label: '审核待办', path: '/review' },
@@ -40,7 +40,7 @@ onMounted(load);
           ]"
           :key="item.key"
           :to="item.path"
-          class="rounded-2xl border border-subtle p-4"
+          class="flex flex-col-reverse items-center gap-1 py-3 hover:bg-hover"
         >
           {{ item.label
           }}<strong class="block text-2xl text-primary">{{
@@ -48,7 +48,7 @@ onMounted(load);
           }}</strong>
         </RouterLink>
       </div>
-      <section class="space-y-3 rounded-2xl bg-canvas-soft p-4">
+      <section class="space-y-3">
         <h2 class="font-semibold">图片上传周报</h2>
         <select class="input-base" v-model="metric" data-tour="usage" aria-label="用量指标">
           <option value="bytes">主图与缩略图合计</option>
@@ -100,10 +100,10 @@ onMounted(load);
         <h2 class="font-semibold">
           权限管理 · {{ data.stats.leaders }} 位在任负责人
         </h2>
-        <RouterLink to="/clubs" class="block text-primary"
+        <RouterLink to="/clubs" class="block py-2 text-primary"
           >社团目录与任期审核</RouterLink
         >
-        <RouterLink to="/admin" class="block text-primary"
+        <RouterLink to="/admin" class="block py-2 text-primary"
           >账号与站点设置</RouterLink
         >
       </section>

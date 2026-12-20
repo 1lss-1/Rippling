@@ -102,12 +102,13 @@ function goBack(): void {
 
       <div class="flex-1" />
 
+      <div v-if="isHome" id="feed-tools" class="flex shrink-0 items-center gap-2" />
       <!-- 右侧：首页搜索入口（保留 data-tour="header-search" 供使用引导定位） -->
       <RouterLink
         v-if="isHome"
         to="/search"
         data-tour="header-search"
-        class="flex h-9 w-9 items-center justify-center rounded-full text-ink-secondary hover:bg-hover hover:text-ink pressable"
+        class="hidden md:flex h-9 w-9 items-center justify-center rounded-full text-ink-secondary hover:bg-hover hover:text-ink pressable"
         aria-label="搜索"
       >
         <AppSvgIcon name="search" :size="19" />

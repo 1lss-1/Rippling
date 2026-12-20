@@ -58,6 +58,12 @@ with sync_playwright() as pw:
     feed.wait_for()
     switch = page.locator('[aria-label="瀑布流"]')
     assert feed.locator('article').count() == 24
+    feed.get_by_role('button', name='帖子选项', exact=True).first.click()
+    menu = page.get_by_role('menu')
+    menu.wait_for()
+    assert menu.bounding_box()['y'] > 350
+    page.keyboard.press('Escape')
+    menu.wait_for(state='hidden')
     switch.press('Enter')
     cards = feed.locator('a')
     assert sorted(cards.locator('h2').all_inner_texts()) == sorted(f'校园随笔 {i}' for i in range(24))

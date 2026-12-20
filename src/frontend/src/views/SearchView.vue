@@ -6,6 +6,7 @@
   - 所有用户头像统一使用 UserAvatar 并透传 :name-color
 -->
 <script setup lang="ts">
+import VerifiedMark from "../components/user/VerifiedMark.vue";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
@@ -323,6 +324,7 @@ watch(
               >
                 {{ user.username }}
               </span>
+              <VerifiedMark :role="user.verifiedRole" />
               <span v-if="user.badge" class="tag-pill-accent !px-2 !py-0 text-[11px]">
                 {{ user.badge }}
               </span>

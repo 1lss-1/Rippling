@@ -5,6 +5,7 @@
   关注数 / 粉丝数；他人主页右侧显示关注按钮，本人主页可通过 #actions 插槽渲染操作。
 -->
 <script setup lang="ts">
+import VerifiedMark from "./VerifiedMark.vue";
 import FollowButton from "./FollowButton.vue";
 import UserAvatar from "./UserAvatar.vue";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
@@ -73,6 +74,7 @@ const emit = defineEmits<{
         >
           {{ profile.username }}
         </h1>
+        <VerifiedMark :role="profile.verifiedRole" />
         <span v-if="profile.grade" class="tag-pill-accent">
           {{ profile.grade }}
         </span>

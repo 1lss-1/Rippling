@@ -6,6 +6,7 @@
   - 点击会话进入 /messages/:peerId 对话页
 -->
 <script setup lang="ts">
+import VerifiedMark from "../components/user/VerifiedMark.vue";
 import PrivacyToggle from "../components/PrivacyToggle.vue";
 import { onMounted, ref, shallowRef } from "vue";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
@@ -130,6 +131,7 @@ onMounted(() => {
                 >
                   {{ conversation.peer.username }}
                 </span>
+                <VerifiedMark :role="conversation.peer.verifiedRole" />
                 <span v-if="conversation.peer.badge" class="tag-pill">
                   {{ conversation.peer.badge }}
                 </span>

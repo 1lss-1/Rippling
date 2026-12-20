@@ -1,5 +1,6 @@
 /* Keep custom site palettes and dark mode. */
 :root:not([data-theme]), :root[data-theme="light"] {
+  --text-primary: #0f1419;
   --text-muted: #536471;
   --text-secondary: #455765;
   --border-subtle: #eff3f4;
@@ -37,7 +38,7 @@
   #app aside:has(+ [data-surface]) + [data-surface]:has(.ly-discovery) { max-width: none; }
 }
 @media (max-width: 380px) {
-  #feed-tools svg:first-child:not(:only-child), header h1 img { display: none; }
+  #feed-tools svg:first-child:not(:only-child) { display: none; }
   #feed-tools button { font-size: 12px; }
   #app header h1 { font-size: 16px; }
 }
@@ -97,3 +98,34 @@
     border-radius: 4px;
   }
 }
+
+/* LY6 手机发帖入口，避开底栏与系统手势区。 */
+.compose-fab {
+  right: calc(17px + env(safe-area-inset-right, 0px));
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  width: 54px;
+  height: 54px;
+  background: #1d9bf0;
+  box-shadow: 0 2px 6px #0002;
+}
+.compose-fab:hover { background: #168bd5; }
+.compose-fab:active { transform: scale(.96); }
+#app .discussion { padding: 12px 16px 6px; }
+.discussion > div:first-child { gap: 6px; }
+.discussion > div:first-child a { gap: 5px; font-size: 15px; }
+.discussion [data-avatar] { width: 40px; height: 40px; margin-right: 5px; }
+.discussion > div:first-child .truncate { font-size: 15px; font-weight: 700; }
+.discussion time { margin-left: 0; font-size: 14px; }
+.discussion time::before { content: "· "; }
+.discussion time + div { margin-left: auto; }
+.discussion .discussion-body { margin: -6px 0 0 50px; }
+.discussion-body h3 { font-size: 15px; line-height: 1.4; margin-bottom: 2px; }
+.discussion-body p { line-height: 1.45; }
+.discussion-body > div:last-child { font-size: 13px; min-height: 34px; margin-top: 4px; }
+.discussion-body > div:last-child span:has(svg) { gap: 6px; }
+.ly-discovery .verified-mark { width: 15px; height: 15px; }
+#app [data-tour="tabbar"] a[aria-current] { color: #1d9bf0; }
+#app aside[aria-label="主导航"] nav a { letter-spacing: -.2px; }
+#app aside[aria-label="主导航"] nav span.truncate { font-size: 20px; }
+#app aside[aria-label="主导航"] .btn-primary { background: #1d9bf0; color: white; }
+#app [data-page="home"] h2.border-primary { border-color: #1d9bf0; }

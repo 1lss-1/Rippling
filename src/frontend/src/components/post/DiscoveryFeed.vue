@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedMark from "../user/VerifiedMark.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import UserAvatar from "../user/UserAvatar.vue";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
@@ -32,6 +33,7 @@ function preview(item: RecommendItem) {
       item.type === "post"
         ? (item.data.authorVisible && item.data.author?.username) || "匿名用户"
         : labels[item.type],
+    verifiedRole: item.type === "post" && item.data.authorVisible ? item.data.author?.verifiedRole : null,
     avatar: item.type === "post" && item.data.authorVisible ? item.data.author?.avatar : undefined,
     image:
       item.type === "post"
@@ -91,6 +93,7 @@ const columns = computed(() => {
           <div class="mt-2 flex items-center gap-1 text-xs text-ink-secondary">
             <UserAvatar :src="card.avatar" :name="card.author" size="xs" />
             <span class="min-w-0 truncate">{{ card.author }}</span>
+            <VerifiedMark :role="card.verifiedRole" />
             <AppSvgIcon name="heart" :size="17" class="ml-auto shrink-0" />
             <span :aria-label="card.item.data.likeCount + ' 赞'">{{ card.item.data.likeCount }}</span>
           </div>

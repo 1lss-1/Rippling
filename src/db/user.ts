@@ -1,3 +1,4 @@
+import { verificationColumn, type VerifiedRole } from "./verification";
 /**
  * 用户资料数据访问层
  *
@@ -214,6 +215,7 @@ export async function getUserProfileByUsername(
 
 /** 用户公开资料（比 PublicUserProfile 多头像与关注关系） */
 export interface UserPublicProfile extends PublicUserProfile {
+  verifiedRole: VerifiedRole;
   /** 头像 URL（user 表 image 字段） */
   avatar: string | null;
   /** 当前用户是否关注了 TA（游客为 false） */
@@ -239,7 +241,7 @@ export async function getUserPublicProfile(
   // 避免用户在设置中开启提问箱后入口仍不显示。
   const row = await db
     .prepare(
-      `SELECT p.userId, p.username, p.studentId, p.permissions, p.badge, p.signature, p.createdAt,
+      `SELECT p.userId, p.username, p.studentId, p.permissions, ${verificationColumn}, p.badge, p.signature, p.createdAt,
               u.image AS avatar, COALESCE(qb.enabled, 0) AS boxEnabled
        FROM user_profile p
        LEFT JOIN user u ON u.id = p.userId
@@ -252,6 +254,7 @@ export async function getUserPublicProfile(
       username: string;
       studentId: string | null;
       permissions: number;
+      verifiedRole: VerifiedRole;
       badge: string | null;
       signature: string | null;
       createdAt: string;
@@ -292,6 +295,7 @@ export async function getUserPublicProfile(
     userId: row.userId,
     username: row.username,
     nameColor: computeNameColor(BigInt(row.permissions), nameColors),
+    verifiedRole: row.verifiedRole,
     badge: row.badge,
     signature: row.signature,
     grade,

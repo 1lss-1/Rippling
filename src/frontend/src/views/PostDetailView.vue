@@ -10,6 +10,7 @@
     - 保留 data-tour="post-actions" 与 ImageLightbox 大图查看
 -->
 <script setup lang="ts">
+import VerifiedMark from "../components/user/VerifiedMark.vue";
 import CampusActions from "../components/post/CampusActions.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -405,6 +406,7 @@ onMounted(load);
                 <span v-else class="truncate text-[15px] font-semibold text-ink-secondary">
                   {{ authorName }}
                 </span>
+                <VerifiedMark :role="post.author?.verifiedRole" />
                 <span
                   v-if="post.author?.badge"
                   class="tag-pill-accent !px-2 !py-0 text-[11px]"

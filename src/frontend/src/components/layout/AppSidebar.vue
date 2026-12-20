@@ -138,23 +138,7 @@ function itemClass(item: SidebarItem): string {
           class="mb-3 flex h-11 items-center justify-center gap-2.5 rounded-xl px-2 text-ink transition-colors hover:bg-hover lg:justify-start lg:px-3"
           :aria-label="theme.siteName"
         >
-          <img
-            v-if="theme.siteIcon"
-            :src="theme.siteIcon"
-            alt=""
-            width="28"
-            height="28"
-            class="h-7 w-7 shrink-0 rounded-lg object-cover"
-          />
-          <span
-            v-else
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-primary"
-          >
-            <AppSvgIcon name="compass" :size="18" />
-          </span>
-          <span class="hidden truncate text-[17px] font-bold tracking-tight text-ink lg:inline">
-            {{ theme.siteName }}
-          </span>
+          <img src="../../assets/school.svg" alt="人大附中深圳学校" width="40" height="40" />
         </RouterLink>
 
         <!-- 纵向极简导航项 -->

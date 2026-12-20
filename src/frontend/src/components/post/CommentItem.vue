@@ -5,6 +5,7 @@
   - 删除确认改用全局 ConfirmDialog（reka-ui AlertDialog），替代原生 window.confirm
 -->
 <script setup lang="ts">
+import VerifiedMark from "../user/VerifiedMark.vue";
 import { computed, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
@@ -156,6 +157,7 @@ function openCommentDetail(): void {
         >
           {{ authorName }}
         </span>
+        <VerifiedMark :role="comment.author?.verifiedRole" />
       </RouterLink>
 
       <template v-else>

@@ -58,6 +58,10 @@ with sync_playwright() as pw:
     feed.wait_for()
     switch = page.locator('[aria-label="瀑布流"]')
     assert feed.locator('article').count() == 24
+    assert page.locator('header img[alt="人大附中深圳学校"]').evaluate('e => e.naturalWidth > 0')
+    fab = page.locator('[data-tour="home-fab"]')
+    assert fab.bounding_box() == dict(x=249, y=564, width=54, height=54)
+    assert not feed.locator('.verified-mark').count()
     feed.get_by_role('button', name='帖子选项', exact=True).first.click()
     menu = page.get_by_role('menu')
     menu.wait_for()
@@ -71,6 +75,7 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=width, height=700))
         page.wait_for_function("n => document.querySelector('.ly-discovery')?.children.length === n", arg=cols)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert fab.is_visible() == (width < 768)
     assert len(calls) == 2
     page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
     cards.nth(47).wait_for()

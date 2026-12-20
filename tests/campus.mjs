@@ -1,3 +1,4 @@
+import { getPostAuthorBrief } from "../src/db/enrichment";
 import {transferBlockOwnership} from "../src/db/block";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -168,6 +169,12 @@ await call("b", "club", {
 });
 await call("owner", "post", note);
 assert.equal((await call("owner", "me")).clubs.length, 1);
+const mark = async (id) => (await getPostAuthorBrief(DB, id, true, null))?.verifiedRole;
+assert.equal(await mark("owner"), "leader");
+assert.equal(await getPostAuthorBrief(DB, "owner", false, null), null);
+db.exec("UPDATE ly_club SET expires='2000-01-01' WHERE leader='owner'");
+assert.equal(await mark("owner"), null);
+db.exec("UPDATE ly_club SET expires='2099-01-01' WHERE leader='owner'");
 assert.equal(new Set((await call("a", "weekly")).map((w) => w.week)).size, 6);
 await call("reader", "weekly", null, 403);
 await call("reader", "topics", { topic: "#摄影", follow: true });
@@ -201,6 +208,11 @@ for (const uid of ["author", "reader", "a", "b"])
   db.prepare(
     "INSERT INTO user_profile(id,userId,username,permissions,createdAt,updatedAt) VALUES(?,?,?,?,'t','t')",
   ).run(uid, uid, uid, Number(actors[uid].permissions));
+assert.equal(await mark("owner"), null);
+assert.equal(await mark("a"), "admin");
+assert.equal(await mark("b"), "admin");
+db.exec("UPDATE user_profile SET badge='管理员' WHERE userId='reader'");
+assert.equal(await mark("reader"), null);
 const send = (from, to, status = 200) =>
   call(from, "dm", { receiverId: to, content: "仅限对话测试" }, status);
 await send("author", "reader");

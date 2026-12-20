@@ -1,3 +1,4 @@
+import { verificationColumn, type VerifiedRole } from "./verification";
 /**
  * 搜索数据访问层
  *
@@ -44,6 +45,7 @@ export interface SearchUserResult {
   userId: string;
   username: string;
   nameColor: string | null;
+  verifiedRole: VerifiedRole;
   badge: string | null;
   /** 头像 URL（user 表 image 字段，无头像为 null） */
   avatar: string | null;
@@ -261,7 +263,7 @@ export async function searchUsers(
   const nameColors = await loadNameColors(db);
   const rows = await db
     .prepare(
-      `SELECT p.userId, p.username, p.permissions, p.badge, u.image AS avatar,
+      `SELECT p.userId, p.username, p.permissions, ${verificationColumn}, p.badge, u.image AS avatar,
          CASE
            WHEN p.username = ? THEN 0
            WHEN p.username LIKE ? ESCAPE '\\' THEN 1
@@ -278,6 +280,7 @@ export async function searchUsers(
       userId: string;
       username: string;
       permissions: number;
+      verifiedRole: VerifiedRole;
       badge: string | null;
       avatar: string | null;
       rank: number;
@@ -288,6 +291,7 @@ export async function searchUsers(
     username: row.username,
     // nameColor 不再取 user_profile.nameColor，按用户等级动态计算
     nameColor: computeNameColor(BigInt(row.permissions), nameColors),
+    verifiedRole: row.verifiedRole,
     badge: row.badge,
     avatar: row.avatar,
   }));

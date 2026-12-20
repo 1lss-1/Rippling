@@ -123,7 +123,7 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: "/",
       target: '[data-tour="home-fab"]',
       title: "发帖",
-      body: "点右上角发帖。默认发到全校广场，无需选吧。也可以发到某个吧、仅自己可见或指定可见用户。",
+      body: "点右下角发帖。默认发到全校广场，无需选吧。也可以发到某个吧、仅自己可见或指定可见用户。",
     },
     {
       id: "tabbar",

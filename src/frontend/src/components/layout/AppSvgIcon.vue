@@ -9,6 +9,7 @@ withDefaults(defineProps<{ name: string; size?: number }>(), { size: 24 });
 
 /** 图标字典：name -> SVG 内部元素（stroke 风格，lucide 风格路径） */
 const ICONS: Record<string, string> = {
+  compose: '<path d="M4 20l5-1L21 7l-4-4L5 15ZM14 6l4 4M3 7h7M6.5 3.5v7"/>',
   rows: '<path d="M3 5h18M3 12h18M3 19h18"/>',
   tiles: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
   bookmark: '<path d="M5 3h14v18l-7-5-7 5z"/>',

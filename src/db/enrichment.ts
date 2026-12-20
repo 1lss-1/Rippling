@@ -1,3 +1,4 @@
+import { verificationColumn, type VerifiedRole } from "./verification";
 /**
  * 帖子 / 评论展示信息附加层（enrichment）
  *
@@ -25,6 +26,7 @@ export interface PostAuthorBrief {
   id: string;
   username: string;
   nameColor: string | null;
+  verifiedRole: VerifiedRole;
   badge: string | null;
   /** 头像 URL（user 表 image 字段，无头像为 null） */
   avatar: string | null;
@@ -70,7 +72,7 @@ async function batchGetAuthors(
     // permissions 用于按等级计算 nameColor
     const rows = await db
       .prepare(
-        `SELECT p.userId, p.username, p.permissions, p.badge, u.image AS avatar
+        `SELECT p.userId, p.username, p.permissions, ${verificationColumn}, p.badge, u.image AS avatar
          FROM user_profile p
          LEFT JOIN user u ON u.id = p.userId
          WHERE p.userId IN (${placeholders})`
@@ -80,6 +82,7 @@ async function batchGetAuthors(
         userId: string;
         username: string;
         permissions: number;
+        verifiedRole: VerifiedRole;
         badge: string | null;
         avatar: string | null;
       }>();
@@ -90,6 +93,7 @@ async function batchGetAuthors(
         username: row.username,
         // nameColor 不再取 user_profile.nameColor，按用户等级动态计算
         nameColor: computeNameColor(BigInt(row.permissions), nameColors),
+        verifiedRole: row.verifiedRole,
         badge: row.badge,
         avatar: row.avatar,
       });
@@ -250,7 +254,7 @@ export async function getPostAuthorBrief(
   // permissions 用于按等级计算 nameColor
   const row = await db
     .prepare(
-      `SELECT p.userId, p.username, p.permissions, p.badge, u.image AS avatar
+      `SELECT p.userId, p.username, p.permissions, ${verificationColumn}, p.badge, u.image AS avatar
        FROM user_profile p
        LEFT JOIN user u ON u.id = p.userId
        WHERE p.userId = ?`
@@ -260,6 +264,7 @@ export async function getPostAuthorBrief(
       userId: string;
       username: string;
       permissions: number;
+      verifiedRole: VerifiedRole;
       badge: string | null;
       avatar: string | null;
     }>();
@@ -273,6 +278,7 @@ export async function getPostAuthorBrief(
     username: row.username,
     // nameColor 不再取 user_profile.nameColor，按用户等级动态计算
     nameColor: computeNameColor(BigInt(row.permissions), nameColors),
+    verifiedRole: row.verifiedRole,
     badge: row.badge,
     avatar: row.avatar,
   };

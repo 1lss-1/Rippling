@@ -6,7 +6,7 @@
     - 置顶区：可折叠（保留 Collapse .disclosure 与 data-tour="home-pinned"）
     - 多类型信息流分发（帖子 / 表白墙 / 大事记 / 投票，1px 分割线分隔）
     - IntersectionObserver 无限滚动（防重复加载 + 失败重试）
-    - 移动端顶部发帖按钮（md:hidden，平板/桌面由左栏「发布」承担）
+    - 移动端右下角发帖按钮（md:hidden，平板/桌面由左栏「发布」承担）
 -->
 <script setup lang="ts">
 import { layoutEnabled, useFeedLayout } from "../composables/useFeedLayout";
@@ -206,11 +206,11 @@ function goCreatePost(): void {
         <span class="md:hidden">{{ discovery ? "切回单列" : "切换双列" }}</span>
         <span class="hidden md:inline">{{ discovery ? "切回单列" : "切换瀑布流" }}</span>
       </button>
-      <button type="button" data-tour="home-fab" aria-label="发帖" @click="goCreatePost"
-        class="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white md:hidden">
-        <AppSvgIcon name="penLine" :size="19" />
-      </button>
     </Teleport>
+    <button type="button" data-tour="home-fab" aria-label="发帖" @click="goCreatePost"
+      class="compose-fab fixed z-40 flex items-center justify-center rounded-full text-white md:hidden">
+      <AppSvgIcon name="compose" :size="24" />
+    </button>
     <div class="flex items-center border-b border-subtle px-4">
       <h2 class="border-b-4 border-primary px-1 py-2.5 text-base font-bold">推荐</h2>
       <button type="button" class="ml-auto flex items-center gap-1 py-2 text-sm text-ink-secondary"

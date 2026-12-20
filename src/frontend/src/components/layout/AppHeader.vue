@@ -5,7 +5,7 @@
     - 贴合中栏宽度，backdrop-blur-md + 1px 底部分割线
     - 随 Elk / Memos 视觉模式自动匹配半透明底色
     - 左侧：返回按钮或当前页标题（18px/24px font-semibold）
-    - 右侧：首页搜索入口（保留 data-tour="header-search"）、移动端通知红点入口
+    - 右侧：首页搜索入口（保留 data-tour="header-search"）、布局切换
 -->
 <script setup lang="ts">
 import ProfileDrawer from "./ProfileDrawer.vue";
@@ -32,13 +32,8 @@ const notification = useNotificationStore();
 
 const isHome = computed(() => route.name === "home");
 const isProfile = computed(() => route.name === "profile");
-const isNotifications = computed(() => route.name === "notifications");
 
-/** 标题：首页桌面端展示「广场」，其余页取路由 meta.title */
-const title = computed(() => {
-  if (isHome.value) return "涟漪";
-  return (route.meta.title as string) ?? theme.siteName;
-});
+const title = computed(() => (route.meta.title as string) ?? theme.siteName);
 
 /** 半透明毛玻璃顶栏背景：跟随主画布（Elk）或柔和画布（Memos） */
 const headerBgStyle = computed(() => ({
@@ -76,24 +71,10 @@ function goBack(): void {
         <AppSvgIcon name="back" :size="20" />
       </button>
 
-      <!-- 首页：移动端展示站点标识，平板/桌面展示「广场」 -->
-      <ProfileDrawer v-if="isHome && auth.isLoggedIn"/>
-      <template v-if="isHome">
-        <h1 class="flex min-w-0 items-center gap-2 text-[18px] font-semibold leading-6 text-ink md:hidden">
-          <img
-            v-if="theme.siteIcon"
-            :src="theme.siteIcon"
-            alt=""
-            width="24"
-            height="24"
-            class="h-6 w-6 shrink-0 rounded-md object-cover"
-          />
-          <span class="truncate">{{ theme.siteName }}</span>
-        </h1>
-        <h1 class="hidden truncate text-[18px] font-semibold leading-6 text-ink md:block">
-          {{ title }}
-        </h1>
-      </template>
+      <ProfileDrawer v-if="isHome && auth.isLoggedIn" />
+      <h1 v-if="isHome" class="absolute left-1/2 -translate-x-1/2 md:sr-only">
+        <img src="../../assets/school.svg" alt="人大附中深圳学校" width="36" height="36" />
+      </h1>
 
       <!-- 其余页面标题 -->
       <h1 v-else class="truncate text-[18px] font-semibold leading-6 text-ink">
@@ -114,12 +95,11 @@ function goBack(): void {
         <AppSvgIcon name="search" :size="19" />
       </RouterLink>
 
-      <!-- 右侧：通知入口（我的页全端展示；首页移动端登录态展示） -->
+      <!-- 个人页通知入口，手机首页已有底栏消息 -->
       <RouterLink
-        v-if="(isProfile || (isHome && auth.isLoggedIn)) && !isNotifications"
+        v-if="isProfile"
         to="/notifications"
         class="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-secondary hover:bg-hover hover:text-ink pressable"
-        :class="isHome ? 'md:hidden' : ''"
         aria-label="通知"
       >
         <AppSvgIcon name="bell" :size="19" />

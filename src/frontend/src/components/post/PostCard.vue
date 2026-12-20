@@ -9,6 +9,7 @@
     - 底栏：低对比度点赞 / 评论 / 分享操作栏，悬停才显强调色
 -->
 <script setup lang="ts">
+import VerifiedMark from "../user/VerifiedMark.vue";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
@@ -108,6 +109,7 @@ async function copyShareLink(): Promise<void> {
         >
           {{ authorName }}
         </span>
+        <VerifiedMark :role="post.author?.verifiedRole" />
       </RouterLink>
 
       <template v-else>

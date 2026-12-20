@@ -1,3 +1,4 @@
+import { verificationColumn, type VerifiedRole } from "./verification";
 /**
  * 私信数据访问层
  *
@@ -43,6 +44,7 @@ export interface MessagePeerInfo {
   id: string;
   username: string;
   nameColor: string | null;
+  verifiedRole: VerifiedRole;
   badge: string | null;
   avatar: string | null;
 }
@@ -248,7 +250,7 @@ export async function getMessagePeers(
   const placeholders = unique.map(() => "?").join(",");
   const rows = await db
     .prepare(
-      `SELECT p.userId, p.username, p.permissions, p.badge, u.image AS avatar
+      `SELECT p.userId, p.username, p.permissions, ${verificationColumn}, p.badge, u.image AS avatar
        FROM user_profile p
        LEFT JOIN user u ON u.id = p.userId
        WHERE p.userId IN (${placeholders})`
@@ -258,6 +260,7 @@ export async function getMessagePeers(
       userId: string;
       username: string;
       permissions: number;
+      verifiedRole: VerifiedRole;
       badge: string | null;
       avatar: string | null;
     }>();
@@ -269,6 +272,7 @@ export async function getMessagePeers(
       id: row.userId,
       username: row.username,
       nameColor: computeNameColor(BigInt(row.permissions), nameColors),
+      verifiedRole: row.verifiedRole,
       badge: row.badge,
       avatar: row.avatar,
     });

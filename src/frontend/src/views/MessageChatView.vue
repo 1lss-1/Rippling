@@ -7,6 +7,7 @@
   - 打开对话即把对方发给我的未读消息标为已读；15 秒静默轮询新消息
 -->
 <script setup lang="ts">
+import VerifiedMark from "../components/user/VerifiedMark.vue";
 import PrivacyToggle from "../components/PrivacyToggle.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -259,6 +260,7 @@ onBeforeUnmount(() => {
               >
                 {{ peer.username }}
               </span>
+              <VerifiedMark :role="peer.verifiedRole" />
               <span v-if="peer.badge" class="tag-pill">{{ peer.badge }}</span>
             </span>
             <span class="mt-0.5 block text-[11px] text-ink-muted">查看主页</span>

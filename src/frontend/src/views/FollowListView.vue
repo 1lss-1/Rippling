@@ -6,6 +6,7 @@
     /user/:id/followers  -> 粉丝列表
 -->
 <script setup lang="ts">
+import VerifiedMark from "../components/user/VerifiedMark.vue";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
@@ -167,6 +168,7 @@ onMounted(() => {
               >
                 {{ user.username }}
               </span>
+              <VerifiedMark :role="user.verifiedRole" />
               <span v-if="user.badge" class="tag-pill-accent shrink-0">
                 {{ user.badge }}
               </span>

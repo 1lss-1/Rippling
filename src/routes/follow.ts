@@ -1,3 +1,4 @@
+import { verificationColumn, type VerifiedRole } from "../db/verification";
 /**
  * 关注 API 路由
  *
@@ -43,6 +44,7 @@ interface FollowUserInfo {
   id: string;
   username: string;
   nameColor: string | null;
+  verifiedRole: VerifiedRole;
   badge: string | null;
   /** 头像 URL（user 表 image 字段，无头像为 null） */
   avatar: string | null;
@@ -74,7 +76,7 @@ async function resolveFollowUsers(
   const placeholders = userIds.map(() => "?").join(",");
   const profiles = await db
     .prepare(
-      `SELECT p.userId, p.username, p.permissions, p.badge, u.image AS avatar
+      `SELECT p.userId, p.username, p.permissions, ${verificationColumn}, p.badge, u.image AS avatar
        FROM user_profile p
        LEFT JOIN user u ON u.id = p.userId
        WHERE p.userId IN (${placeholders})`
@@ -84,6 +86,7 @@ async function resolveFollowUsers(
       userId: string;
       username: string;
       permissions: number;
+      verifiedRole: VerifiedRole;
       badge: string | null;
       avatar: string | null;
     }>();
@@ -114,6 +117,7 @@ async function resolveFollowUsers(
         username: profile.username,
         // nameColor 不再取 user_profile.nameColor，按用户等级动态计算
         nameColor: computeNameColor(BigInt(profile.permissions), nameColors),
+        verifiedRole: profile.verifiedRole,
         badge: profile.badge,
         avatar: profile.avatar,
         isFollowedByMe: followingSet.has(id),

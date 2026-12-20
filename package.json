@@ -5,14 +5,12 @@
   "description": "可部署的校园社区论坛系统",
   "license": "MIT",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "wrangler dev --config wrangler.worker.jsonc --local",
-    "deploy": "npm run typecheck && npm run build && wrangler deploy --config wrangler.worker.jsonc",
-    "db:list": "wrangler d1 migrations list rdfzsz --remote --config wrangler.worker.jsonc",
-    "db:migrate": "wrangler d1 migrations apply rdfzsz --remote --config wrangler.worker.jsonc",
-    "db:migrate:local": "wrangler d1 migrations apply rdfzsz --local --config wrangler.worker.jsonc",
     "typecheck": "tsc --noEmit",
-    "setup:wizard": "node scripts/setup-wizard.mjs"
+    "test": "sh scripts/check-campus.sh",
+    "build": "npm run typecheck && npm --prefix src/frontend run build",
+    "dev": "wrangler dev --config wrangler.local.jsonc --local",
+    "db:migrate:local": "wrangler d1 migrations apply lianyi-local --config wrangler.local.jsonc --local",
+    "bundle:check": "wrangler deploy --dry-run --config wrangler.local.jsonc --outdir dist"
   },
   "dependencies": {
     "better-auth": "^1.0.0",

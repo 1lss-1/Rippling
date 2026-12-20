@@ -298,8 +298,7 @@ async function handleReport(
     } else if (ticket.targetType === "private_message") {
       deleted = await softDeletePrivateMessage(db, ticket.targetId!, admin);
     } else {
-      // post / comment 均在 post 表
-      deleted = await softDeletePost(db, ticket.targetId!, admin);
+      throw new Error("帖子与评论撤下须走审核工作台，请通过原帖举报入口提交");
     }
     detail = deleted ? "内容已删除，" : "内容删除失败（可能已被删除），";
   }

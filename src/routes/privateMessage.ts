@@ -12,7 +12,7 @@
  *     仍可查看自己已有的私信记录，但无法继续发送。
  *   - 仅收发双方可以读取对应会话；其他用户一律 404（不暴露私信是否存在）。
  *   - 学号永不返回；对方资料只给出用户名 / 徽章 / 头像 / 动态名字颜色。
- *   - 新私信会给接收方生成一条 type = "message" 的通知（带内容摘要）。
+ *   - 新私信会给接收方生成一条 type = "message" 的通知（不包含私信正文）。
  */
 
 import { Hono } from "hono";
@@ -46,8 +46,7 @@ type E = { Bindings: CloudflareEnv; Variables: AppContextVars };
 
 /** 私信内容最大长度 */
 const CONTENT_MAX = 1000;
-/** 单条私信通知中的内容摘要长度 */
-const NOTIFICATION_PREVIEW_MAX = 60;
+
 /** 发送频率限制：每用户每 60 秒最多 30 条 */
 const SEND_RATE_LIMIT_WINDOW_SEC = 60;
 const SEND_RATE_LIMIT_MAX = 30;
@@ -147,6 +146,7 @@ privateMessageRoutes.post(
 
     const message = await createPrivateMessage(c.env.DB, user.id, receiverId, content);
 
+    if (!message) return badRequest(c, "当前无法发送私信");
     // 通知接收方（通知失败不影响私信已发送的事实）
     try {
       const sender = await c.env.DB
@@ -154,17 +154,13 @@ privateMessageRoutes.post(
         .bind(user.id)
         .first<{ username: string }>();
       const senderName = sender?.username ?? "用户";
-      const preview =
-        content.replace(/\s+/g, " ").slice(0, NOTIFICATION_PREVIEW_MAX) +
-        (content.replace(/\s+/g, " ").length > NOTIFICATION_PREVIEW_MAX ? "…" : "");
-
       await createNotification(c.env.DB, {
         userId: receiverId,
         type: "message",
         targetType: "user",
         // 点击通知时跳到与发送方的会话：/messages/:senderId
         targetId: user.id,
-        content: `${senderName} 给你发来一条私信：${preview}`,
+        content: `${senderName} 给你发来一条私信`,
       });
     } catch (err) {
       console.error("[PrivateMessage] 创建私信通知失败:", err);

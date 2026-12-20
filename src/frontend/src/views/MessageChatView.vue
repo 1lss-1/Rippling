@@ -7,6 +7,7 @@
   - 打开对话即把对方发给我的未读消息标为已读；15 秒静默轮询新消息
 -->
 <script setup lang="ts">
+import PrivacyToggle from "../components/PrivacyToggle.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
@@ -44,6 +45,7 @@ const loadingOlder = shallowRef(false);
 const draft = shallowRef("");
 const sending = shallowRef(false);
 /** 当前用户是否拥有「发送私信」权限 */
+const blocked=ref(false);
 const canSend = shallowRef(false);
 const messageEndEl = ref<HTMLElement | null>(null);
 
@@ -63,7 +65,10 @@ async function scrollToLatest(smooth = false): Promise<void> {
 }
 
 /** 加载会话（首次进入 / 切换对方 / 重试） */
+let generation=0;
 async function load(): Promise<void> {
+  const current=++generation;
+  blocked.value=false;
   loading.value = true;
   error.value = false;
   peer.value = null;
@@ -74,15 +79,16 @@ async function load(): Promise<void> {
       getConversation(peerId.value, PAGE_SIZE, 0),
       getMyPermissions(),
     ]);
+    if(current!==generation)return;
     peer.value = thread.peer;
     messages.value = thread.messages;
     hasMore.value = thread.hasMore;
     canSend.value = hasPermission(mask, PERM_SEND_PRIVATE_MESSAGE);
     await scrollToLatest();
   } catch {
-    error.value = true;
+    if(current===generation)error.value = true;
   } finally {
-    loading.value = false;
+    if(current===generation)loading.value = false;
   }
 }
 
@@ -91,7 +97,9 @@ async function loadOlder(): Promise<void> {
   if (loadingOlder.value || !hasMore.value) return;
   loadingOlder.value = true;
   try {
+    const current=generation;
     const thread = await getConversation(peerId.value, PAGE_SIZE, messages.value.length);
+    if(current!==generation)return;
     const known = new Set(messages.value.map((m) => m.id));
     const older = thread.messages.filter((m) => !known.has(m.id));
     messages.value = older.concat(messages.value);
@@ -146,7 +154,9 @@ async function handleSend(): Promise<void> {
 
   sending.value = true;
   try {
-    const { message } = await sendPrivateMessage(peerId.value, content);
+    const recipient=peerId.value;
+    const { message } = await sendPrivateMessage(recipient, content);
+    if(recipient!==peerId.value)return;
     if (!messages.value.some((m) => m.id === message.id)) {
       messages.value.push(message);
     }
@@ -260,6 +270,7 @@ onBeforeUnmount(() => {
         >
           全部私信
         </RouterLink>
+        <PrivacyToggle :key="peerId" :peer="peerId" @change="blocked=$event" />
       </header>
 
       <!-- 消息流 -->
@@ -318,7 +329,7 @@ onBeforeUnmount(() => {
 
       <!-- 输入区（有发送私信权限） -->
       <form
-        v-if="canSend"
+        v-if="canSend && !blocked"
         class="sticky bottom-0 z-10 border-t border-subtle px-4 py-3 backdrop-blur-md sm:px-5"
         style="background-color: color-mix(in srgb, var(--bg-canvas) 92%, transparent)"
         @submit.prevent="handleSend"
@@ -357,7 +368,7 @@ onBeforeUnmount(() => {
         role="status"
       >
         <AppSvgIcon name="lock" :size="13" class="mr-1 inline-block align-[-2px]" />
-        你当前没有「发送私信」权限，无法发送或回复。
+        {{blocked?'已屏蔽对方，历史消息仍可举报。':'你当前没有发送私信权限。'}}
         <RouterLink
           :to="{
             path: '/ticket/create',

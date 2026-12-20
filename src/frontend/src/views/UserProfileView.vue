@@ -6,6 +6,7 @@
   保留 data-tour="profile-menu"、「设置」入口与「退出登录」直出行为以兼容引导与自动化检查。
 -->
 <script setup lang="ts">
+import CampusMenu from "../components/CampusMenu.vue";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
@@ -308,6 +309,7 @@ onMounted(() => {
         aria-label="个人功能菜单"
         class="border-b border-subtle divide-y divide-[var(--border-subtle)]"
       >
+        <CampusMenu :key="targetUserId" />
         <RouterLink
           to="/tickets"
           class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
@@ -345,7 +347,7 @@ onMounted(() => {
           class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
         >
           <AppSvgIcon name="shield" :size="17" class="shrink-0 text-ink-muted" />
-          <span class="min-w-0 flex-1">管理面板</span>
+          <span class="min-w-0 flex-1">账号与站点管理</span>
           <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
         </RouterLink>
 

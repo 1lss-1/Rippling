@@ -17,6 +17,7 @@ import type { PostInfo } from "../types";
 
 /** 发帖参数 */
 export interface CreatePostInput {
+  requestId?: string;
   content: string;
   title?: string;
   /** 可见性：public 公开 / private 仅自己 / selected 指定用户 */

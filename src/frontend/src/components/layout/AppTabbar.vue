@@ -17,11 +17,11 @@ const TABS: ReadonlyArray<{
   label: string;
   icon: string;
 }> = [
-  { name: "home", path: "/", label: "广场", icon: "home" },
-  { name: "blocks", path: "/blocks", label: "板块", icon: "blocks" },
-  { name: "confession", path: "/confession", label: "表白墙", icon: "heart" },
-  { name: "apps", path: "/apps", label: "应用", icon: "apps" },
-  { name: "profile", path: "/profile", label: "我的", icon: "user" },
+  { name: "home", path: "/", label: "主页", icon: "home" },
+  { name: "search", path: "/search", label: "搜索", icon: "search" },
+  { name: "profile", path: "/profile", label: "我的主页", icon: "user" },
+  { name: "blocks", path: "/blocks", label: "社区", icon: "blocks" },
+  { name: "notifications", path: "/notifications", label: "消息", icon: "bell" },
 ];
 
 const route = useRoute();
@@ -49,7 +49,7 @@ function tabColorClass(name: NavTabName): string {
       <RouterLink
         v-for="tab in TABS"
         :key="tab.name"
-        :to="tab.path"
+        :to="tab.path" :data-tour="tab.name==='profile'?'my-home':undefined"
         class="flex flex-col items-center justify-center gap-0.5 py-2 pressable"
         :class="tabColorClass(tab.name)"
         :aria-label="tab.label"
@@ -58,7 +58,7 @@ function tabColorClass(name: NavTabName): string {
         <span class="relative flex items-center justify-center">
           <AppSvgIcon :name="tab.icon" :size="20" />
           <span
-            v-if="tab.name === 'profile' && notification.hasUnread"
+            v-if="tab.name === 'notifications' && notification.hasUnread"
             class="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-accent-warm"
           />
         </span>

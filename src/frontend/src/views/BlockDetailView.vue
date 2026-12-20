@@ -53,6 +53,7 @@ import { showToast } from "../utils/toast";
 import { confirmAction } from "../composables/useConfirm";
 import { getMyPermissions } from "../utils/myPermissions";
 import {
+  BLOCK_PERM_TRANSFER,
   BLOCK_PERM_CREATE_POST,
   BLOCK_PERM_DELETE,
   BLOCK_PERM_MANAGE_MEMBER,
@@ -120,7 +121,6 @@ const hasGlobalManage = computed(() => hasPermission(globalPerms.value, PERM_MAN
 const canManage = computed(() => {
   if (!block.value) return false;
   return (
-    isOwner.value ||
     hasGlobalManage.value ||
     (block.value.myPermissions !== null &&
       hasPermission(block.value.myPermissions, BLOCK_PERM_MANAGE_MEMBER))
@@ -640,6 +640,9 @@ async function handleTransfer(): Promise<void> {
 
       <!-- 帖子流视图 -->
       <template v-if="viewMode === 'posts'">
+        <aside v-if="isOwner && !canManage" class="m-4 rounded-xl bg-canvas-soft p-3 text-sm">
+          打开本吧帖子，可在授权有效期内标记争议或添加有来源的社区批注。批注不会撤下帖子。
+        </aside>
         <FeedSkeleton v-if="postsLoading" variant="elk" :count="4" />
         <template v-else>
           <div v-if="posts.length > 0">
@@ -738,7 +741,7 @@ async function handleTransfer(): Promise<void> {
 
         <!-- 设置：转让板块 -->
         <section v-if="manageTab === 'settings'" class="px-4 py-4 sm:px-6">
-          <div v-if="isOwner" class="card-base space-y-3">
+          <div v-if="isOwner && hasPermission(block?.myPermissions || '0',BLOCK_PERM_TRANSFER)" class="card-base space-y-3">
             <div>
               <h3 class="text-sm font-semibold text-ink">转让板块</h3>
               <p class="mt-1 text-xs text-ink-muted">

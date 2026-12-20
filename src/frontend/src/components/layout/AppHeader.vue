@@ -8,6 +8,7 @@
     - 右侧：首页搜索入口（保留 data-tour="header-search"）、移动端通知红点入口
 -->
 <script setup lang="ts">
+import ProfileDrawer from "./ProfileDrawer.vue";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppSvgIcon from "./AppSvgIcon.vue";
@@ -28,14 +29,14 @@ const auth = useAuthStore();
 const theme = useThemeStore();
 const notification = useNotificationStore();
 
-const showBack = computed(() => Boolean(route.meta.showBack));
+
 const isHome = computed(() => route.name === "home");
 const isProfile = computed(() => route.name === "profile");
 const isNotifications = computed(() => route.name === "notifications");
 
 /** 标题：首页桌面端展示「广场」，其余页取路由 meta.title */
 const title = computed(() => {
-  if (isHome.value) return "广场";
+  if (isHome.value) return "涟漪";
   return (route.meta.title as string) ?? theme.siteName;
 });
 
@@ -48,10 +49,12 @@ const headerBgStyle = computed(() => ({
 }));
 
 function goBack(): void {
-  if (window.history.state?.back) {
+  if (isProfile.value) { if(history.state?.back==="/") router.back(); else void router.replace("/"); return; }
+  if (route.name==="review" || route.name==="maintenance") { if(history.state?.back==="/profile") router.back(); else void router.replace("/profile"); return; }
+  if (window.history.state?.back || (isHome.value && window.history.length>1)) {
     router.back();
   } else {
-    void router.push("/");
+    if (!isHome.value) void router.replace("/");
   }
 }
 </script>
@@ -59,12 +62,12 @@ function goBack(): void {
 <template>
   <header
     class="sticky top-0 z-30 border-b border-subtle backdrop-blur-md"
-    :style="headerBgStyle"
+    :style="headerBgStyle" style="padding-top:env(safe-area-inset-top,0px)"
   >
     <div class="flex h-[52px] items-center gap-2 px-3 sm:px-5">
       <!-- 返回按钮 -->
       <button
-        v-if="showBack"
+
         type="button"
         class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-hover pressable"
         aria-label="返回"
@@ -74,6 +77,7 @@ function goBack(): void {
       </button>
 
       <!-- 首页：移动端展示站点标识，平板/桌面展示「广场」 -->
+      <ProfileDrawer v-if="isHome && auth.isLoggedIn"/>
       <template v-if="isHome">
         <h1 class="flex min-w-0 items-center gap-2 text-[18px] font-semibold leading-6 text-ink md:hidden">
           <img

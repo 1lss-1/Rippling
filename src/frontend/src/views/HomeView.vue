@@ -9,8 +9,9 @@
     - 移动端右下角悬浮发帖按钮（md:hidden，平板/桌面由左栏「发布」承担）
 -->
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, shallowRef } from "vue";
-import { useRouter } from "vue-router";
+import DiscoveryFeed from "../components/post/DiscoveryFeed.vue";
+import { nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from "vue";
+import { onBeforeRouteLeave, useRouter } from "vue-router";
 import FeedItem from "../components/post/FeedItem.vue";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
 import Collapse from "../components/common/Collapse.vue";
@@ -24,7 +25,34 @@ import { useAuthStore } from "../stores/auth";
 import type { PinnedItemInfo, RecommendItem } from "../types";
 
 const router = useRouter();
+let disposed=false;
+let restore=history.state?.lyReturn;
+onBeforeRouteLeave(()=>{
+  history.replaceState({...history.state,lyReturn:{top:window.scrollY,count:items.value.length}}, "");
+});
+async function restorePosition(){
+  if(!restore || disposed) return;
+  const {top,count}=restore;
+  restore=null;
+  // 只恢复位置和加载量。重新向服务器请求，避免复用已撤权的正文。
+  for(let page=1;page<8 && items.value.length<count && nextCursor.value && !disposed;page++){
+    await loadMore();
+    if(loadMoreError.value)break;
+  }
+  await nextTick();
+  requestAnimationFrame(()=>{if(!disposed)window.scrollTo({top,behavior:"instant"})});
+}
 const auth = useAuthStore();
+const pilot = import.meta.env.VITE_LIANYI_PILOT !== "0";
+const discovery = ref(false);
+const layoutKey = "lianyi.home.layout";
+if (pilot) {
+  try { discovery.value = localStorage.getItem(layoutKey) === "grid"; } catch { /* 临时浏览 */ }
+}
+function switchLayout() {
+  discovery.value = !discovery.value;
+  try { localStorage.setItem(layoutKey, discovery.value ? "grid" : "list"); } catch { /* 当前页面仍可切换 */ }
+}
 
 /** 已查看置顶 ID 的 localStorage 键 */
 const VIEWED_PINNED_KEY = "rippling.viewedPinned";
@@ -75,7 +103,7 @@ async function loadFeed(silent = false): Promise<void> {
     pinned.value = feed.pinned ?? [];
     items.value = feed.items ?? [];
     nextCursor.value = feed.nextCursor;
-    writeFeedSnapshot(auth.userId ?? null, {
+    if (!pilot) writeFeedSnapshot(auth.userId ?? null, {
       pinned: pinned.value,
       items: items.value,
       nextCursor: nextCursor.value,
@@ -91,6 +119,9 @@ async function loadFeed(silent = false): Promise<void> {
     if (!silent) error.value = true;
   } finally {
     loading.value = false;
+    await nextTick();
+    if (!error.value) await restorePosition();
+    if (!disposed) setupObserver();
   }
 }
 
@@ -137,6 +168,7 @@ function onPinnedClick(event: MouseEvent): void {
 }
 
 function setupObserver(): void {
+  observer?.disconnect();
   if (!sentinelEl.value) return;
   observer = new IntersectionObserver(
     (entries) => {
@@ -150,7 +182,7 @@ function setupObserver(): void {
 }
 
 onMounted(() => {
-  const snapshot = readFeedSnapshot(auth.userId ?? null);
+  const snapshot = !pilot && readFeedSnapshot(auth.userId ?? null);
   if (snapshot) {
     pinned.value = snapshot.pinned ?? [];
     items.value = snapshot.items;
@@ -159,10 +191,11 @@ onMounted(() => {
     const firstPost = items.value.find((item) => item.type === "post");
     setTourFirstPostId(firstPost ? firstPost.id : null);
   }
-  void loadFeed(Boolean(snapshot)).then(setupObserver);
+  void loadFeed(Boolean(snapshot));
 });
 
 onBeforeUnmount(() => {
+  disposed=true;
   observer?.disconnect();
   observer = null;
 });
@@ -177,10 +210,14 @@ function goCreatePost(): void {
     <!-- 顶部轻量工具条 -->
     <div class="flex items-center justify-between border-b border-subtle px-4 py-2 sm:px-5">
       <span class="text-xs font-medium text-ink-muted">推荐动态</span>
+      <button v-if="pilot" type="button" class="ml-auto mr-1 rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700"
+        aria-label="瀑布流" :aria-pressed="discovery" @click="switchLayout">
+        {{ discovery ? "切回单列" : "切换瀑布流" }}
+      </button>
       <button
         type="button"
         class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-hover hover:text-ink pressable disabled:opacity-50"
-        :disabled="loading"
+        :disabled="loading || loadingMore"
         @click="refresh"
       >
         <AppSvgIcon name="refresh" :size="13" />
@@ -222,7 +259,8 @@ function goCreatePost(): void {
 
       <!-- 主信息流（Elk 无边框 1px 分割线） -->
       <section v-if="items.length > 0" data-tour="home-feed">
-        <FeedItem v-for="item in items" :key="`${item.type}-${item.id}`" :item="item" />
+        <DiscoveryFeed v-if="discovery" class="ly-discovery" :items="items" />
+        <FeedItem v-else v-for="item in items" :key="`${item.type}-${item.id}`" :item="item" />
       </section>
 
       <!-- 空状态 -->
@@ -264,3 +302,10 @@ function goCreatePost(): void {
     </button>
   </div>
 </template>
+
+<style>
+@media (min-width: 1024px) {
+  [data-surface]:has(.ly-discovery) { max-width: none; }
+  [data-surface]:has(.ly-discovery) + aside { display: none; }
+}
+</style>

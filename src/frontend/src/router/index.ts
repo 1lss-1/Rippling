@@ -89,10 +89,30 @@ const routes: RouteRecordRaw[] = [
         meta: { title: "首页" },
       },
       {
+        path:"clubs",name:"clubs",component:()=>import("../views/ClubsView.vue"),
+        meta:{title:"社团认证与建吧",requiresAuth:true,showBack:true},
+      },
+      {
+        path:"maintenance",name:"maintenance",component:()=>import("../views/MaintenanceView.vue"),
+        meta:{title:"维护中心",requiresAuth:true,showBack:true},
+      },
+      {
+        path: "review", name:"review", component:()=>import("../views/CampusView.vue"),
+        meta:{title:"审核工作台",requiresAuth:true,showBack:true},
+      },
+      {
+        path:"cases", name:"cases", component:()=>import("../views/CampusView.vue"),
+        meta:{title:"举报与申诉",requiresAuth:true,showBack:true},
+      },
+      {
+        path:"saved", name:"saved", component:()=>import("../views/CampusView.vue"),
+        meta:{title:"我的收藏",requiresAuth:true,showBack:true},
+      },
+      {
         path: "blocks",
         name: "blocks",
         component: BlocksView,
-        meta: { title: "板块" },
+        meta: { title: "社区" },
       },
       {
         path: "apps",

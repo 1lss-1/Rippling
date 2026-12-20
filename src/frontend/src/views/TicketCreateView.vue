@@ -11,6 +11,7 @@ import { useRoute, useRouter } from "vue-router";
 import AppSelect, { type SelectOptionItem } from "../components/common/AppSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { useConfirm } from "../composables/useConfirm";
+import { apiPost } from "../api/client";
 import { createTicket } from "../api/ticket";
 import { showToast } from "../utils/toast";
 import type { TicketType } from "../types";
@@ -214,6 +215,13 @@ async function handleSubmit(): Promise<void> {
 
   submitting.value = true;
   try {
+    if(ticketType.value==="report" && (targetType==="post" || targetType==="comment")){
+      if(body.length>500){showToast("举报原因最多 500 字","error");return;}
+      await apiPost("/api/campus/post",{id:targetId,action:"report",detail:body});
+      showToast("举报已提交","success");
+      void router.replace("/cases");
+      return;
+    }
     await createTicket({
       type: ticketType.value,
       title: finalTitle,

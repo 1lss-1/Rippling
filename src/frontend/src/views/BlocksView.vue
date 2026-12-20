@@ -5,6 +5,7 @@
   桌面/平板为 2 列简洁网格，移动端单列铺满。
 -->
 <script setup lang="ts">
+import Topics from "../components/Topics.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
@@ -86,6 +87,8 @@ onMounted(load);
 
 <template>
   <div data-tour="blocks-list" class="px-4 py-4 sm:px-5">
+    <RouterLink class="mb-4 inline-block text-sm text-primary" to="/clubs">社团认证与建吧</RouterLink>
+    <Topics />
     <!-- 搜索入口 -->
     <button
       type="button"

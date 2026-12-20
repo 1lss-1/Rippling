@@ -453,11 +453,20 @@ const ABOUT = {
   repoLabel: "BearThomas/Rippling",
 } as const;
 
+const modalComposer = ref(false);
+try { modalComposer.value=localStorage.getItem("ly.composer")==="modal"; } catch {}
+function updateComposer(){
+  try { localStorage.setItem("ly.composer",modalComposer.value?"modal":"page"); }
+  catch { showToast("浏览器无法保存偏好","error"); }
+}
 const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.image ?? null);
 </script>
 
 <template>
   <div class="divide-y divide-[var(--border-subtle)] pb-10">
+    <label class="flex items-center justify-between p-5 text-sm">
+      发帖时使用弹窗<input type="checkbox" v-model="modalComposer" @change="updateComposer" />
+    </label>
     <!-- ===================== 账号设置 ===================== -->
     <section class="px-4 py-5 sm:px-5">
       <h2 class="mb-2 text-sm font-semibold text-ink">账号设置</h2>

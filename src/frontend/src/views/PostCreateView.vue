@@ -9,7 +9,8 @@
   提交成功 → 跳转帖子详情。
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { useAuthStore } from "../stores/auth";
+import { watch, computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import MarkdownRenderer from "../components/markdown/MarkdownRenderer.vue";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
@@ -18,7 +19,7 @@ import AppSelect, { type SelectOptionItem } from "../components/common/AppSelect
 import UserAvatar from "../components/user/UserAvatar.vue";
 import { createPost } from "../api/post";
 import { uploadImage, MAX_IMAGE_SIZE } from "../api/upload";
-import { compressImage } from "../utils/compressImage";
+import { preparePostPhoto } from "../utils/compressImage";
 import { search } from "../api/search";
 import { getBlockDetail, getBlockList } from "../api/block";
 import { showToast } from "../utils/toast";
@@ -109,6 +110,30 @@ const blocks = ref<BlockInfo[]>([]);
 const blocksLoading = shallowRef(false);
 const selectedBlockId = shallowRef("");
 
+const auth = useAuthStore();
+const draftKey = "ly.draft."+auth.userId+"."+String(route.query.blockId||"");
+const draftStatus = ref("");
+let requestId = crypto.randomUUID();
+let published = false;
+try {
+  const draft = JSON.parse(sessionStorage.getItem(draftKey)||"null");
+  if(draft && auth.userId){
+    title.value=draft.title;content.value=draft.content;mode.value=draft.mode;
+    selectedBlockId.value=draft.block;selectedUsers.value=draft.users;requestId=draft.token;
+    draftStatus.value="已恢复本标签页的草稿，请核对可见范围";
+  }
+} catch { draftStatus.value="无法恢复草稿"; }
+watch([title,content,mode,selectedBlockId,selectedUsers],()=>{
+  if(published || !auth.userId) return;
+  requestId=crypto.randomUUID();
+  try {
+    if(!title.value && !content.value){ sessionStorage.removeItem(draftKey);draftStatus.value="";return; }
+    sessionStorage.setItem(draftKey,JSON.stringify({title:title.value,content:content.value,mode:mode.value,
+      block:selectedBlockId.value,users:selectedUsers.value,token:requestId}));
+    draftStatus.value="草稿已保存在本标签页";
+  } catch {draftStatus.value="浏览器无法保存草稿";}
+},{deep:true,flush:"sync"});
+
 const blockOptions = computed<SelectOptionItem[]>(() =>
   blocks.value.map((b) => ({
     value: b.id,
@@ -138,6 +163,7 @@ function selectMode(next: PublishMode): void {
 // ------------------------------------------------------------
 
 const validationError = computed(() => {
+  if (new Set(content.value.match(/#[\p{L}\p{N}_]+/gu)).size>3) return "最多选择三个话题";
   if (!content.value.trim()) return "正文不能为空";
   if (title.value.length > TITLE_LIMIT) return `标题最多 ${TITLE_LIMIT} 字`;
   if (content.value.length > CONTENT_LIMIT) return `正文最多 ${CONTENT_LIMIT} 字`;
@@ -147,20 +173,23 @@ const validationError = computed(() => {
 });
 
 async function onSubmit(): Promise<void> {
-  if (validationError.value || submitting.value) return;
+  if (validationError.value || uploadingImage.value || submitting.value) return;
   submitting.value = true;
   try {
     const result = await createPost({
+      requestId,
       title: title.value.trim() || undefined,
       content: content.value.trim(),
       visibility: mode.value === "selected" ? "selected" : mode.value === "private" ? "private" : "public",
       visibleUserIds: mode.value === "selected" ? selectedUsers.value.map((u) => u.userId) : undefined,
       blockId: mode.value === "block" ? selectedBlockId.value : undefined,
     });
+    published=true;
+    try { sessionStorage.removeItem(draftKey); } catch { /* 存储不可用 */ }
     showToast("发布成功", "success");
     void router.replace({ name: "post-detail", params: { id: result.id } });
   } catch {
-    // client.ts 已自动 Toast 后端错误信息
+    draftStatus.value="发布未确认，保留原文，可再次提交";
   } finally {
     submitting.value = false;
   }
@@ -170,12 +199,13 @@ async function onSubmit(): Promise<void> {
 //  图片上传
 // ------------------------------------------------------------
 
+
 const imageInputEl = ref<HTMLInputElement | null>(null);
 const contentEl = ref<HTMLTextAreaElement | null>(null);
 const uploadingImage = shallowRef(false);
 
 function onUploadImage(): void {
-  if (uploadingImage.value) return;
+  if (uploadingImage.value || submitting.value) return;
   imageInputEl.value?.click();
 }
 
@@ -183,7 +213,7 @@ async function onImagePicked(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
-  if (!file) return;
+  if (!file || uploadingImage.value || submitting.value) return;
 
   if (!file.type.startsWith("image/")) {
     showToast("只能选图片文件", "error");
@@ -195,8 +225,13 @@ async function onImagePicked(event: Event): Promise<void> {
 
   uploadingImage.value = true;
   try {
-    const compressed = await compressImage(file, MAX_IMAGE_SIZE);
-    const { url } = await uploadImage(compressed);
+    const compressed = await preparePostPhoto(file, MAX_IMAGE_SIZE).catch((error) => {
+      showToast(error instanceof Error ? error.message : "图片处理失败，请重试", "error");
+      return null;
+    });
+    if (!compressed) return;
+    const thumbnail = await preparePostPhoto(compressed, MAX_IMAGE_SIZE, true);
+    const { url } = await uploadImage(compressed, thumbnail);
 
     const textarea = contentEl.value;
     const markdown = `\n![图片](${url})\n`;
@@ -223,7 +258,7 @@ const previewContent = computed(() => content.value || "（暂无内容）");
 onMounted(() => {
   void loadBlocks().then(async () => {
     const qBlockId = route.query.blockId;
-    if (typeof qBlockId === "string" && qBlockId) {
+    if (!draftStatus.value && typeof qBlockId === "string" && qBlockId) {
       mode.value = "block";
       selectedBlockId.value = qBlockId;
       if (!blocks.value.some((b) => b.id === qBlockId)) {
@@ -248,6 +283,8 @@ onBeforeUnmount(() => {
     class="mx-auto max-w-2xl space-y-5 px-4 pb-24 pt-4 sm:px-5 sm:pb-10 sm:pt-5"
     @submit.prevent="onSubmit"
   >
+    <p v-if="draftStatus" role="status" class="text-xs text-ink-muted">{{draftStatus}}</p>
+    <fieldset :disabled="submitting" class="min-w-0 space-y-5">
     <!-- 标题输入 -->
     <div>
       <div class="mb-1.5 flex items-baseline justify-between">
@@ -307,7 +344,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-hover hover:text-ink pressable disabled:opacity-50"
-            :disabled="uploadingImage"
+            :disabled="uploadingImage || submitting"
             @click="onUploadImage"
           >
             <AppSvgIcon name="image" :size="15" />
@@ -316,7 +353,7 @@ onBeforeUnmount(() => {
           <input
             ref="imageInputEl"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             class="hidden"
             @change="onImagePicked"
           />
@@ -424,6 +461,11 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <p class="rounded-xl bg-canvas-soft p-3 text-sm">
+      {{mode==="block" ? "发布到 "+(blocks.find(b=>b.id===selectedBlockId)?.name||"待选择的吧")+" · 吧内可见" :
+        mode==="selected" ? "指定可见 · "+selectedUsers.length+" 人" : mode==="private" ? "仅自己可见" : "校园广场 · 公开"}}
+      <span class="mt-1 block text-xs text-ink-muted">正文中可加 0–3 个 #话题</span>
+    </p>
     <!-- 校验提示 -->
     <p
       v-if="validationError && content"
@@ -437,9 +479,10 @@ onBeforeUnmount(() => {
     <button
       type="submit"
       class="btn-primary w-full !py-2.5 text-sm disabled:opacity-50"
-      :disabled="Boolean(validationError) || submitting"
+      :disabled="Boolean(validationError) || uploadingImage || submitting"
     >
       {{ submitting ? "发布中…" : "发布帖子" }}
     </button>
+    </fieldset>
   </form>
 </template>

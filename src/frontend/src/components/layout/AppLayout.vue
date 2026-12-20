@@ -12,7 +12,9 @@
     - 其余路由挂 data-surface="elk"（通透主画布 --bg-canvas）
 -->
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import AppDialog from "../common/AppDialog.vue";
+import { useRouter } from "vue-router";
+import { computed, watch,ref } from "vue";
 import { useRoute } from "vue-router";
 import AppHeader from "./AppHeader.vue";
 import AppRightRail from "./AppRightRail.vue";
@@ -29,6 +31,16 @@ const MEMOS_ROUTE_NAMES = new Set([
 ]);
 
 const route = useRoute();
+const router = useRouter();
+const modal=ref(false);
+watch(()=>route.name, name=>{
+  modal.value=false;
+  try { modal.value=name==="post-create" && localStorage.getItem("ly.composer")==="modal"; } catch {}
+},{immediate:true});
+function closeEditor(){
+  if(history.state?.back) router.back();
+  else void router.replace("/");
+}
 const auth = useAuthStore();
 
 /** 是否显示移动端底部导航（默认显示；详情/编辑页为 false） */
@@ -92,7 +104,13 @@ watch(
               : 'pb-6'
           "
         >
-          <RouterView />
+          <AppDialog v-if="modal" :open="true" hide-close title="发帖" size="lg" @close="closeEditor">
+            <template #default>
+              <button class="mb-3 text-primary" @click="closeEditor">← 返回</button>
+              <RouterView />
+            </template>
+          </AppDialog>
+          <RouterView v-else />
         </main>
       </div>
 

@@ -41,7 +41,7 @@ const boxHeight = computed(() => `${props.height}px`);
       @click.stop="emit('open', url, index)"
     >
       <img
-        :src="url"
+        :src="url.startsWith('/api/image?key=photos%2F') ? url + '&size=small' : url"
         alt=""
         loading="lazy"
         decoding="async"

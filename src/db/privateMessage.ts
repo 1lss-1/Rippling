@@ -113,17 +113,20 @@ export async function createPrivateMessage(
   senderId: string,
   receiverId: string,
   content: string
-): Promise<PrivateMessageInfo> {
+): Promise<PrivateMessageInfo | null> {
   const id = generateUUID();
   const now = nowISO();
 
-  await db
+  const sent = await db
     .prepare(
       `INSERT INTO private_message (id, senderId, receiverId, content, isRead, isDeleted, createdAt, readAt)
-       VALUES (?, ?, ?, ?, 0, 0, ?, NULL)`
+       SELECT ?, ?, ?, ?, 0, 0, ?, NULL WHERE NOT EXISTS (
+        SELECT 1 FROM ly_dm_rule WHERE (account=? AND peer IN ('',?)) OR (account=? AND peer=?)
+       )`
     )
-    .bind(id, senderId, receiverId, content, now)
+    .bind(id, senderId, receiverId, content, now,receiverId,senderId,senderId,receiverId)
     .run();
+  if (!sent.meta.changes) return null;
 
   return {
     id,

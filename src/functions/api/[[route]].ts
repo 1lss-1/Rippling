@@ -37,6 +37,7 @@ import { Hono } from "hono";
 import type { CloudflareEnv } from "../../auth";
 import { loggerMiddleware } from "../../middleware/logger";
 import { errorHandler } from "../../middleware/error";
+import campus from "../../routes/campus";
 import { authMiddleware } from "../../middleware/auth";
 import { loginWall } from "../../middleware/loginWall";
 import type { AppContextVars } from "../../middleware/auth";
@@ -129,6 +130,7 @@ app.get("/api/bootstrap", async (c) => {
 });
 
 // 帖子 / 评论
+app.route("/api/campus", campus);
 app.route("/api/post", postRoutes);
 
 // 点赞

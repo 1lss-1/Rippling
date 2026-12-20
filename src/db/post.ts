@@ -302,10 +302,9 @@ async function checkPostVisibility(
   visibility: string,
   user: CurrentUser | null
 ): Promise<boolean> {
-  if (visibility !== "selected") return true;
+  if (visibility === "public") return true;
   if (user?.id === authorId) return true;
-  if (hasAnonView(user)) return true;
-  if (!user) return false;
+  if (!user || visibility !== "selected") return false;
 
   const inList = await db
     .prepare("SELECT id FROM post_visibility WHERE postId = ? AND userId = ?")
@@ -360,6 +359,19 @@ export async function getPostById(
 
   // D1 中存在且未归档 → 正常路径
   if (row && !row.isArchived) {
+    if (row.parentId) {
+      const parents = await db.prepare(`WITH RECURSIVE chain(id,parentId,authorId,visibility,blockId,depth) AS (
+        SELECT id,parentId,authorId,visibility,blockId,1 FROM post WHERE id=? AND isDeleted=0
+        UNION ALL SELECT p.id,p.parentId,p.authorId,p.visibility,p.blockId,c.depth+1
+        FROM post p JOIN chain c ON p.id=c.parentId WHERE p.isDeleted=0 AND c.depth<32
+      ) SELECT * FROM chain ORDER BY depth`).bind(row.parentId)
+        .all<{id:string;parentId:string|null;authorId:string;visibility:string;blockId:string|null}>();
+      if (!parents.results.length || parents.results.at(-1)?.parentId) return null;
+      for(const parent of parents.results) {
+        if (!await checkPostVisibility(db,parent.id,parent.authorId,parent.visibility,user)
+          || !await canAccessBlock(db,parent.blockId,user)) return null;
+      }
+    }
     const visible = await checkPostVisibility(
       db, row.id, row.authorId, row.visibility, user
     );
@@ -545,12 +557,8 @@ export async function listUserComments(
 
   const results: PostInfo[] = [];
   for (const row of rows.results) {
-    const visible = await checkPostVisibility(
-      db, row.id, row.authorId, row.visibility, user
-    );
-    if (!visible) continue;
-    if (!(await canAccessBlock(db, row.blockId, user))) continue;
-    results.push(filterPostFields(row, user));
+    const comment = await getPostById(db,row.id,user);
+    if(comment) results.push(comment);
   }
 
   return results;
@@ -611,6 +619,8 @@ export async function listBlockPosts(
 
 /** 创建帖子/评论的数据参数 */
 export interface CreatePostData {
+  requestId?: string;
+  visibleUserIds?: string[];
   parentId?: string | null;
   authorId: string;
   authorVisible?: boolean;
@@ -664,7 +674,7 @@ export async function createPost(
   const visibility = data.visibility ?? "public";
   const authorVisible = data.authorVisible !== false;
 
-  await db
+  const insert = db
     .prepare(
       `INSERT INTO post (id, parentId, authorId, authorVisible, title, content, visibility, blockId, createdAt, updatedAt)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -680,9 +690,34 @@ export async function createPost(
       blockId,
       now,
       now
-    )
-    .run();
-
+    );
+  const writes = [insert];
+  if (data.requestId) {
+    writes.push(db.prepare("INSERT INTO ly_request(author,token,postId) VALUES(?,?,?)")
+      .bind(user.id,data.requestId,id));
+  }
+  if (visibility === "selected") {
+    for (const uid of new Set(data.visibleUserIds)) {
+      writes.push(db.prepare("INSERT INTO post_visibility(id,postId,userId,createdAt) VALUES(?,?,?,?)")
+        .bind(generateUUID(),id,uid,now));
+    }
+  }
+  for (const match of data.content.matchAll(/\/api\/image\?key=(photos%2F[\w%.-]+)/gi)) {
+    let key: string;
+    try { key = decodeURIComponent(match[1]); } catch { continue; }
+    writes.push(db.prepare("UPDATE ly_photo SET postId=? WHERE key=? AND owner=? AND postId IS NULL")
+      .bind(id,key,user.id));
+  }
+  try {
+    await db.batch(writes);
+  } catch (error) {
+    if (data.requestId) {
+      const previous = await db.prepare("SELECT postId FROM ly_request WHERE author=? AND token=?")
+        .bind(user.id,data.requestId).first<{postId:string}>();
+      if (previous) return previous.postId;
+    }
+    throw error;
+  }
   return id;
 }
 
@@ -697,23 +732,7 @@ export async function createPostWithVisibility(
   data: CreatePostData & { visibleUserIds?: string[] },
   user: CurrentUser
 ): Promise<string | null> {
-  const id = await createPost(db, data, user);
-  if (!id) return null;
-  const now = nowISO();
-
-  // 写入白名单
-  if (data.visibility === "selected" && data.visibleUserIds?.length) {
-    for (const uid of data.visibleUserIds) {
-      await db
-        .prepare(
-          "INSERT INTO post_visibility (id, postId, userId, createdAt) VALUES (?, ?, ?, ?)"
-        )
-        .bind(generateUUID(), id, uid, now)
-        .run();
-    }
-  }
-
-  return id;
+  return createPost(db, data, user);
 }
 
 /**
@@ -737,28 +756,16 @@ export async function updatePostContent(
   if (!user) return false;
 
   const post = await db
-    .prepare("SELECT authorId, isArchived, blockId FROM post WHERE id = ?")
+    .prepare("SELECT authorId, isArchived, blockId FROM post WHERE id = ? AND isDeleted=0")
     .bind(id)
     .first<{ authorId: string; isArchived: number; blockId: string | null }>();
 
   if (!post) return false;
 
-  const isAuthor = post.authorId === user.id;
-
+  if (post.authorId !== user.id || post.isArchived) return false;
   if (post.blockId) {
-    // 板块帖：锁定检查 + 板块权限（manage_block 绕过）
-    const permBit = isAuthor ? BLOCK_PERM_EDIT_OWN_POST : BLOCK_PERM_EDIT_OTHERS_POST;
-    if (!(await canWriteBlockPost(db, post.blockId, user, permBit))) return false;
-  } else {
-    // 非板块帖：全站权限
-    const canEditOthers = can(user, PERM_EDIT_OTHERS_POST);
-    const canEditOwn = can(user, PERM_EDIT_OWN_POST);
-    if (isAuthor) {
-      if (post.isArchived || !canEditOwn) return false;
-    } else if (!canEditOthers) {
-      return false;
-    }
-  }
+    if (!await canWriteBlockPost(db, post.blockId, user, BLOCK_PERM_EDIT_OWN_POST)) return false;
+  } else if (!can(user, PERM_EDIT_OWN_POST)) return false;
 
   const now = nowISO();
 
@@ -773,7 +780,7 @@ export async function updatePostContent(
 
   // 同时更新当前内容为最终状态（方案 B：读取时直接读）
   await db
-    .prepare("UPDATE post SET content = ?, updatedAt = ? WHERE id = ?")
+    .prepare("UPDATE post SET content = ?, updatedAt = ? WHERE id = ? AND isDeleted=0")
     .bind(content, now, id)
     .run();
 
@@ -803,24 +810,11 @@ export async function softDeletePost(
     .bind(id)
     .first<{ authorId: string; isDeleted: number; blockId: string | null }>();
 
-  if (!post || post.isDeleted) return false;
-
-  const isAuthor = post.authorId === user.id;
+  if (!post || post.isDeleted || post.authorId !== user.id) return false;
 
   if (post.blockId) {
-    // 板块帖：锁定检查 + 板块权限（manage_block 绕过）
-    const permBit = isAuthor ? BLOCK_PERM_DELETE_OWN_POST : BLOCK_PERM_DELETE_OTHERS_POST;
-    if (!(await canWriteBlockPost(db, post.blockId, user, permBit))) return false;
-  } else {
-    // 非板块帖：全站权限
-    const canDeleteOthers = can(user, PERM_DELETE_OTHERS_POST);
-    const canDeleteOwn = can(user, PERM_DELETE_OWN_POST);
-    if (isAuthor) {
-      if (!canDeleteOwn) return false;
-    } else if (!canDeleteOthers) {
-      return false;
-    }
-  }
+    if (!await canWriteBlockPost(db, post.blockId, user, BLOCK_PERM_DELETE_OWN_POST)) return false;
+  } else if (!can(user, PERM_DELETE_OWN_POST)) return false;
 
   const now = nowISO();
 

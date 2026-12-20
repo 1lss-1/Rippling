@@ -12,6 +12,7 @@
  * 而不是卡住整段引导。
  */
 
+import { apiGet } from "../api/client";
 import { ref } from "vue";
 import { getRecommendFeed } from "../api/recommend";
 
@@ -128,8 +129,8 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       id: "tabbar",
       route: "/",
       target: '[data-tour="tabbar"]',
-      title: "四个主入口",
-      body: "首页看推荐流；板块按年级/班级组织；应用里是大事记、表白墙、投票这些；我的里是个人设置和小工具。",
+      title: "五个主入口",
+      body: "从左到右是主页、搜索、我的主页、社区和消息。社区里可以找吧、关注话题。",
     },
     {
       id: "blocks",
@@ -171,6 +172,27 @@ export async function buildTourSteps(): Promise<TourStep[]> {
     });
   }
 
+  try {
+    const me=await apiGet<{maintenance:boolean;review:boolean;clubs:unknown[]}>("/api/campus/me",{silentError:true});
+    if(me.maintenance||me.review||me.clubs.length){
+      const path:TourStep[]=me.maintenance?[
+        {id:"usage",route:"/maintenance",target:'[data-tour="usage"]',title:"用量周报",body:"切换上传张数和字节数，选择某周查看记录。"},
+        {id:"backup",route:"/maintenance",target:'[data-tour="backup"]',title:"备份与恢复",body:"确认数据库、图片和代码恢复点。未核实的状态不视为备份成功。"}
+      ]:me.review?[
+        {id:"case-filter",route:"/review",target:'[data-tour="case-filter"]',title:"自选案件",body:"按类别选择案件，隐私风险优先。初审保留即可结案。复审需要另一位管理员。"},
+        {id:"choose-case",route:"/review",target:'[data-tour="choose-case"]',title:"推荐接单",body:"先查看材料与原帖，公开理由不要包含举报人的信息。"}
+      ]:[{id:"club-terms",route:"/clubs",title:"社团任期",body:"任职认证通过后可申请建吧或接管。换届后旧授权自动失效。"}];
+      steps.splice(1,0,{
+        id:"my-home",route:"/",target:innerWidth<768?'[data-tour="my-home"]':'[data-tour="desktop-home"]',
+        title:"我的主页",body:"从校园首页打开自己的主页，查看已获授权的功能。"
+      },{
+        id:"role-entry",route:"/profile",
+        target:me.maintenance?'[data-tour="maintenance-entry"]':me.review?'[data-tour="review-entry"]':'[data-tour="club-entry"]',
+        title:me.maintenance?"维护中心":me.review?"开始审核":"管理我的社团",
+        body:me.maintenance?"管理站点与社团任期。":me.review?"保留可以直接结案，建议撤下需交另一人复审。":"仅在任职社团内补充有来源的批注，不能投删帖票。"
+      },...path);
+    }
+  } catch { /* 没有确认权限时不引导进入管理页 */ }
   steps.push(FINISH_STEP);
   return steps;
 }

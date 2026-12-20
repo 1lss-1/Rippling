@@ -9,12 +9,7 @@
  *
  *   /api/config          60s   所有人一样（站点配置）
  *   /api/setup/status    60s   所有人一样（是否已初始化）
- *   /api/recommend       30s   第一页、按用户分桶（同一用户 30 秒内复用）
- *   /api/image           1 年  图片是不可变资源
- *
- * 注意：
- *   - 只有 GET，且只匹配白名单（精确前缀），别的接口一律直通；
- *   - /api/recommend 带 Cookie 时按用户 id 分桶，不会把 A 的推荐流给 B；
+ *   推荐和图片在认证后读取，不在网关缓存。
  *   - Cache API 在本地 wrangler dev 里也支持，行为一致；
  *   - 管理面板保存配置后会调用 purgeEdgeCache 把相关条目清掉，不用等 TTL。
  */
@@ -38,8 +33,7 @@ interface CacheRule {
 const RULES: CacheRule[] = [
   { prefix: "/api/config", ttl: 60 },
   { prefix: "/api/setup/status", ttl: 60 },
-  { prefix: "/api/recommend", ttl: 30, perUser: true },
-  { prefix: "/api/image", ttl: 31536000 },
+
 ];
 
 /** 从 Cookie 里取会话 token（只用于分桶，不做校验） */
@@ -108,6 +102,7 @@ export const edgeCache = createMiddleware<{
     return;
   }
 
+  if (c.req.path.startsWith("/api/recommend")) c.header("Cache-Control","private, no-store");
   const rule = matchRule(new URL(c.req.url).pathname);
   if (!rule) {
     await next();

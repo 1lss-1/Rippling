@@ -110,25 +110,33 @@ uploadRoutes.post("/image", requirePermission(PERM_UPLOAD_IMAGE), async (c) => {
     );
   }
 
+  const postPhoto = c.req.query("scope") === "post";
+  const thumbnail = formData.get("thumbnail") as unknown as File | null;
+  if (postPhoto) {
+    for (const part of [file, thumbnail]) {
+      if (!part || part.type !== "image/jpeg" || !part.size || part.size > MAX_IMAGE_SIZE) {
+        return c.json({success:false,error:{code:"INVALID_IMAGE",message:"需要有效的照片和缩略图"}},400);
+      }
+      const bytes = new Uint8Array(await part.arrayBuffer());
+      if (bytes[0]!==255 || bytes[1]!==216 || bytes[2]!==255 || bytes.at(-2)!==255 || bytes.at(-1)!==217 ||
+          bytes.some((b,i)=>b===255 && bytes[i+1]===225)) {
+        return c.json({success:false,error:{code:"INVALID_IMAGE",message:"图片格式或元数据不符合要求"}},400);
+      }
+    }
+  }
+
   // 上传到 B2
   let result: { url: string; key: string };
   try {
-    result = await uploadImageToB2(file, c.env);
+    result = await uploadImageToB2(file, c.env, postPhoto ? "photos" : "images");
+    if (postPhoto && thumbnail) {
+      const thumb = await uploadImageToB2(thumbnail,c.env,"thumbs");
+      await c.env.DB.prepare("INSERT INTO ly_photo(key,owner,thumb,bytes) VALUES(?,?,?,?)")
+        .bind(result.key,user.id,thumb.key,file.size+thumbnail.size).run();
+    }
   } catch (err) {
     console.error("[Upload] B2 upload failed:", err);
-    // 调试期：向客户端暴露具体错误信息与堆栈，定位后改回通用提示
-    const msg = err instanceof Error ? err.message : String(err);
-    return c.json(
-      {
-        success: false,
-        error: {
-          code: INTERNAL_ERROR.code,
-          message: `上传失败: ${msg}`,
-          stack: err instanceof Error ? err.stack : undefined,
-        },
-      },
-      INTERNAL_ERROR.statusCode as any
-    );
+    return c.json({success:false,error:{code:INTERNAL_ERROR.code,message:"图片上传失败，请稍后再试"}},500);
   }
 
   // B2 Bucket 私有，直连 URL 无法公开访问，统一返回同域代理地址

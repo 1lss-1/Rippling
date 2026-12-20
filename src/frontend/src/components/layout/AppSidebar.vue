@@ -7,7 +7,7 @@
   - 平板折叠态通过 reka-ui Tooltip 悬停提示名称
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import { useRoute, type RouteLocationRaw } from "vue-router";
 import {
   TooltipContent,
@@ -20,9 +20,9 @@ import AppSvgIcon from "./AppSvgIcon.vue";
 import { useAuthStore } from "../../stores/auth";
 import { useNotificationStore } from "../../stores/notification";
 import { useThemeStore } from "../../stores/theme";
-import { getMyPermissions } from "../../utils/myPermissions";
+
 import { resolveActiveSidebarNav, type SidebarNavName } from "../../utils/navActive";
-import { hasPermission, PERM_ACCESS_ADMIN_PANEL } from "../../utils/permission";
+
 
 interface SidebarItem {
   name: SidebarNavName;
@@ -64,30 +64,6 @@ onBeforeUnmount(() => {
 /** 当前激活的侧栏导航项 */
 const activeName = computed<SidebarNavName | null>(() => resolveActiveSidebarNav(route.path));
 
-/** 是否具备管理面板权限 */
-const canAdmin = shallowRef(false);
-
-async function probeAdminPermission(): Promise<void> {
-  if (!auth.isLoggedIn) {
-    canAdmin.value = false;
-    return;
-  }
-  try {
-    const mask = await getMyPermissions();
-    canAdmin.value = hasPermission(mask, PERM_ACCESS_ADMIN_PANEL);
-  } catch {
-    canAdmin.value = false;
-  }
-}
-
-watch(
-  () => [auth.loaded, auth.userId] as const,
-  ([loaded]) => {
-    if (loaded) void probeAdminPermission();
-  },
-  { immediate: true }
-);
-
 /** 提问箱目标路由（已登录跳自己提问箱，游客引导登录） */
 const questionBoxTarget = computed<RouteLocationRaw>(() =>
   auth.userId
@@ -125,9 +101,6 @@ const navItems = computed<SidebarItem[]>(() => {
     { name: "profile", to: "/profile", label: "我的", icon: "user" },
   ];
 
-  if (canAdmin.value) {
-    list.push({ name: "admin", to: "/admin", label: "管理", icon: "shield" });
-  }
   return list;
 });
 
@@ -189,7 +162,7 @@ function itemClass(item: SidebarItem): string {
           <TooltipRoot v-for="item in navItems" :key="item.name">
             <TooltipTrigger as-child>
               <RouterLink
-                :to="item.to"
+                :to="item.to" :data-tour="item.name==='profile'?'desktop-home':undefined"
                 class="flex h-11 w-full items-center justify-center gap-3.5 rounded-lg pressable lg:justify-start lg:px-3"
                 :class="itemClass(item)"
                 :aria-label="item.label"

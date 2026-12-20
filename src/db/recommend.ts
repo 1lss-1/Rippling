@@ -22,7 +22,8 @@
 
 import type { CurrentUser } from "../utils/permission";
 import { can } from "../utils/permission";
-import { PERM_MANAGE_BLOCK, PERM_VIEW_ANONYMOUS_IDENTITY } from "../shared/permissions";
+import { readScope } from "./readScope";
+import { PERM_VIEW_ANONYMOUS_IDENTITY } from "../shared/permissions";
 import { nowISO } from "../utils/time";
 import { getSiteConfig } from "./siteConfig";
 import { computeNameColor, loadNameColors, type UserLevel } from "../utils/userLevel";
@@ -196,16 +197,17 @@ export async function listRecommendations(
   // ----------------------------------------------------------
 
   // 站点配置和候选数据一起取：权重/基础分以数据库为准（没有就用默认值）
+  const scope = readScope(user,false);
   const [posts, confessions, timelines, votes, siteConfig] = await Promise.all([
     // 顶级帖子（未删除、未归档）
     db
       .prepare(
         `SELECT id, parentId, authorId, authorVisible, title, content, visibility, blockId, isPinned, createdAt
          FROM post
-         WHERE parentId IS NULL AND isDeleted = 0 AND isArchived = 0
+         WHERE parentId IS NULL AND isDeleted = 0 AND isArchived = 0 AND ${scope.sql}
          ORDER BY createdAt DESC LIMIT ?`
       )
-      .bind(FETCH_LIMIT)
+      .bind(...scope.params,FETCH_LIMIT)
       .all<{
         id: string;
         parentId: string | null;
@@ -272,7 +274,7 @@ export async function listRecommendations(
   // ----------------------------------------------------------
 
   // 帖子：过滤 visibility 和 block
-  const filteredPosts = await filterPostsByPermission(db, posts.results, user);
+  const filteredPosts = posts.results;
 
   // 表白墙、大事记、投票不需要额外过滤（已在 SQL 中处理）
 
@@ -463,68 +465,6 @@ export async function listRecommendations(
 // ============================================================
 //  内部辅助函数
 // ============================================================
-
-/** 帖子权限过滤（visibility + block 访问） */
-async function filterPostsByPermission(
-  db: D1Database,
-  posts: {
-    id: string;
-    parentId: string | null;
-    authorId: string;
-    authorVisible: number;
-    title: string | null;
-    content: string;
-    visibility: string;
-    blockId: string | null;
-    isPinned: number;
-    createdAt: string;
-  }[],
-  user: CurrentUser | null
-): Promise<typeof posts> {
-  const result: typeof posts = [];
-
-  for (const post of posts) {
-    // 板块检查
-    if (post.blockId) {
-      const canAccess = await checkBlockAccess(db, post.blockId, user);
-      if (!canAccess) continue;
-    }
-
-    // visibility 检查
-    if (post.visibility === "private") continue;
-    if (post.visibility === "selected") {
-      // 需要检查白名单
-      if (!user || user.id !== post.authorId) {
-        const inList = await db
-          .prepare("SELECT id FROM post_visibility WHERE postId = ? AND userId = ?")
-          .bind(post.id, user?.id ?? "")
-          .first();
-        if (!inList) continue;
-      }
-    }
-
-    result.push(post);
-  }
-
-  return result;
-}
-
-/** 检查用户是否可访问指定板块 */
-async function checkBlockAccess(
-  db: D1Database,
-  blockId: string,
-  user: CurrentUser | null
-): Promise<boolean> {
-  if (!user) return false;
-  if (can(user, PERM_MANAGE_BLOCK)) return true;
-
-  const member = await db
-    .prepare("SELECT id FROM block_member WHERE blockId = ? AND userId = ?")
-    .bind(blockId, user.id)
-    .first();
-
-  return !!member;
-}
 
 /** 批量查询点赞数 */
 async function batchGetLikeCounts(

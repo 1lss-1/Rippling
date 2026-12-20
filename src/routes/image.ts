@@ -14,6 +14,7 @@
  *   - 成功时直接返回二进制（不做 JSON 包装），并设置长期缓存
  */
 
+import { getPostById } from "../db/post";
 import { Hono } from "hono";
 import type { CloudflareEnv } from "../auth";
 import type { AppContextVars } from "../middleware/auth";
@@ -45,10 +46,24 @@ const imageRoutes = new Hono<E>();
 // ------------------------------------------------------------
 
 imageRoutes.get("/", async (c) => {
-  const key = c.req.query("key") ?? "";
+  let key = c.req.query("key") ?? "";
+  const protectedPhoto = key.startsWith("photos/");
+  if (protectedPhoto) {
+    c.header("Cache-Control","private, no-store");
+    const user = c.get("user");
+    if (!user) return c.notFound();
+    const row = await c.env.DB.prepare("SELECT owner,postId,thumb FROM ly_photo WHERE key=?")
+      .bind(key).first<{owner:string;postId:string|null;thumb:string}>();
+    if (!row) return c.notFound();
+    if (row.postId) {
+      const post = await getPostById(c.env.DB,row.postId,user);
+      if (!post || !post.content.includes("/api/image?key="+encodeURIComponent(key))) return c.notFound();
+    } else if (row.owner !== user.id) return c.notFound();
+    if (c.req.query("size")==="small") key=row.thumb;
+  }
 
   // key 安全校验：非空 + images/ 前缀 + 无穿越字符（不合法统一按 404 处理，避免探测）
-  if (!key || !isSafeImageKey(key)) {
+  if (!protectedPhoto && !isSafeImageKey(key)) {
     return c.json(
       { success: false, error: { code: NOT_FOUND.code, message: NOT_FOUND.message } },
       NOT_FOUND.statusCode as any
@@ -80,7 +95,8 @@ imageRoutes.get("/", async (c) => {
   // 直接返回二进制内容（不做 JSON 包装）
   return c.body(image.body, 200, {
     "Content-Type": image.contentType,
-    "Cache-Control": IMAGE_CACHE_CONTROL,
+    "Cache-Control": protectedPhoto ? "private, no-store" : IMAGE_CACHE_CONTROL,
+    "X-Content-Type-Options":"nosniff",
   });
 });
 

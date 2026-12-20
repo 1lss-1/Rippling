@@ -78,6 +78,9 @@ export const useAuthStore = defineStore("auth", {
         // 下一个人会先看到上一个人的状态和内容（有了登录墙这个问题更扎眼）
         clearBootstrapSnapshot();
         clearFeedCache();
+        try {
+          for (const key of Object.keys(sessionStorage)) if(key.startsWith("ly.draft.")) sessionStorage.removeItem(key);
+        } catch { /* 存储不可用 */ }
         // 让下次请求拿到"游客"的 bootstrap（失败也不影响本地已清空）
         void refreshBootstrap().catch(() => undefined);
       }

@@ -1,0 +1,107 @@
+"""Playwright smoke tests against the development server with synthetic responses."""
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+
+origin = "http://127.0.0.1:5175"
+errors = []
+review = False
+sent = []
+
+
+def mock(route):
+    url = urlsplit(route.request.url)
+    if url.netloc != "127.0.0.1:5175":
+        return route.abort()
+    if not url.path.startswith("/api/"):
+        return route.continue_()
+    data = []
+    if url.path == "/api/bootstrap":
+        data = dict(initialized=True, config=dict(siteName="涟漪", loginWall="hard"),
+                    session=dict(user=dict(id="demo", name="测试用户")), permissions="0")
+    elif url.path == "/api/user/posts":
+        data = dict(posts=[],total=0)
+    elif url.path == "/api/user/profile":
+        data = dict(userId="demo", username="测试用户", followingCount=0, followerCount=0, postCount=0)
+    elif url.path == "/api/campus/me":
+        data = dict(review=review, clubs=[], maintenance=False)
+    elif url.path == "/api/campus/clubs":
+        data=dict(admin=True, directory=[dict(id="c",name="摄影社",active=0)],records=[],pending=[])
+    elif url.path == "/api/campus/maintenance":
+        data=dict(stats=dict(photos=8,bytes=400000,leaders=1,requests=1,waiting=2,unattached=1,unknown=0),
+                  weeks=[dict(week=f"2026-0{i}-01",photos=i,bytes=i*300000) for i in range(1,7)])
+    elif url.path == "/api/campus/privacy":
+        data=dict(blocked=route.request.method=="POST")
+    elif url.path == "/api/private-message/conversations":
+        data=dict(conversations=[],unreadCount=0)
+    elif url.path == "/api/campus/cases":
+        data = [dict(id="case", created="2026-10-01 00:00:00", state="open", title="练习帖子", detail="测试举报")]
+    elif url.path == "/api/campus/weekly":
+        data = [dict(week=f"2026-0{i}-01", metric="open", total=i) for i in range(1, 7)]
+    elif url.path == "/api/post" and route.request.method == "POST":
+        sent.append(route.request.post_data_json)
+        return route.abort()
+    elif url.path == "/api/recommend":
+        data = dict(items=[], pinned=[], nextCursor=None)
+    elif url.path.endswith("unread-count"):
+        data = dict(count=0)
+    route.fulfill(json=dict(success=True, data=data))
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium",args=["--no-sandbox"])
+    p = browser.new_page(viewport=dict(width=390, height=844),reduced_motion="reduce")
+    p.set_default_timeout(20000)
+    p.route("**/*",mock)
+    p.add_init_script("localStorage.setItem('rippling.onboarding.v1','done')")
+    p.on("pageerror",lambda e:errors.append(str(e)))
+    p.goto(origin)
+    tabs = p.locator('[data-tour="tabbar"] a')
+    tabs.first.wait_for()
+    assert tabs.all_inner_texts()==["主页","搜索","我的主页","社区","消息"]
+    p.get_by_role("button",name="个人菜单").click()
+    p.get_by_role("link",name="我的收藏").wait_for()
+    p.keyboard.press("Escape")
+    tabs.nth(2).click()
+    p.get_by_text("我的收藏",exact=True).wait_for()
+    assert not p.locator('[data-tour="review-entry"]').count()
+    review=True
+    p.reload()
+    p.locator('[data-tour="review-entry"]').click()
+    p.get_by_text("练习帖子").wait_for()
+    p.get_by_role("button",name="按推荐接单").click()
+    p.get_by_role("button",name="返回自选列表").click()
+    p.locator("summary").first.click()
+    assert p.locator('details button').count()==6
+    p.get_by_role("button",name="返回",exact=True).first.click()
+    p.wait_for_url("**/profile")
+    for width in (320,390,1366):
+        p.set_viewport_size(dict(width=width,height=800))
+        p.goto(origin+"/maintenance")
+        p.get_by_text("图片上传周报").wait_for()
+        p.get_by_label("用量指标").select_option("photos")
+        p.get_by_text("5 张",exact=False).first.wait_for()
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        p.goto(origin+"/clubs")
+        p.get_by_label("选择社团").select_option("c")
+        p.get_by_text("提交任职认证").wait_for()
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.set_viewport_size(dict(width=390,height=844))
+    p.goto(origin+"/messages")
+    p.get_by_role("button",name="拒收新私信").click()
+    p.get_by_role("button",name="恢复接收私信").wait_for()
+    p.goto(origin+"/post/create")
+    p.locator("#post-content").fill("这是一条测试草稿 #摄影")
+    p.get_by_text("仅自己", exact=True).click()
+    p.reload()
+    p.locator("#post-content").wait_for()
+    assert "测试草稿" in p.locator("#post-content").input_value()
+    for _ in range(2):
+        p.get_by_role("button",name="发布帖子",exact=True).last.click()
+        p.get_by_text("发布未确认",exact=False).wait_for()
+    assert len(sent)==2 and sent[0]==sent[1] and sent[0]["visibility"]=="private"
+    p.evaluate("localStorage.setItem('ly.composer','modal')")
+    p.reload()
+    p.locator('[role=dialog] #post-content').wait_for()
+    assert not errors,errors
+    print("PASS five tabs, role entry, review, weekly, draft visibility, retry, modal")
+    browser.close()

@@ -6,6 +6,7 @@
   - 点击会话进入 /messages/:peerId 对话页
 -->
 <script setup lang="ts">
+import PrivacyToggle from "../components/PrivacyToggle.vue";
 import { onMounted, ref, shallowRef } from "vue";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -56,6 +57,9 @@ onMounted(() => {
 
 <template>
   <div class="pb-4">
+    <div class="flex items-center justify-between gap-2 px-4 py-2">
+      <span class="text-xs text-ink-muted">拒收后仍可查看与举报历史消息</span><PrivacyToggle />
+    </div>
     <!-- 顶部汇总 -->
     <div
       v-if="!loading && !error"

@@ -48,11 +48,23 @@ export async function compressImage(
   maxBytes = 2 * 1024 * 1024
 ): Promise<File> {
   if (file.size <= maxBytes) return file;
+  return encodePhoto(file, maxBytes, 1600, false);
+}
+
+/** 发帖试点仅接受静态照片。即使小于上传上限也重新编码，移除原始 EXIF。 */
+export async function preparePostPhoto(file: File, maxBytes: number, thumbnail = false): Promise<File> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("请使用 JPG、PNG 或 WebP 静态图片");
+  }
+  if (!file.size || file.size > 12 * 1024 * 1024) throw new Error("请选择 12 MiB 以内的非空图片");
+  return encodePhoto(file, maxBytes, thumbnail ? 480 : 1600, true);
+}
+
+async function encodePhoto(file: File, maxBytes: number, maxSide: number, isPost: boolean): Promise<File> {
 
   const img = await loadImage(file);
 
-  // 最长边上限：头像场景 1600px 足够清晰
-  const maxSide = 1600;
+  if (isPost && img.naturalWidth * img.naturalHeight > 32_000_000) throw new Error("图片分辨率过高，请先缩小");
   let scale = Math.min(1, maxSide / Math.max(img.width, img.height));
 
   for (let round = 0; round < 6; round++) {
@@ -74,7 +86,7 @@ export async function compressImage(
     for (const quality of [0.9, 0.7, 0.5, 0.3]) {
       const blob = await canvasToBlob(canvas, quality);
       if (blob.size <= maxBytes) {
-        return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", {
+        return new File([blob], isPost ? "photo.jpg" : file.name.replace(/\.[^.]+$/, "") + ".jpg", {
           type: "image/jpeg",
         });
       }

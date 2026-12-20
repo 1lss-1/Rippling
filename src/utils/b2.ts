@@ -264,7 +264,8 @@ function resolveB2Config(env: CloudflareEnv): {
  */
 export async function uploadImageToB2(
   file: File,
-  env: CloudflareEnv
+  env: CloudflareEnv,
+  folder: "images" | "photos" | "thumbs" = "images"
 ): Promise<{ url: string; key: string }> {
   const { bucket, region, host } = resolveB2Config(env);
 
@@ -274,7 +275,7 @@ export async function uploadImageToB2(
   const now = new Date();
   const monthDir = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   const ext = MIME_TO_EXT[file.type] ?? "bin";
-  const key = `images/${monthDir}/${generateUUID()}.${ext}`;
+  const key = `${folder}/${monthDir}/${generateUUID()}.${ext}`;
 
   const payload = await file.arrayBuffer();
   const payloadHash = await sha256Hex(payload);

@@ -39,6 +39,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitForTarget(selector: string): Promise<HTMLElement | null> {
   for (let i = 0; i < 60; i++) {
     const el = document.querySelector<HTMLElement>(selector);
+    if (!tourOpen.value) return null;
     if (el) return el;
     await sleep(80);
   }
@@ -65,7 +66,7 @@ function measure(): void {
   };
 }
 
-async function goTo(i: number): Promise<void> {
+async function goTo(i: number,direction=1): Promise<void> {
   if (i < 0 || i >= total.value) return;
   tourIndex.value = i;
   hole.value = null;
@@ -80,12 +81,13 @@ async function goTo(i: number): Promise<void> {
       await router.push(current.route);
       await sleep(120);
     }
-    if (!current.target) return;
+    if (!current.target || !tourOpen.value) return;
 
     const el = await waitForTarget(current.target);
+    if(!tourOpen.value)return;
     if (!el) {
-      if (i < total.value - 1) {
-        await goTo(i + 1);
+      if (i+direction>=0 && i+direction<total.value) {
+        await goTo(i + direction,direction);
       } else {
         nextOrFinish();
       }
@@ -105,6 +107,7 @@ async function goTo(i: number): Promise<void> {
 }
 
 function nextOrFinish(): void {
+  if(locating.value || !tourOpen.value)return;
   if (isLast.value) {
     void finish();
     return;
@@ -113,7 +116,7 @@ function nextOrFinish(): void {
 }
 
 function prev(): void {
-  void goTo(tourIndex.value - 1);
+  if(!locating.value) void goTo(tourIndex.value - 1,-1);
 }
 
 function skip(): void {
@@ -200,7 +203,8 @@ const tooltipStyle = computed(() => {
     <!-- 高亮洞（大阴影压暗四周；仅对聚光灯几何定位做受控过渡，尊重减少动画 token） -->
     <div
       v-if="hole"
-      class="pointer-events-none absolute z-[101] rounded-xl ring-2 ring-white/70 transition-[top,left,width,height] duration-[var(--dur-base)]"
+      role="button" aria-label="继续引导" tabindex="0" @click="nextOrFinish"
+      class="cursor-pointer absolute z-[101] rounded-xl ring-2 ring-white/70 transition-[top,left,width,height] duration-[var(--dur-base)]"
       :style="{
         top: `${hole.top}px`,
         left: `${hole.left}px`,
@@ -239,7 +243,7 @@ const tooltipStyle = computed(() => {
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{{ step.body }}</p>
 
       <div class="mt-4 flex items-center gap-2">
-        <div class="flex flex-1 items-center gap-1" aria-hidden="true">
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1" aria-hidden="true">
           <span
             v-for="(s, i) in tourSteps"
             :key="s.id"

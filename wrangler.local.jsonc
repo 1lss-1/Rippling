@@ -1,0 +1,10 @@
+{
+  "name":"lianyi-local",
+  "main":"src/worker.ts",
+  "compatibility_date":"2025-07-18",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":false,
+  "vars":{"TRUSTED_ORIGINS":"http://localhost:8787,http://127.0.0.1:8787"},
+  "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":true,"not_found_handling":"single-page-application"},
+  "d1_databases":[{"binding":"DB","database_name":"lianyi-local","database_id":"00000000-0000-0000-0000-000000000000"}]
+}

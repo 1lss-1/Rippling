@@ -17,6 +17,8 @@
  * （"加载更多"点了没反应就是这个原因）。候选上限见 SCAN_LIMIT。
  */
 
+import { readScope } from "./readScope";
+import { getPostById } from "./post";
 import type { CurrentUser } from "../utils/permission";
 import { can } from "../utils/permission";
 import { PERM_MANAGE_BLOCK, PERM_VIEW_ANONYMOUS_IDENTITY } from "../shared/permissions";
@@ -105,77 +107,7 @@ function hasAnonView(user: CurrentUser | null): boolean {
   return can(user, PERM_VIEW_ANONYMOUS_IDENTITY);
 }
 
-/** 检查用户是否可访问指定板块 */
-async function canAccessBlock(
-  db: D1Database,
-  blockId: string | null,
-  user: CurrentUser | null
-): Promise<boolean> {
-  if (!blockId) return true;
-  if (can(user, PERM_MANAGE_BLOCK)) return true;
-  if (!user) return false;
-
-  const member = await db
-    .prepare("SELECT id FROM block_member WHERE blockId = ? AND userId = ?")
-    .bind(blockId, user.id)
-    .first();
-
-  return !!member;
-}
-
-// ============================================================
-//  帖子搜索
-// ============================================================
-
-/**
- * 搜索帖子（标题 + 内容）
- *
- * 权限过滤：visibility + block 访问
- * 排序：rank ASC, createdAt DESC
- */
-/** 帖子行的可见性判断（private 仅作者、selected 仅作者与白名单） */
-async function canSeeVisibility(
-  db: D1Database,
-  row: { id: string; authorId: string; visibility: string },
-  user: CurrentUser | null
-): Promise<boolean> {
-  if (row.visibility === "private") {
-    // 创建页写的是"仅自己"：那就只有作者能搜到
-    return !!user && user.id === row.authorId;
-  }
-  if (row.visibility === "selected") {
-    if (user?.id === row.authorId) return true;
-    if (!user) return false;
-    const inList = await db
-      .prepare("SELECT id FROM post_visibility WHERE postId = ? AND userId = ?")
-      .bind(row.id, user.id)
-      .first();
-    return !!inList;
-  }
-  return true;
-}
-
-/** 帖子整体可见性：可见性 + 板块访问权 */
-async function canSeePostRow(
-  db: D1Database,
-  row: { id: string; authorId: string; visibility: string; blockId: string | null },
-  user: CurrentUser | null
-): Promise<boolean> {
-  if (!(await canSeeVisibility(db, row, user))) return false;
-  return canAccessBlock(db, row.blockId, user);
-}
-
-/**
- * 搜索帖子（标题 + 内容）
- *
- * 只搜顶级帖（parentId IS NULL）—— 评论在"评论"结果里，不该在"帖子"里冒充帖子。
- * 权限过滤：visibility + block 访问 + 匿名作者（authorVisible = 0 不返回 authorId）
- * 排序：rank ASC, createdAt DESC
- *
- * 分页：权限过滤必须在 SQL 之后做（板块成员、白名单要额外查询），
- * 所以 SQL 只取扫描上限，切片在可见结果上做。否则被过滤掉的行会占分页名额，
- * 第 2 页会重复第 1 页 —— 表现就是"加载更多"点了没反应。
- */
+/** 在 SQL 中先过滤阅读权限，再限制候选范围并分页。 */
 export async function searchPosts(
   db: D1Database,
   q: string,
@@ -183,6 +115,7 @@ export async function searchPosts(
   limit: number,
   offset: number
 ): Promise<SearchPostResult[]> {
+  const scope = readScope(user,true);
   const escaped = escapeLike(q);
   const likeContains = `%${escaped}%`;
   const likePrefix = `${escaped}%`;
@@ -198,12 +131,12 @@ export async function searchPosts(
          END as rank
        FROM post
        WHERE (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')
-         AND parentId IS NULL
+         AND parentId IS NULL AND ${scope.sql}
          AND isDeleted = 0 AND isArchived = 0
        ORDER BY rank ASC, createdAt DESC
        LIMIT ?`
     )
-    .bind(q, likePrefix, likeContains, likeContains, likeContains, SCAN_LIMIT)
+    .bind(q, likePrefix, likeContains, likeContains, likeContains, ...scope.params, SCAN_LIMIT)
     .all<{
       id: string;
       parentId: string | null;
@@ -219,7 +152,7 @@ export async function searchPosts(
 
   const visible: SearchPostResult[] = [];
   for (const row of rows.results) {
-    if (!(await canSeePostRow(db, row, user))) continue;
+
 
     visible.push({
       id: row.id,
@@ -287,21 +220,7 @@ export async function searchComments(
   for (const row of rows.results) {
     if (!row.parentId) continue;
 
-    // 父帖必须还在、且当前用户看得到
-    const parent = await db
-      .prepare(
-        "SELECT id, authorId, visibility, blockId FROM post WHERE id = ? AND isDeleted = 0 AND isArchived = 0"
-      )
-      .bind(row.parentId)
-      .first<{
-        id: string;
-        authorId: string;
-        visibility: string;
-        blockId: string | null;
-      }>();
-
-    if (!parent) continue;
-    if (!(await canSeePostRow(db, parent, user))) continue;
+    if (!await getPostById(db,row.id,user)) continue;
 
     visible.push({
       id: row.id,

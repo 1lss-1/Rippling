@@ -193,6 +193,11 @@ onMounted(() => {
 
 <template>
   <div>
+    <nav class="flex flex-wrap justify-around gap-3 border-b border-subtle p-4 text-sm text-primary">
+      <RouterLink to="/messages">私信</RouterLink>
+      <RouterLink to="/timeline">校园资讯</RouterLink>
+      <RouterLink to="/cases">举报与申诉</RouterLink>
+    </nav>
     <!-- 顶部前端类型筛选 AppTabs -->
     <AppTabs
       :model-value="activeFilter"

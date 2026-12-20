@@ -5,7 +5,7 @@
  * - 桌面 / 平板左栏（完整 Elk 导航）：广场 / 板块 / 表白墙 / 提问箱 / 应用 / 通知 / 我的 / 管理
  */
 
-export type NavTabName = "home" | "blocks" | "confession" | "apps" | "profile";
+export type NavTabName = "search" | "notifications" | "home" | "blocks" | "confession" | "apps" | "profile";
 
 export type SidebarNavName =
   | "home"
@@ -26,8 +26,8 @@ export function resolveActiveNav(path: string): NavTabName | null {
     case "home":
     case "post":
     case "comment":
-    case "search":
-      return "home";
+    return "home";
+    case "search": return "search";
     case "blocks":
     case "block":
       return "blocks";
@@ -40,15 +40,17 @@ export function resolveActiveNav(path: string): NavTabName | null {
     case "ticket":
     case "admin-log":
       return "apps";
+    case "saved":
+    case "review":
     case "profile":
     case "user":
     case "settings":
+    case "question-box":
+    case "admin": return "profile";
+    case "cases":
     case "notification":
     case "notifications":
-    case "messages":
-    case "question-box":
-    case "admin":
-      return "profile";
+    case "messages": return "notifications";
     default:
       return null;
   }

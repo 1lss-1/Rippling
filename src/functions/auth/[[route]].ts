@@ -166,10 +166,7 @@ function parseRegisterQuestions(raw?: string): RegisterQuestion[] {
   try {
     const parsed = JSON.parse(text) as unknown;
     if (!Array.isArray(parsed)) {
-      console.error(
-        "[Auth] REGISTER_QUESTIONS 解析结果不是 JSON 数组:",
-        raw
-      );
+      console.error("[Auth] 注册问题配置不是数组");
       return [];
     }
     // 过滤缺 question / answer 的无效项，避免返回空题 / 无效题
@@ -182,13 +179,7 @@ function parseRegisterQuestions(raw?: string): RegisterQuestion[] {
         typeof (item as RegisterQuestion).answer === "string"
     );
   } catch (err) {
-    // 不再静默吞掉：打印原始值与错误，方便定位配置问题
-    console.error(
-      "[Auth] REGISTER_QUESTIONS JSON 解析失败:",
-      err,
-      "raw:",
-      raw
-    );
+    console.error("[Auth] 注册问题配置解析失败");
     return [];
   }
 }
@@ -214,10 +205,8 @@ export async function handleAuthRequest(
   //  注册验证问题：随机返回 2 道题（index 为原数组下标，前端提交时回传）
   // ----------------------------------------------------------
   if (request.method === "GET" && path.endsWith("/register-questions")) {
-    // 临时调试日志：定位是环境变量未注入，还是 JSON 解析失败
-    console.log("REGISTER_QUESTIONS raw:", env.REGISTER_QUESTIONS);
     const registerQuestions = parseRegisterQuestions(env.REGISTER_QUESTIONS);
-    console.log("Parsed questions:", registerQuestions);
+
 
     // Fisher-Yates 洗牌后取前 2 道（不足 2 道时返回全部）
     const indices = registerQuestions.map((_, i) => i);
@@ -240,8 +229,9 @@ export async function handleAuthRequest(
   // ----------------------------------------------------------
   //  注册：前置验证（在 Better Auth 处理前拦截）
   // ----------------------------------------------------------
+  const signupBody = isSignUp ? await request.clone().json().catch(()=>null) as Record<string,unknown>|null : null;
   if (isSignUp) {
-    const body = await request.clone().json().catch(() => null) as Record<string, unknown> | null;
+    const body = signupBody;
 
     if (body) {
       // email 通道时学号存放在邮箱前缀（学号@rippling.local）
@@ -374,7 +364,7 @@ export async function handleAuthRequest(
   // ----------------------------------------------------------
   if (isSignUp && response.status < 300) {
     try {
-      const body = await request.clone().json().catch(() => null) as Record<string, unknown> | null;
+      const body = signupBody;
       const data = (await response.clone().json()) as { user?: { id?: string } };
       const userId = data?.user?.id;
 

@@ -233,7 +233,9 @@ async function isBlockOwner(
   userId: string
 ): Promise<boolean> {
   const row = await db
-    .prepare("SELECT id FROM block_member WHERE blockId = ? AND userId = ? AND role = 'owner'")
+    .prepare(`SELECT m.id FROM block_member m WHERE m.blockId=? AND m.userId=? AND m.role='owner'
+      AND (NOT EXISTS(SELECT 1 FROM ly_directory d WHERE d.blockId=m.blockId)
+        OR EXISTS(SELECT 1 FROM ly_leader l WHERE l.id=m.blockId AND l.ownerId=m.userId))`)
     .bind(blockId, userId)
     .first();
 
@@ -412,7 +414,7 @@ async function getMyMembership(
 
   return {
     isMember: true,
-    myRole: member.role,
+    myRole: member.role==="owner" && !await isBlockOwner(db,blockId,user.id) ? "member" : member.role,
     myPermissions: BigInt(member.permissions).toString(),
   };
 }
@@ -674,22 +676,7 @@ export async function deleteBlock(
     .bind(id)
     .all<{ id: string }>();
 
-  // 2. 软删除每个帖子 + 记录操作链（批量）
-  for (const post of posts.results) {
-    await db
-      .prepare("UPDATE post SET isDeleted = 1, updatedAt = ? WHERE id = ?")
-      .bind(now, post.id)
-      .run();
-
-    await db
-      .prepare(
-        `INSERT INTO archive_operation (id, targetType, targetId, operation, operatedBy, createdAt)
-         VALUES (?, 'post', ?, 'delete', ?, ?)`
-      )
-      .bind(generateUUID(), post.id, user.id, now)
-      .run();
-  }
-
+  if (posts.results.length) return false; // 非空板块不能批量绕过双审
   // 3. 软删除板块本身
   await db
     .prepare("UPDATE block SET isDeleted = 1 WHERE id = ?")
@@ -889,6 +876,8 @@ export async function transferBlockOwnership(
 ): Promise<boolean> {
   if (!user) return false;
 
+  // 已登记社团只能走任职认证与接管审批。
+  if (await db.prepare("SELECT 1 FROM ly_directory WHERE blockId=?").bind(blockId).first()) return false;
   // 仅 owner 本人可转让
   if (!(await isBlockOwner(db, blockId, user.id))) return false;
 
@@ -978,7 +967,7 @@ export async function leaveBlock(
     .first<{ role: string }>();
 
   if (!member) return false;
-  if (member.role === "owner") return false;
+  if (member.role === "owner" && await isBlockOwner(db,blockId,user.id)) return false;
 
   const result = await db
     .prepare("DELETE FROM block_member WHERE blockId = ? AND userId = ?")

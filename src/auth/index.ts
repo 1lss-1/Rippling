@@ -14,6 +14,8 @@ import { withCloudflare } from "better-auth-cloudflare";
 
 export interface CloudflareEnv {
   DB: D1Database;
+  BETTER_AUTH_SECRET?: string;
+  BETTER_AUTH_URL?: string;
   ADMIN_PASSWORD?: string;
   ADMIN_STUDENT_ID?: string;
   TRUSTED_ORIGINS?: string;
@@ -51,6 +53,8 @@ export function createAuth(env: CloudflareEnv) {
         geolocationTracking: false,
       },
       {
+        baseURL: env.BETTER_AUTH_URL,
+        secret: env.BETTER_AUTH_SECRET,
         // 登录方式：学号（username）+ 密码
         emailAndPassword: {
           enabled: true,

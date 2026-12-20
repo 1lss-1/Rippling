@@ -10,6 +10,7 @@
     - 保留 data-tour="post-actions" 与 ImageLightbox 大图查看
 -->
 <script setup lang="ts">
+import CampusActions from "../components/post/CampusActions.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import MarkdownRenderer from "../components/markdown/MarkdownRenderer.vue";
@@ -44,8 +45,7 @@ import { getMyPermissions } from "../utils/myPermissions";
 import {
   hasPermission,
   PERM_PIN_POST,
-  PERM_EDIT_OTHERS_POST,
-  PERM_DELETE_OTHERS_POST,
+
   BLOCK_PERM_PIN_POST,
 } from "../utils/permission";
 import type { PostInfo } from "../types";
@@ -116,26 +116,17 @@ const isAuthor = computed(
 );
 
 const canEdit = computed(
-  () => isAuthor.value || hasPermission(myPermissions.value, PERM_EDIT_OTHERS_POST)
+  () => isAuthor.value
 );
 
 const canDelete = computed(
-  () => isAuthor.value || hasPermission(myPermissions.value, PERM_DELETE_OTHERS_POST)
+  () => isAuthor.value
 );
 
 const moreMenuItems = computed<DropdownItem[]>(() => {
   const list: DropdownItem[] = [
     { key: "share", label: "复制链接", icon: "copy" },
   ];
-  // 举报：自己的帖子不需要举报入口
-  if (!isAuthor.value) {
-    list.push({
-      key: "report",
-      label: "举报帖子",
-      icon: "flag",
-      separatorBefore: true,
-    });
-  }
   if (canPin.value) {
     list.push({
       key: "pin",
@@ -339,17 +330,9 @@ async function copyShareLink(): Promise<void> {
   }
 }
 
-/** 举报帖子：跳转工单创建页并预填目标（未登录由路由守卫带回登录页） */
-function goReport(): void {
-  void router.push({
-    path: "/ticket/create",
-    query: { type: "report", targetType: "post", targetId: postId },
-  });
-}
-
 function onSelectMenu(key: string): void {
   if (key === "share") void copyShareLink();
-  else if (key === "report") goReport();
+
   else if (key === "pin") void onTogglePin();
   else if (key === "edit") startEdit();
   else if (key === "delete") void onDelete();
@@ -481,6 +464,7 @@ onMounted(load);
             {{ post.title }}
           </h1>
 
+          <CampusActions v-if="auth.isLoggedIn" :key="post.id" :id="post.id" />
           <!-- 正文：阅读模式 / 编辑模式 -->
           <div
             v-if="!editing"

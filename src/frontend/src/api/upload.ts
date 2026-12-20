@@ -26,10 +26,11 @@ export const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
 async function uploadTo(
   url: string,
   file: File,
-  includeDevice: boolean
+  includeDevice: boolean, thumbnail?: File
 ): Promise<{ url: string }> {
   const formData = new FormData();
   formData.append("file", file);
+  if (thumbnail) formData.append("thumbnail",thumbnail);
 
   let response: Response;
   try {
@@ -64,8 +65,8 @@ async function uploadTo(
 /**
  * 上传图片（登录态，需 upload_image 权限）
  */
-export async function uploadImage(file: File): Promise<{ url: string }> {
-  return uploadTo("/api/upload/image", file, true);
+export async function uploadImage(file: File,thumbnail?: File): Promise<{ url: string }> {
+  return uploadTo(thumbnail ? "/api/upload/image?scope=post" : "/api/upload/image", file, true, thumbnail);
 }
 
 /**

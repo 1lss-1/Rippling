@@ -145,8 +145,17 @@ postRoutes.post("/", requirePermission(PERM_CREATE_POST), async (c) => {
     );
   }
 
+  if (typeof content !== "string" || !content.trim() || (title !== null && typeof title !== "string")
+    || !["public","private","selected"].includes(String(body.visibility ?? "public"))
+    || (body.visibility === "selected" && (!Array.isArray(body.visibleUserIds) || !body.visibleUserIds.length ||
+      body.visibleUserIds.length > 40 || body.visibleUserIds.some(id=>typeof id!=="string" || !id)))) {
+    return c.json({success:false,error:{code:"INVALID",message:"请检查正文和可见范围"}},400);
+  }
+  if(new Set(content.match(/#[\p{L}\p{N}_]+/gu)).size>3)
+    return c.json({success:false,error:{code:"TOPICS",message:"最多选择三个话题"}},400);
   const cu = user as CurrentUser;
   const data = {
+    requestId: typeof body.requestId==="string" && /^[a-z0-9-]{36}$/i.test(body.requestId) ? body.requestId : undefined,
     authorId: user.id,
     title,
     content,
@@ -288,6 +297,7 @@ postRoutes.get("/comments", async (c) => {
   const offset = parseInt(c.req.query("offset") ?? "0", 10);
   const user = c.get("user");
 
+  if (!await getPostById(c.env.DB,parentId,user)) return c.json({success:false,error:NOT_FOUND},404);
   const comments = await listPostsByParent(c.env.DB, parentId, user, limit, offset);
 
   // 批量附加展示信息（作者 / 点赞数 / 是否已赞），避免 N+1
@@ -344,6 +354,8 @@ postRoutes.post("/comment", requirePermission(PERM_COMMENT), async (c) => {
     );
   }
 
+  const visibleParent = await getPostById(c.env.DB,parentId,user);
+  if (!visibleParent) return c.json({success:false,error:NOT_FOUND},404);
   const id = await createPost(c.env.DB, {
     parentId,
     authorId: user.id,

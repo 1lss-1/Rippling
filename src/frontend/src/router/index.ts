@@ -131,7 +131,7 @@ const routes: RouteRecordRaw[] = [
         path: "user/:id",
         name: "user-profile",
         component: UserProfileView,
-        meta: { title: "用户主页", showBack: true, showTabbar: false },
+        meta: { title: "用户主页", showBack: true },
       },
       {
         path: "user/:id/following",

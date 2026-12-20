@@ -21,7 +21,12 @@ def mock(route):
     elif url.path == "/api/user/posts":
         data = dict(posts=[],total=0)
     elif url.path == "/api/user/profile":
-        data = dict(userId="demo", username="测试用户", followingCount=0, followerCount=0, postCount=0)
+        other = "userId=peer" in url.query
+        data = dict(userId="peer" if other else "demo", username="测试用户",
+                    followingCount=0, followerCount=0, postCount=0,
+                    createdAt="2025-09-01T12:00:00Z", isFollowedByMe=False)
+    elif url.path == "/api/follow":
+        data = dict(following=route.request.method == "POST")
     elif url.path == "/api/campus/me":
         data = dict(review=review, clubs=[], maintenance=False)
     elif url.path == "/api/campus/clubs":
@@ -64,6 +69,23 @@ with sync_playwright() as pw:
     tabs.nth(2).click()
     p.get_by_text("我的收藏",exact=True).wait_for()
     assert not p.locator('[data-tour="review-entry"]').count()
+    p.locator(".profile-more summary").click()
+    p.get_by_text("我的工单", exact=True).wait_for()
+    p.evaluate("Object.defineProperty(navigator,'share',{value: async ({url}) => window.sharedUrl=url})")
+    p.get_by_role("button",name="分享主页").click()
+    assert p.evaluate("window.sharedUrl") == origin + "/user/demo"
+    p.goto(origin + "/user/peer")
+    p.locator(".profile-card time").wait_for()
+    assert not p.locator('[data-tour="profile-menu"]').count()
+    assert p.locator(".profile-actions a").get_attribute("href") == "/messages/peer"
+    p.get_by_role("button", name="关注", exact=True).click()
+    p.get_by_role("button", name="已关注", exact=True).wait_for()
+    assert p.locator('a[href="/user/peer/followers"] strong').inner_text() == "1"
+    for width in (320,390,1366):
+        p.set_viewport_size(dict(width=width, height=844))
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.set_viewport_size(dict(width=390,height=844))
+    p.goto(origin + "/profile")
     review=True
     p.reload()
     p.locator('[data-tour="review-entry"]').click()

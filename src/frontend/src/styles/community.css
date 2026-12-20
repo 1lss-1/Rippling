@@ -129,3 +129,27 @@
 #app aside[aria-label="主导航"] nav span.truncate { font-size: 20px; }
 #app aside[aria-label="主导航"] .btn-primary { background: #1d9bf0; color: white; }
 #app [data-page="home"] h2.border-primary { border-color: #1d9bf0; }
+
+/* 主页横幅延伸到顶栏下方。加载失败时保留普通标题栏。 */
+#main-content:has(.profile-card) {
+  margin-top: calc(-53px - env(safe-area-inset-top, 0px));
+}
+#app .cover-toolbar:has(+ #main-content .profile-card) {
+  background: transparent !important;
+  border-color: transparent;
+  backdrop-filter: none;
+}
+.cover-toolbar:has(+ #main-content .profile-card) h1 { visibility: hidden; }
+#app .cover-toolbar:has(+ #main-content .profile-card) :is(button,a) {
+  color: white;
+  background: rgb(15 20 25 / 55%);
+}
+.profile-more summary::-webkit-details-marker { display: none; }
+.profile-more[open] summary svg:last-child { transform: rotate(180deg); }
+#app .profile-card .verified-mark { width: 20px; height: 20px; }
+#app :is([data-page="profile"],[data-page="user-profile"]) [role="tab"]::after {
+  height: 4px;
+  left: 35%;
+  right: 35%;
+  background: #1d9bf0;
+}

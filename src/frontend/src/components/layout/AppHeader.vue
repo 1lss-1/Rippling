@@ -9,7 +9,7 @@
 -->
 <script setup lang="ts">
 import ProfileDrawer from "./ProfileDrawer.vue";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppSvgIcon from "./AppSvgIcon.vue";
 import { useAuthStore } from "../../stores/auth";
@@ -32,6 +32,16 @@ const notification = useNotificationStore();
 
 const isHome = computed(() => route.name === "home");
 const isProfile = computed(() => route.name === "profile");
+
+const profilePage = computed(() => isProfile.value || route.name === "user-profile");
+const aboveCover = ref(true);
+watch(profilePage, (active, _, cleanup) => {
+  if (!active) return;
+  const update = () => { aboveCover.value = window.scrollY < 48; };
+  update();
+  window.addEventListener("scroll", update, { passive: true });
+  cleanup(() => window.removeEventListener("scroll", update));
+}, { immediate: true });
 
 const title = computed(() => (route.meta.title as string) ?? theme.siteName);
 
@@ -57,6 +67,7 @@ function goBack(): void {
 <template>
   <header
     class="sticky top-0 z-30 border-b border-subtle backdrop-blur-md"
+    :class="{ 'cover-toolbar': profilePage && aboveCover }"
     :style="headerBgStyle" style="padding-top:env(safe-area-inset-top,0px)"
   >
     <div class="flex h-[52px] items-center gap-2 px-3 sm:px-5">
@@ -86,10 +97,11 @@ function goBack(): void {
       <div v-if="isHome" id="feed-tools" class="flex shrink-0 items-center gap-2" />
       <!-- 右侧：首页搜索入口（保留 data-tour="header-search" 供使用引导定位） -->
       <RouterLink
-        v-if="isHome"
+        v-if="isHome || profilePage"
         to="/search"
         data-tour="header-search"
-        class="hidden md:flex h-9 w-9 items-center justify-center rounded-full text-ink-secondary hover:bg-hover hover:text-ink pressable"
+        :class="profilePage ? 'flex' : 'hidden md:flex'"
+        class="h-9 w-9 items-center justify-center rounded-full text-ink-secondary hover:bg-hover hover:text-ink pressable"
         aria-label="搜索"
       >
         <AppSvgIcon name="search" :size="19" />

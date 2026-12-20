@@ -1,120 +1,99 @@
-<!--
-  用户主页头部信息区（Elk 风格简洁顶条 + 头像 + 清晰统计数字）
-
-  展示纯色微底顶条、头像（UserAvatar 唯一实现）、用户名 + 名字颜色 + 年级/牌子、
-  关注数 / 粉丝数；他人主页右侧显示关注按钮，本人主页可通过 #actions 插槽渲染操作。
--->
 <script setup lang="ts">
+import { computed } from "vue";
+import { useRouter } from "vue-router";
 import VerifiedMark from "./VerifiedMark.vue";
 import FollowButton from "./FollowButton.vue";
 import UserAvatar from "./UserAvatar.vue";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
+import { showToast } from "../../utils/toast";
 import type { UserPublicProfile } from "../../types";
 
-defineProps<{
-  /** 用户公开资料 */
-  profile: UserPublicProfile;
-  /** 是否查看自己 */
-  isSelf: boolean;
-}>();
+const props = defineProps<{ profile: UserPublicProfile; isSelf: boolean }>();
+const emit = defineEmits<{ "follow-change": [next: boolean] }>();
+const router = useRouter();
+const joined = computed(() => {
+  const date = new Date(props.profile.createdAt);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("zh-CN", {
+    year: "numeric", month: "long", timeZone: "Asia/Shanghai",
+  });
+});
 
-const emit = defineEmits<{
-  /** 关注状态切换成功（用于同步粉丝数） */
-  "follow-change": [next: boolean];
-}>();
+async function shareProfile() {
+  const path = router.resolve({ name: "user-profile", params: { id: props.profile.userId } });
+  const url = new URL(path.href, location.href).href;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: props.profile.username, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    showToast("主页链接已复制", "success");
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") return;
+    showToast("无法分享，请稍后重试", "error");
+  }
+}
 </script>
 
 <template>
-  <header class="border-b border-subtle bg-canvas">
-    <!-- 简洁纯色顶条（极淡主色调和，克制无渐变花哨） -->
-    <div
-      class="h-20 border-b border-subtle"
-      style="background-color: color-mix(in srgb, var(--c-primary) 7%, var(--bg-canvas-soft))"
-      aria-hidden="true"
-    />
-
-    <div class="px-4 pb-4 sm:px-5">
-      <!-- 头像与右侧主操作同行 -->
-      <div class="flex items-end justify-between gap-3">
-        <div class="-mt-8 shrink-0 rounded-full ring-4 ring-[var(--bg-canvas)]">
-          <UserAvatar
-            :src="profile.avatar"
-            :name="profile.username"
-            :name-color="profile.nameColor"
-            size="2xl"
-          />
-        </div>
-
-        <div class="flex items-center gap-2 pt-2.5">
-          <slot name="actions">
-            <FollowButton
-              v-if="!isSelf"
-              :user-id="profile.userId"
-              :following="profile.isFollowedByMe"
-              @change="emit('follow-change', $event)"
-            />
-            <RouterLink
-              v-if="!isSelf"
-              :to="{ name: 'message-chat', params: { peerId: profile.userId } }"
-              class="btn-secondary shrink-0 !rounded-full !px-3.5 !py-1.5 text-xs"
-              :aria-label="`给 ${profile.username} 发送私信`"
-            >
-              <AppSvgIcon name="message" :size="14" />
-              <span>发私信</span>
-            </RouterLink>
-          </slot>
-        </div>
+  <section class="profile-card border-b border-subtle bg-canvas" aria-label="个人资料">
+    <div class="cover" aria-hidden="true" />
+    <div class="px-4 pb-4">
+      <div class="flex items-start justify-between">
+        <UserAvatar class="portrait" :src="profile.avatar" :name="profile.username"
+          :name-color="profile.nameColor" size="2xl" />
+        <button class="mt-3 grid h-9 w-9 place-items-center rounded-full border border-strong hover:bg-hover"
+          type="button" aria-label="分享主页" @click="shareProfile">
+          <AppSvgIcon name="share" :size="19" />
+        </button>
       </div>
-
-      <!-- 用户名 + 年级 / 牌子 -->
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        <h1
-          class="min-w-0 truncate text-xl font-bold leading-7 text-ink"
-          :style="profile.nameColor ? { color: profile.nameColor } : undefined"
-        >
-          {{ profile.username }}
-        </h1>
+      <div class="mt-3 flex items-center gap-1">
+        <h1 class="min-w-0 break-words text-xl font-bold leading-tight"
+          :style="{color: profile.nameColor || undefined}">{{ profile.username }}</h1>
         <VerifiedMark :role="profile.verifiedRole" />
-        <span v-if="profile.grade" class="tag-pill-accent">
-          {{ profile.grade }}
-        </span>
-        <span v-if="profile.badge" class="tag-pill">
-          {{ profile.badge }}
-        </span>
       </div>
-
-      <!-- 个性签名 -->
-      <p
-        v-if="profile.signature"
-        class="mt-2 break-words text-sm leading-relaxed text-ink-secondary"
-      >
-        {{ profile.signature }}
-      </p>
-
-      <!-- 统计数字（tabular-nums 对齐） -->
-      <div class="mt-3 flex items-center gap-5 text-sm">
-        <RouterLink
-          :to="{ name: 'user-following', params: { id: profile.userId } }"
-          class="group inline-flex items-baseline gap-1 hover:underline underline-offset-4"
-        >
-          <span class="font-semibold tabular-nums text-ink">
-            {{ profile.followingCount }}
-          </span>
-          <span class="text-ink-muted group-hover:text-ink-secondary">关注</span>
+      <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[15px] text-ink-muted">
+        <span class="break-all">@{{ profile.username }}</span>
+        <span v-if="profile.grade" class="tag-pill-accent">{{ profile.grade }}</span>
+        <span v-if="profile.badge" class="tag-pill">{{ profile.badge }}</span>
+      </div>
+      <p v-if="profile.signature" class="mt-4 whitespace-pre-wrap break-words text-[15px] leading-[1.5]">{{ profile.signature }}</p>
+      <div v-if="joined" class="mt-3 flex items-center gap-1.5 text-sm text-ink-muted">
+        <AppSvgIcon name="calendar" :size="16" />
+        <time :datetime="profile.createdAt">{{ joined }}加入</time>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-x-5 text-sm text-ink-muted">
+        <RouterLink :to="{ name: 'user-following', params: { id: profile.userId } }" class="hover:underline">
+          <strong class="text-ink">{{ profile.followingCount }}</strong> 正在关注
         </RouterLink>
-        <RouterLink
-          :to="{ name: 'user-followers', params: { id: profile.userId } }"
-          class="group inline-flex items-baseline gap-1 hover:underline underline-offset-4"
-        >
-          <span class="font-semibold tabular-nums text-ink">
-            {{ profile.followerCount }}
-          </span>
-          <span class="text-ink-muted group-hover:text-ink-secondary">粉丝</span>
+        <RouterLink :to="{ name: 'user-followers', params: { id: profile.userId } }" class="hover:underline">
+          <strong class="text-ink">{{ profile.followerCount }}</strong> 关注者
         </RouterLink>
       </div>
-
-      <!-- 可选底部补充区域（如本人的快捷按钮行） -->
-      <slot name="footer" />
+      <div class="profile-actions mt-3 grid grid-cols-2 gap-2">
+        <slot name="actions">
+          <RouterLink v-if="!isSelf" :to="{ name: 'message-chat', params: { peerId: profile.userId } }"
+            class="border border-strong hover:bg-hover">私信</RouterLink>
+          <FollowButton v-if="!isSelf" :user-id="profile.userId" :following="profile.isFollowedByMe"
+            @change="emit('follow-change', $event)" />
+        </slot>
+      </div>
     </div>
-  </header>
+  </section>
 </template>
+
+<style scoped>
+.cover { aspect-ratio: 3 / 1; background: #91b9d8 url("../../assets/profile-bay.svg") center/cover; }
+.profile-card .portrait {
+  width: 21%; height: auto; aspect-ratio: 1; margin-top: -5%;
+  box-shadow: 0 0 0 4px var(--bg-canvas); background-color: var(--bg-canvas-soft);
+  font-size: clamp(24px, 6vw, 38px);
+}
+.profile-actions > :deep(*) {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 999px; min-height: 40px; font-size: 15px; font-weight: 700;
+}
+.profile-actions > :deep(button[aria-pressed="false"]) {
+  color: var(--bg-canvas); background: var(--text-primary);
+}
+</style>

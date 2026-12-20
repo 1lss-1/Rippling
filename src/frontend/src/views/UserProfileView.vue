@@ -263,19 +263,23 @@ onMounted(() => {
     </div>
 
     <template v-else-if="profile">
+      <RouterLink to="/post/create" aria-label="发帖"
+        class="compose-fab fixed z-40 flex items-center justify-center rounded-full text-white md:hidden">
+        <AppSvgIcon name="compose" :size="24" />
+      </RouterLink>
       <!-- 用户头部（顶条 + 头像 + 统计） -->
       <UserCard :profile="profile" :is-self="isSelf" @follow-change="onFollowChange">
         <template v-if="isSelf" #actions>
           <RouterLink
             to="/settings"
-            class="btn-secondary !rounded-full !px-3.5 !py-1.5 text-xs"
+            class="gap-1.5 border border-strong hover:bg-hover"
           >
             <AppSvgIcon name="settings" :size="14" />
-            <span>设置</span>
+            <span>编辑资料</span>
           </RouterLink>
           <RouterLink
             :to="{ name: 'question-box', params: { userId: profile.userId } }"
-            class="btn-secondary !rounded-full !px-3.5 !py-1.5 text-xs"
+            class="gap-1.5 border border-strong hover:bg-hover"
           >
             <AppSvgIcon name="inbox" :size="14" />
             <span>管理提问箱</span>
@@ -310,56 +314,62 @@ onMounted(() => {
         class="border-b border-subtle divide-y divide-[var(--border-subtle)]"
       >
         <CampusMenu :key="targetUserId" />
-        <RouterLink
-          to="/tickets"
-          class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
-        >
-          <AppSvgIcon name="file" :size="17" class="shrink-0 text-ink-muted" />
-          <span class="min-w-0 flex-1">我的工单</span>
-          <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
-        </RouterLink>
+        <details class="profile-more">
+          <summary class="flex cursor-pointer items-center gap-3 px-4 py-3 font-semibold">
+            <AppSvgIcon name="moreHorizontal" :size="20" />更多功能
+            <AppSvgIcon name="chevronDown" class="ml-auto" :size="18" />
+          </summary>
+          <RouterLink
+            to="/tickets"
+            class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
+          >
+            <AppSvgIcon name="file" :size="17" class="shrink-0 text-ink-muted" />
+            <span class="min-w-0 flex-1">我的工单</span>
+            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
+          </RouterLink>
 
-        <RouterLink
-          to="/messages"
-          class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
-        >
-          <AppSvgIcon name="message" :size="17" class="shrink-0 text-ink-muted" />
-          <span class="min-w-0 flex-1">我的私信</span>
-          <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
-        </RouterLink>
+          <RouterLink
+            to="/messages"
+            class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
+          >
+            <AppSvgIcon name="message" :size="17" class="shrink-0 text-ink-muted" />
+            <span class="min-w-0 flex-1">我的私信</span>
+            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
+          </RouterLink>
 
-        <button
-          type="button"
-          class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink hover:bg-hover pressable sm:px-5"
-          @click="handleVerificationClick"
-        >
-          <AppSvgIcon name="check" :size="17" class="shrink-0 text-ink-muted" />
-          <span class="min-w-0 flex-1">申请认证</span>
-          <span v-if="verificationLabel" class="tag-pill shrink-0">
-            {{ verificationLabel }}
-          </span>
-          <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
-        </button>
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-ink hover:bg-hover pressable sm:px-5"
+            @click="handleVerificationClick"
+          >
+            <AppSvgIcon name="check" :size="17" class="shrink-0 text-ink-muted" />
+            <span class="min-w-0 flex-1">申请认证</span>
+            <span v-if="verificationLabel" class="tag-pill shrink-0">
+              {{ verificationLabel }}
+            </span>
+            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
+          </button>
 
-        <RouterLink
-          v-if="canAdmin"
-          to="/admin"
-          class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
-        >
-          <AppSvgIcon name="shield" :size="17" class="shrink-0 text-ink-muted" />
-          <span class="min-w-0 flex-1">账号与站点管理</span>
-          <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
-        </RouterLink>
+          <RouterLink
+            v-if="canAdmin"
+            to="/admin"
+            class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
+          >
+            <AppSvgIcon name="shield" :size="17" class="shrink-0 text-ink-muted" />
+            <span class="min-w-0 flex-1">账号与站点管理</span>
+            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
+          </RouterLink>
 
-        <button
-          type="button"
-          class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-danger hover:bg-danger-soft pressable disabled:opacity-50 sm:px-5"
-          :disabled="signingOut"
-          @click="handleSignOut"
-        >
-          <AppSvgIcon name="logout" :size="17" class="shrink-0" />
-          <span class="min-w-0 flex-1">{{ signingOut ? "退出中…" : "退出登录" }}</span>
-        </button>
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-danger hover:bg-danger-soft pressable disabled:opacity-50 sm:px-5"
+            :disabled="signingOut"
+            @click="handleSignOut"
+          >
+            <AppSvgIcon name="logout" :size="17" class="shrink-0" />
+            <span class="min-w-0 flex-1">{{ signingOut ? "退出中…" : "退出登录" }}</span>
+          </button>
+        </details>
       </nav>
 
       <!-- 下划线 AppTabs（帖子 / 评论） -->

@@ -90,7 +90,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path:"clubs",name:"clubs",component:()=>import("../views/ClubsView.vue"),
-        meta:{title:"社团认证与建吧",requiresAuth:true,showBack:true},
+        meta:{title:"社团认证与创建社区",requiresAuth:true,showBack:true},
       },
       {
         path:"maintenance",name:"maintenance",component:()=>import("../views/MaintenanceView.vue"),

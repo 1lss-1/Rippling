@@ -106,7 +106,7 @@ onMounted(() => {
 
       <p class="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger">
         <AppSvgIcon name="alertTriangle" :size="14" class="mt-0.5 shrink-0" />
-        <span>仅允许 SELECT / WITH 只读查询，禁止分号多语句；每次执行都会写入公开管理日志。</span>
+        <span>仅支持单条 SELECT 或 WITH 只读查询。每次操作都会记入管理日志。</span>
       </p>
 
       <textarea

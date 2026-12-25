@@ -85,7 +85,7 @@ onMounted(load);
       <div class="space-y-3">
         <h2 class="font-semibold text-lg">社团负责人认证</h2>
         <p class="text-ink-muted">
-          先认证任职，再申请创建社区或接管已有社团吧。加入线上吧不会成为线下社员。
+          认证通过后，可申请创建或接管社团社区。加入线上社区不会自动成为社团成员。
         </p>
         <select
           v-model="selected"

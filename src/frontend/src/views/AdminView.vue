@@ -53,7 +53,7 @@ const tabOptions = computed<TabOption[]>(() =>
 );
 
 function onTabChange(val: string): void {
-  if (TABS.some((t) => t.key === val)) {
+  if (tabOptions.value.some((t) => t.value === val)) {
     activeTab.value = val as TabKey;
   }
 }
@@ -122,7 +122,7 @@ onMounted(async () => {
             v-else-if="activeTab === 'database'"
             :can-query="canEditDatabase"
           />
-          <component :is="PANELS[activeTab]" v-else />
+          <component :is="PANELS[activeTab]" v-else :key="activeTab" />
         </KeepAlive>
         <div v-if="canManageUsers && activeTab==='users'" class="p-4"><ClubGrant /></div>
       </div>

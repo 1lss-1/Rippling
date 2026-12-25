@@ -64,7 +64,7 @@ const TYPE_TABS: readonly TabOption[] = [
   { value: "user", label: "用户" },
   { value: "block", label: "板块" },
   { value: "timeline", label: "大事记" },
-  { value: "confession", label: "表白墙" },
+  { value: "confession", label: "匿名留言" },
   { value: "comment", label: "评论" },
 ];
 
@@ -257,7 +257,7 @@ watch(
     <EmptyState
       v-else-if="!searched"
       text="输入关键词开始搜索"
-      description="支持搜索帖子、评论、用户、板块、大事记与表白墙。"
+      description="支持搜索帖子、评论、用户、板块、大事记与匿名留言。"
       icon="search"
     />
 
@@ -403,10 +403,10 @@ watch(
         </article>
       </section>
 
-      <!-- 表白墙 -->
+      <!-- 匿名留言 -->
       <section v-if="confessions.length > 0">
         <h3 class="border-b border-subtle bg-canvas-soft px-4 py-1.5 text-xs font-semibold text-ink-secondary sm:px-5">
-          表白墙
+          匿名留言
         </h3>
         <article
           v-for="confession in confessions"
@@ -420,7 +420,7 @@ watch(
           <div class="flex items-center gap-2 text-xs">
             <span class="tag-pill-warm !px-2 !py-0 text-[11px]">
               <AppSvgIcon name="heart" :size="11" />
-              表白墙
+              匿名留言
             </span>
             <time class="ml-auto tabular-nums text-ink-muted" :datetime="confession.createdAt">
               {{ formatRelativeTime(confession.createdAt) }}

@@ -24,11 +24,8 @@ watch(
 <template>
   <DialogRoot v-model:open="opened">
     <DialogTrigger class="shrink-0 rounded-full" aria-label="个人菜单">
-      <UserAvatar
-        :name="auth.username || '同学'"
-        :src="auth.session?.user?.image"
-        size="sm"
-      />
+      <img src="../../assets/school.svg" alt="人大附中深圳学校" class="h-8 w-8 md:hidden" />
+      <UserAvatar class="hidden md:flex" :name="auth.username || '同学'" :src="auth.session?.user?.image" size="md" />
     </DialogTrigger>
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-[80] bg-black/30" />
@@ -58,6 +55,7 @@ watch(
               ['我的关注', '/user/' + auth.userId + '/following', 'users'],
               ['我的粉丝', '/user/' + auth.userId + '/followers', 'heart'],
               ['我的收藏', '/saved', 'bookmark'],
+              ['校园应用', '/apps', 'blocks'],
               ['设置', '/settings', 'settings'],
             ]"
             :key="to"

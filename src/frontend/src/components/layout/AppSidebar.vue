@@ -2,7 +2,7 @@
   Elk 风格左侧导航栏（平板 md 折叠为 68px 纯图标栏，桌面 lg 展开为 232px 完整导航）
 
   - 顶部：站点 Logo + 名称
-  - 中部：广场 / 板块 / 表白墙 / 提问箱 / 应用 / 通知（红点）/ 我的 / 管理（按权限显隐）
+  - 中部：广场 / 板块 / 提问箱 / 应用 / 通知（红点）/ 我的 / 管理（按权限显隐）
   - 底部：醒目克制的「发布」主按钮 + 浅/深色快速切换
   - 平板折叠态通过 reka-ui Tooltip 悬停提示名称
 -->
@@ -74,22 +74,15 @@ const questionBoxTarget = computed<RouteLocationRaw>(() =>
 /** 导航项列表（严格对齐 DESIGN.md 第 5 节） */
 const navItems = computed<SidebarItem[]>(() => {
   const list: SidebarItem[] = [
-    { name: "home", to: "/", label: "广场", icon: "home" },
+    { name: "home", to: "/", label: "主页", icon: "home" },
     { name: "blocks", to: "/blocks", label: "社区", icon: "blocks" },
-    {
-      name: "confession",
-      to: "/confession",
-      label: "表白墙",
-      icon: "heart",
-      warmActive: true,
-    },
     {
       name: "question-box",
       to: questionBoxTarget.value,
       label: "提问箱",
       icon: "helpCircle",
     },
-    { name: "apps", to: "/apps", label: "应用", icon: "apps" },
+    { name: "apps", to: "/apps", label: "校园应用", icon: "apps" },
     {
       name: "notifications",
       to: "/notifications",
@@ -114,13 +107,7 @@ function toggleColorMode(): void {
 
 function itemClass(item: SidebarItem): string {
   const isActive = activeName.value === item.name;
-  if (!isActive) {
-    return "text-ink-secondary hover:bg-hover hover:text-ink";
-  }
-  if (item.warmActive) {
-    return "bg-accent-warm-soft text-accent-warm font-semibold";
-  }
-  return "bg-accent-soft text-primary font-semibold";
+  return isActive ? "text-ink font-bold hover:bg-hover" : "text-ink hover:bg-hover";
 }
 </script>
 

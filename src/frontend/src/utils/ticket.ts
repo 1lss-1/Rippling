@@ -7,6 +7,7 @@
 /** 工单类型中文名 */
 export const TICKET_TYPE_LABELS: Record<string, string> = {
   permission_request: "权限申请",
+  feedback: "意见反馈",
   report: "举报",
   appeal: "申诉",
   verification: "认证申请",
@@ -25,6 +26,7 @@ export const TICKET_STATUS_LABELS: Record<string, string> = {
 /** 处理动作中文名 */
 export const HANDLE_ACTION_LABELS: Record<string, string> = {
   approve: "批准",
+  reply: "回复并结单",
   reject: "拒绝",
   ignore: "忽略",
   warn: "警告",
@@ -37,6 +39,7 @@ export const HANDLE_ACTION_LABELS: Record<string, string> = {
  */
 export const TICKET_ALLOWED_ACTIONS: Record<string, string[]> = {
   permission_request: ["approve", "reject"],
+  feedback: ["reply"],
   report: ["ignore", "warn", "punish", "ban"],
   appeal: ["approve", "reject"],
   verification: ["approve", "reject"],

@@ -2,7 +2,7 @@
  * 桌面端右栏（>=1280px）辅助发现数据加载
  *
  * 严格遵循不改后端 / Store 原则：
- *   - 复用只读接口 getBlockList() 与 getTimelineList(4, 0)
+ *   - 复用只读接口 getBlockList()
  *   - 仅在桌面宽屏（>=1280px）且允许匿名浏览（loginWall === "none"）或已登录时发起请求，
  *     避免软墙/硬墙游客触发 401 跳转登录页，也避免移动端浪费请求
  *   - 使用会话内短缓存（2 分钟），切换路由不重复请求；登出时自动清空
@@ -11,15 +11,13 @@
 import { onBeforeUnmount, onMounted, readonly, shallowRef, watch } from "vue";
 import { getBlockList } from "../api/block";
 import { getLoginWallMode } from "../api/bootstrap";
-import { getTimelineList } from "../api/timeline";
 import { useAuthStore } from "../stores/auth";
-import type { BlockInfo, TimelineEvent } from "../types";
+import type { BlockInfo } from "../types";
 
 const CACHE_TTL_MS = 2 * 60 * 1000;
 const DESKTOP_RAIL_QUERY = "(min-width: 1280px)";
 
 let cachedBlocks: BlockInfo[] = [];
-let cachedTimeline: TimelineEvent[] = [];
 let cachedAt = 0;
 let cachedForUser: string | null = null;
 let inflight: Promise<void> | null = null;
@@ -27,7 +25,6 @@ let inflight: Promise<void> | null = null;
 export function useDiscoveryRail() {
   const auth = useAuthStore();
   const blocks = shallowRef<BlockInfo[]>(cachedBlocks);
-  const timeline = shallowRef<TimelineEvent[]>(cachedTimeline);
   const loading = shallowRef(false);
 
   let mql: MediaQueryList | null = null;
@@ -42,11 +39,9 @@ export function useDiscoveryRail() {
 
   function resetCache(): void {
     cachedBlocks = [];
-    cachedTimeline = [];
     cachedAt = 0;
     cachedForUser = null;
     blocks.value = [];
-    timeline.value = [];
   }
 
   async function load(): Promise<void> {
@@ -73,7 +68,6 @@ export function useDiscoveryRail() {
       cachedForUser === viewerKey;
     if (fresh) {
       blocks.value = cachedBlocks;
-      timeline.value = cachedTimeline;
       return;
     }
 
@@ -81,16 +75,14 @@ export function useDiscoveryRail() {
       await inflight;
       if (active) {
         blocks.value = cachedBlocks;
-        timeline.value = cachedTimeline;
       }
       return;
     }
 
     loading.value = true;
     inflight = (async () => {
-      const [blockRes, timelineRes] = await Promise.allSettled([
+      const [blockRes] = await Promise.allSettled([
         getBlockList(),
-        getTimelineList(4, 0),
       ]);
 
       if (blockRes.status === "fulfilled" && Array.isArray(blockRes.value)) {
@@ -98,10 +90,6 @@ export function useDiscoveryRail() {
           .filter((b) => !b.isLocked)
           .sort((a, b) => (b.memberCount ?? 0) - (a.memberCount ?? 0))
           .slice(0, 5);
-      }
-
-      if (timelineRes.status === "fulfilled" && Array.isArray(timelineRes.value)) {
-        cachedTimeline = timelineRes.value.slice(0, 4);
       }
 
       cachedAt = Date.now();
@@ -112,7 +100,6 @@ export function useDiscoveryRail() {
       await inflight;
       if (active) {
         blocks.value = cachedBlocks;
-        timeline.value = cachedTimeline;
       }
     } finally {
       inflight = null;
@@ -153,7 +140,6 @@ export function useDiscoveryRail() {
 
   return {
     blocks: readonly(blocks),
-    timeline: readonly(timeline),
     loading: readonly(loading),
   };
 }

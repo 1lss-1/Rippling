@@ -320,15 +320,6 @@ onMounted(() => {
             <AppSvgIcon name="chevronDown" class="ml-auto" :size="18" />
           </summary>
           <RouterLink
-            to="/tickets"
-            class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
-          >
-            <AppSvgIcon name="file" :size="17" class="shrink-0 text-ink-muted" />
-            <span class="min-w-0 flex-1">我的工单</span>
-            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
-          </RouterLink>
-
-          <RouterLink
             to="/messages"
             class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
           >

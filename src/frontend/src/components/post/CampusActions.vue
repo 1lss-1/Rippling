@@ -9,7 +9,6 @@ const info = ref<{
   annotate: boolean;
   note?: { note: string; source: string };
 }>();
-const privacy = ref(false);
 const mode = ref(""),
   detail = ref(""),
   source = ref(""),
@@ -25,14 +24,12 @@ async function send(action: string) {
     await apiPost("/api/campus/post", {
       action,
       id: props.id,
-      privacy: privacy.value,
       detail: action === "clear" ? "撤销标记" : detail.value,
       source: source.value,
     });
-    privacy.value = false;
     mode.value = detail.value = source.value = "";
     showToast(
-      action === "report" ? "举报已提交，请在消息中查看结果" : "已更新",
+      "已更新",
       "success",
     );
     await load();
@@ -75,14 +72,7 @@ async function send(action: string) {
       <button :disabled="busy" @click="send(info.saved ? 'unsave' : 'save')">
         {{ info.saved ? "取消收藏" : "收藏" }}
       </button>
-      <button
-        @click="
-          mode = 'report';
-          detail = '';
-        "
-      >
-        举报
-      </button>
+      <RouterLink :to="{path:'/ticket/create',query:{type:'report',targetType:'post',targetId:id}}">举报</RouterLink>
       <button
         v-if="info.annotate"
         @click="
@@ -95,20 +85,12 @@ async function send(action: string) {
       </button>
     </div>
     <form v-if="mode" class="space-y-2" @submit.prevent="send(mode)">
-      <label v-if="mode === 'report'" class="block"
-        ><input type="checkbox" v-model="privacy" />
-        涉及个人信息泄露，请优先处理</label
-      >
       <textarea
         v-model.trim="detail"
         class="input-base"
         required
         maxlength="500"
-        :placeholder="
-          mode === 'report'
-            ? '说明举报原因，仅审核人员可见'
-            : '补充可核实的背景，说明会公开展示'
-        "
+        placeholder="补充可核实的背景，说明会公开展示"
       />
       <input
         v-if="mode === 'note'"

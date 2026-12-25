@@ -1,7 +1,7 @@
 <!--
   移动端底部导航栏（仅 <768px 显示，平板与桌面由 AppSidebar 承载）
 
-  5 项核心入口：广场 / 板块 / 表白墙 / 应用 / 我的
+  5 项核心入口：主页 / 搜索 / 我的主页 / 社区 / 消息
   保留 data-tour="tabbar" 供首次使用引导定位。
 -->
 <script setup lang="ts">
@@ -29,10 +29,6 @@ const notification = useNotificationStore();
 
 const activeTab = computed<NavTabName | null>(() => resolveActiveNav(route.path));
 
-function tabColorClass(name: NavTabName): string {
-  if (activeTab.value !== name) return "text-ink-muted";
-  return name === "confession" ? "text-accent-warm" : "text-primary";
-}
 </script>
 
 <template>
@@ -50,8 +46,7 @@ function tabColorClass(name: NavTabName): string {
         v-for="tab in TABS"
         :key="tab.name"
         :to="tab.path" :data-tour="tab.name==='profile'?'my-home':undefined"
-        class="flex flex-col items-center justify-center gap-0.5 py-2 pressable"
-        :class="tabColorClass(tab.name)"
+        class="flex flex-col items-center justify-center h-[52px] text-ink pressable"
         :aria-label="tab.label"
         :aria-current="activeTab === tab.name ? 'page' : undefined"
       >
@@ -59,10 +54,10 @@ function tabColorClass(name: NavTabName): string {
           <AppSvgIcon :name="tab.icon" :size="20" />
           <span
             v-if="tab.name === 'notifications' && notification.hasUnread"
-            class="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-accent-warm"
+            class="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-primary"
           />
         </span>
-        <span class="text-[11px] font-medium leading-4">{{ tab.label }}</span>
+        <span class="sr-only">{{ tab.label }}</span>
       </RouterLink>
     </div>
   </nav>

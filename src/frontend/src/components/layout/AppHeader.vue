@@ -55,6 +55,7 @@ const headerBgStyle = computed(() => ({
 
 function goBack(): void {
   if (isProfile.value) { if(history.state?.back==="/") router.back(); else void router.replace("/"); return; }
+  if (route.name==="review" && (history.state?.back?.startsWith("/tickets") || history.state?.back==="/cases")) { router.back(); return; }
   if (route.name==="review" || route.name==="maintenance") { if(history.state?.back==="/profile") router.back(); else void router.replace("/profile"); return; }
   if (window.history.state?.back || (isHome.value && window.history.length>1)) {
     router.back();
@@ -70,11 +71,9 @@ function goBack(): void {
     :class="{ 'cover-toolbar': profilePage && aboveCover }"
     :style="headerBgStyle" style="padding-top:env(safe-area-inset-top,0px)"
   >
-    <div class="flex h-[52px] items-center gap-2 px-3 sm:px-5">
+    <div class="flex h-[52px] items-center" :class="isHome ? 'pl-2 pr-1' : 'gap-2 px-3 sm:px-5'">
       <!-- 返回按钮 -->
-      <button
-
-        type="button"
+      <button type="button"
         class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-hover pressable"
         aria-label="返回"
         @click="goBack"
@@ -83,18 +82,18 @@ function goBack(): void {
       </button>
 
       <ProfileDrawer v-if="isHome && auth.isLoggedIn" />
-      <h1 v-if="isHome" class="absolute left-1/2 -translate-x-1/2 md:sr-only">
+      <h1 v-if="isHome && !auth.isLoggedIn" class="md:sr-only shrink-0">
         <img src="../../assets/school.svg" alt="人大附中深圳学校" width="36" height="36" />
       </h1>
 
       <!-- 其余页面标题 -->
-      <h1 v-else class="truncate text-[18px] font-semibold leading-6 text-ink">
+      <h1 v-else-if="!isHome" class="truncate text-[18px] font-semibold leading-6 text-ink">
         {{ title }}
       </h1>
 
-      <div class="flex-1" />
+      <div v-if="!isHome" class="flex-1" />
 
-      <div v-if="isHome" id="feed-tools" class="flex shrink-0 items-center gap-2" />
+      <div v-if="isHome" id="feed-tools" class="flex min-w-0 flex-1 items-center" />
       <!-- 右侧：首页搜索入口（保留 data-tour="header-search" 供使用引导定位） -->
       <RouterLink
         v-if="isHome || profilePage"

@@ -15,7 +15,7 @@ const auth = useAuthStore();
 
 /** 功能入口（占位，后续任务补充资料页等） */
 const MENUS = [
-  { label: "我的工单", icon: "file", to: "/tickets" },
+  { label: "反馈中心", icon: "file", to: "/tickets" },
   { label: "设置", icon: "sliders", to: "/settings" },
   { label: "管理面板", icon: "shield", to: "/admin" },
 ] as const;

@@ -11,10 +11,11 @@ import type { RecommendFeed } from "../types";
 /** 获取推荐流（游标分页，第一页含置顶内容） */
 export function getRecommendFeed(
   lastScore?: number,
-  lastId?: string
+  lastId?: string,
+  channel?: "posts" | "following"
 ): Promise<RecommendFeed> {
   return apiGet<RecommendFeed>("/api/recommend", {
-    params: { lastScore, lastId },
+    params: { lastScore, lastId, channel },
   });
 }
 

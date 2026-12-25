@@ -66,7 +66,7 @@ export const WELCOME_STEP: TourStep = {
 export const FINISH_STEP: TourStep = {
   id: "finish",
   title: "就这些，开始用吧",
-  body: "想再看一遍：我的 → 设置 → 重新观看使用引导。遇到问题或者想建板块，去「我的 → 工单」提交。",
+  body: "想再看一遍：我的 → 设置 → 重新观看使用引导。遇到问题或者想建板块，去「我的主页 → 反馈中心」提交。",
 };
 
 /** 首页第一条帖子的 id（用于「帖子详情」那一步），由首页加载后回填 */
@@ -116,7 +116,7 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: "/",
       target: '[data-tour="header-search"]',
       title: "搜索",
-      body: "搜帖子、评论、用户、板块、大事记、表白墙。进搜索页后可以按类型只看其中一类。",
+      body: "搜帖子、评论、用户、板块、大事记、匿名留言。进搜索页后可以按类型只看其中一类。",
     },
     {
       id: "home-fab",
@@ -144,14 +144,14 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: "/apps",
       target: '[data-tour="apps-list"]',
       title: "应用",
-      body: "大事记、表白墙、投票、创建板块（走工单）、我的工单、管理日志都从这里进。",
+      body: "在校园应用中查看投票、匿名留言和档案。意见、申诉和申请都在反馈中心。",
     },
     {
       id: "profile",
       route: "/profile",
       target: '[data-tour="profile-menu"]',
       title: "我的",
-      body: "在「编辑资料」中修改个人信息。展开「更多功能」可查看工单、申请认证或退出登录。",
+      body: "在「编辑资料」中修改个人信息。展开「更多功能」可申请认证或退出登录。",
     },
     {
       id: "search",

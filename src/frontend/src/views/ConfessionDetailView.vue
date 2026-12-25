@@ -1,5 +1,5 @@
 <!--
-  表白详情页（/confession/:id · Memos 轻白卡详情）
+  留言详情页（/confession/:id · Memos 轻白卡详情）
 
   - 运行在 --bg-canvas-soft 画布上，纯白轻卡片呈现完整正文
   - 匿名标识与时间克制置顶，心动按钮使用 --accent-warm 左下对齐
@@ -90,14 +90,14 @@ onMounted(load);
 <template>
   <div class="px-3.5 py-4 sm:px-5 sm:py-5">
     <LoadingSpinner v-if="loading" />
-    <ErrorState v-else-if="error" message="表白不存在或无权访问" @retry="load" />
+    <ErrorState v-else-if="error" message="留言不存在或无权访问" @retry="load" />
 
     <article v-else-if="confession" class="memo-card !p-5 sm:!p-6">
       <!-- 顶部：克制的匿名标识 + 发布时间 -->
       <div class="flex items-center gap-2 text-xs text-ink-muted">
         <span class="tag-pill-warm">
           <AppSvgIcon name="heart" :size="12" />
-          匿名表白
+          匿名留言
         </span>
         <time class="ml-auto tabular-nums" :datetime="confession.createdAt">
           {{ formatDateTime(confession.createdAt) }}

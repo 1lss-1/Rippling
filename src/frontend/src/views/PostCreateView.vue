@@ -287,6 +287,11 @@ onBeforeUnmount(() => {
   >
     <p v-if="draftStatus" role="status" class="text-xs text-ink-muted">{{draftStatus}}</p>
     <fieldset :disabled="submitting" class="min-w-0 space-y-5">
+    <nav class="flex items-center border-b border-subtle text-center text-[15px] font-semibold" aria-label="发布类型">
+      <span class="flex-1 border-b-[3px] border-current py-3" aria-current="page">帖子</span>
+      <RouterLink class="flex-1 py-3 text-ink-muted hover:bg-hover" to="/vote?compose=1">投票</RouterLink>
+      <RouterLink class="flex-1 py-3 text-ink-muted hover:bg-hover" to="/confession?compose=1">匿名留言</RouterLink>
+    </nav>
     <!-- 发布范围 -->
     <section>
       <h2 class="mb-2 text-sm font-medium text-ink">发布到</h2>

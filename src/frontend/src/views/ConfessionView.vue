@@ -1,11 +1,11 @@
 <!--
-  表白墙页 — Memos 轻白卡树洞流
+  匿名留言页 — Memos 轻白卡树洞流
 
   设计要点（DESIGN.md 第 1、6 节）：
     - 画布由 AppLayout 自动切至 --bg-canvas-soft（柔和暖灰 / 柔炭黑）
     - 顶部置入 Memos 风格内联发布框：默认单行轻输入态，点击平滑展开多行输入与提交按钮
     - 卡片流采用 .memo-card（rounded-xl + 1px --border-subtle + p-4 + gap-3），禁止厚重阴影
-    - 移动端滚远后仍可通过右下角快捷按钮唤起 AppDialog 发布表白
+    - 移动端滚远后仍可通过右下角快捷按钮唤起 AppDialog 发布留言
 -->
 <script setup lang="ts">
 import { nextTick, onMounted, ref, shallowRef } from "vue";
@@ -130,7 +130,13 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  if (route.query.compose === "1") {
+    if (window.matchMedia("(min-width: 768px)").matches) void expandInline();
+    else openMobileDialog();
+  }
+});
 </script>
 
 <template>
@@ -155,7 +161,7 @@ onMounted(load);
         <span class="min-w-0 flex-1 truncate text-sm text-ink-muted">
           {{ auth.isLoggedIn ? "匿名写下一句想说的话…" : "登录后匿名写下一句想说的话…" }}
         </span>
-        <span class="tag-pill shrink-0">写表白</span>
+        <span class="tag-pill shrink-0">写留言</span>
       </button>
 
       <!-- 展开多行发布态（使用 Collapse .disclosure 平滑过渡） -->
@@ -165,7 +171,7 @@ onMounted(load);
             ref="inlineTextarea"
             v-model="draft"
             rows="4"
-            aria-label="匿名表白内容"
+            aria-label="匿名留言内容"
             class="w-full resize-none bg-transparent text-[15px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted"
             placeholder="匿名说出你想说的话…不会公开你的任何身份信息"
             maxlength="1000"
@@ -233,7 +239,7 @@ onMounted(load);
 
       <EmptyState
         v-else
-        text="还没有表白"
+        text="还没有留言"
         description="在上方匿名写下第一句温柔的话吧。"
         icon="heart"
       />
@@ -244,7 +250,7 @@ onMounted(load);
       type="button"
       class="fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-accent-warm text-white shadow-fab pressable md:hidden"
       style="bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px))"
-      aria-label="发布表白"
+      aria-label="发布留言"
       @click="openMobileDialog"
     >
       <AppSvgIcon name="penLine" :size="20" />
@@ -253,7 +259,7 @@ onMounted(load);
     <!-- 移动端快捷发布弹层（reka-ui AppDialog） -->
     <AppDialog
       :open="mobileDialogOpen"
-      title="匿名发布表白"
+      title="发布匿名留言"
       description="完全匿名发布，不会显示你的身份信息。"
       size="md"
       :dismissible="!submitting"

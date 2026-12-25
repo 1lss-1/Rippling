@@ -171,7 +171,11 @@ async function handleCreate(): Promise<void> {
 
 onMounted(() => {
   void load();
-  void loadPermissions();
+  void loadPermissions().then(() => {
+    if (router.currentRoute.value.query.compose !== "1") return;
+    if (canCreate.value) openCreator();
+    else showToast("可在反馈中心申请创建投票权限", "info");
+  });
   timer = setInterval(() => {
     now.value = Date.now();
   }, 30_000);

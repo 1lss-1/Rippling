@@ -294,19 +294,10 @@ export async function updateTicketStatus(
   if (!can(user, PERM_HANDLE_TICKET)) return false;
   if (!user) return false;
 
-  const exists = await db
-    .prepare("SELECT id FROM ticket WHERE id = ?")
-    .bind(id)
-    .first();
-
-  if (!exists) return false;
-
-  const now = nowISO();
-
-  await db
-    .prepare("UPDATE ticket SET status = ?, result = ?, assignedTo = ?, updatedAt = ? WHERE id = ?")
-    .bind(status, result, assignedTo, now, id)
+  // 两位管理员同时回复时只允许第一条结果结单并触发通知。
+  const update = await db
+    .prepare("UPDATE ticket SET status = ?, result = ?, assignedTo = ?, updatedAt = ? WHERE id = ? AND status = 'open'")
+    .bind(status, result, assignedTo, nowISO(), id)
     .run();
-
-  return true;
+  return update.meta.changes === 1;
 }

@@ -18,8 +18,8 @@ onBeforeUnmount(() => observer.disconnect());
 
 const labels = {
   post: "帖子",
-  confession: "表白墙",
-  timeline: "大事记",
+  confession: "匿名留言",
+  timeline: "校园档案",
   vote: "投票",
 };
 function preview(item: RecommendItem) {

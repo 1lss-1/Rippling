@@ -1,5 +1,5 @@
 <!--
-  表白墙卡片（双模式：elk 首页分割流行 / memos 树洞轻白卡）
+  匿名留言卡片（双模式：elk 首页分割流行 / memos 树洞轻白卡）
 
   - elk 变体：用于 HomeView 混合推荐流，采用 .feed-row-interactive（1px 分割线）
   - memos 变体：用于 ConfessionView 树洞流，采用 .memo-card-interactive（纯白轻卡片）
@@ -75,7 +75,7 @@ function openConfession(): void {
       </span>
       <span v-else class="tag-pill-warm">
         <AppSvgIcon name="heart" :size="12" />
-        表白墙
+        匿名留言
       </span>
 
       <time

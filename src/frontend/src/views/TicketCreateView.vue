@@ -29,6 +29,10 @@ const TYPE_META: Record<TicketType, { heading: string; hint: string }> = {
     heading: "申请创建板块",
     hint: "提交后由管理员审核，通过后板块将自动创建。",
   },
+  feedback: {
+    heading: "意见反馈",
+    hint: "描述遇到的问题或改进建议。请勿填写密码等敏感信息。回复会出现在反馈中心。",
+  },
   report: {
     heading: "举报",
     hint: "请如实填写举报对象与原因，管理员会尽快处理。",
@@ -53,8 +57,7 @@ const TYPE_META: Record<TicketType, { heading: string; hint: string }> = {
 
 const REQUESTABLE_PERMISSIONS = [
   { key: "upload_image", label: "上传图片" },
-  { key: "submit_timeline", label: "提交大事记" },
-  { key: "create_confession", label: "发布表白" },
+  { key: "create_confession", label: "发布留言" },
   { key: "create_vote", label: "创建投票" },
   { key: "send_private_message", label: "发送私信" },
 ] as const;
@@ -67,7 +70,7 @@ const PERMISSION_SELECT_OPTIONS: readonly SelectOptionItem[] = REQUESTABLE_PERMI
 const REPORT_TARGET_TYPES = [
   { value: "post", label: "帖子" },
   { value: "comment", label: "评论" },
-  { value: "confession", label: "表白" },
+  { value: "confession", label: "留言" },
   { value: "private_message", label: "私信" },
 ] as const;
 
@@ -78,7 +81,7 @@ const REPORT_SELECT_OPTIONS: readonly SelectOptionItem[] = REPORT_TARGET_TYPES.m
 
 const ticketType = computed<TicketType | null>(() => {
   const t = route.query.type as string | undefined;
-  return t && t in TYPE_META ? (t as TicketType) : null;
+  return typeof t === "string" && t !== "timeline_submit" && Object.prototype.hasOwnProperty.call(TYPE_META, t) ? (t as TicketType) : null;
 });
 
 const title = shallowRef("");
@@ -86,6 +89,9 @@ const content = shallowRef("");
 const eventDate = shallowRef("");
 const reportTargetType = shallowRef<string>((route.query.targetType as string) ?? "post");
 const reportTargetId = shallowRef<string>((route.query.targetId as string) ?? "");
+const privacy = shallowRef(false);
+const fromContent = Boolean(reportTargetId.value && REPORT_TARGET_TYPES.some(t => t.value === reportTargetType.value));
+const campusReport = computed(() => ticketType.value === "report" && ["post", "comment"].includes(reportTargetType.value));
 const requestedPermission = shallowRef<string>(
   REQUESTABLE_PERMISSIONS.some((p) => p.key === (route.query.permission as string | undefined))
     ? (route.query.permission as string)
@@ -108,6 +114,8 @@ const contentPlaceholder = computed(() => {
       return "描述发生了什么…";
     case "block_create":
       return "介绍板块的主题、定位与基本规则…";
+    case "feedback":
+      return "发生了什么？你希望怎样改进？";
     case "report":
       return "请尽量提供具体说明…";
     case "permission_request":
@@ -184,6 +192,9 @@ async function handleSubmit(): Promise<void> {
     case "appeal":
       finalTitle = "申诉";
       break;
+    case "feedback":
+      finalTitle = "意见反馈";
+      break;
     case "verification": {
       finalTitle = "身份认证申请";
       if (attachmentUrl.value.trim()) {
@@ -217,7 +228,7 @@ async function handleSubmit(): Promise<void> {
   try {
     if(ticketType.value==="report" && (targetType==="post" || targetType==="comment")){
       if(body.length>500){showToast("举报原因最多 500 字","error");return;}
-      await apiPost("/api/campus/post",{id:targetId,action:"report",detail:body});
+      await apiPost("/api/campus/post",{id:targetId,action:"report",detail:body,privacy:privacy.value});
       showToast("举报已提交","success");
       void router.replace("/cases");
       return;
@@ -291,7 +302,10 @@ async function handleSubmit(): Promise<void> {
 
       <!-- report：举报对象类型 + 目标 ID -->
       <template v-if="ticketType === 'report'">
-        <div>
+        <p v-if="fromContent" class="text-sm text-ink-muted">
+          已关联原{{ REPORT_TARGET_TYPES.find(t => t.value === reportTargetType)?.label }}，无需填写编号。
+        </p>
+        <div v-else>
           <span class="mb-1.5 block text-sm font-medium text-ink">举报对象类型</span>
           <AppSelect
             v-model="reportTargetType"
@@ -299,7 +313,7 @@ async function handleSubmit(): Promise<void> {
             aria-label="举报对象类型"
           />
         </div>
-        <div>
+        <div v-if="!fromContent">
           <label for="ticket-target-id" class="mb-1.5 block text-sm font-medium text-ink">
             目标 ID
           </label>
@@ -316,6 +330,9 @@ async function handleSubmit(): Promise<void> {
         </div>
       </template>
 
+      <label v-if="campusReport" class="flex items-center gap-2 text-sm">
+        <input v-model="privacy" type="checkbox" />涉及个人信息泄露，请优先处理
+      </label>
       <!-- permission_request：权限下拉 -->
       <div v-if="ticketType === 'permission_request'">
         <span class="mb-1.5 block text-sm font-medium text-ink">申请权限</span>
@@ -338,7 +355,7 @@ async function handleSubmit(): Promise<void> {
                   : "详细说明"
             }}
           </label>
-          <span class="text-xs tabular-nums text-ink-muted">{{ content.length }}/2000</span>
+          <span class="text-xs tabular-nums text-ink-muted">{{ content.length }}/{{ campusReport ? 500 : 2000 }}</span>
         </div>
         <textarea
           id="ticket-content"
@@ -347,7 +364,7 @@ async function handleSubmit(): Promise<void> {
           rows="5"
           class="input-base min-h-32 resize-y"
           :placeholder="contentPlaceholder"
-          maxlength="2000"
+          :maxlength="campusReport ? 500 : 2000"
         />
       </div>
 
@@ -380,7 +397,7 @@ async function handleSubmit(): Promise<void> {
         "
         :disabled="submitting || !content.trim()"
       >
-        {{ submitting ? "提交中…" : ticketType === "account_deletion" ? "提交注销申请" : "提交工单" }}
+        {{ submitting ? "提交中…" : ticketType === "account_deletion" ? "提交注销申请" : ticketType === "feedback" ? "提交反馈" : ticketType === "report" ? "提交举报" : "提交工单" }}
       </button>
     </form>
   </div>

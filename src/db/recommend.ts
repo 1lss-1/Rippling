@@ -192,7 +192,8 @@ export async function listRecommendations(
   lastScore?: number,
   lastId?: string,
   limit: number = PAGE_SIZE,
-  exclude?: Set<string>
+  exclude?: Set<string>,
+  channel: "mixed" | "posts" | "following" = "mixed"
 ): Promise<RecommendResult> {
   // ----------------------------------------------------------
   //  1. 拉取各内容源的候选数据
@@ -200,18 +201,25 @@ export async function listRecommendations(
 
   // 站点配置和候选数据一起取：权重/基础分以数据库为准（没有就用默认值）
   const scope = readScope(user,false);
+  const following = channel === "following";
+  const viewer = channel !== "mixed" && user?.id;
   const [posts, confessions, timelines, votes, siteConfig] = await Promise.all([
     // 顶级帖子（未删除、未归档）
     db
       .prepare(
         `SELECT id, parentId, authorId, authorVisible, title, content, visibility, blockId, isPinned, createdAt
+         ${viewer ? `, EXISTS(SELECT 1 FROM likes WHERE targetType='post' AND targetId=post.id AND userId=?) AS liked,
+           EXISTS(SELECT 1 FROM ly_saved WHERE postId=post.id AND userId=?) AS saved` : ""}
          FROM post
          WHERE parentId IS NULL AND isDeleted = 0 AND isArchived = 0 AND ${scope.sql}
+         ${following ? "AND authorVisible=1 AND authorId IN (SELECT followingId FROM follow WHERE followerId=?)" : ""}
          ORDER BY createdAt DESC LIMIT ?`
       )
-      .bind(...scope.params,FETCH_LIMIT)
+      .bind(...(viewer ? [viewer, viewer] : []), ...scope.params, ...(following ? [user?.id ?? null] : []), FETCH_LIMIT)
       .all<{
         id: string;
+        liked?: number;
+        saved?: number;
         parentId: string | null;
         authorId: string;
         authorVisible: number;
@@ -224,7 +232,7 @@ export async function listRecommendations(
       }>(),
 
     // 表白墙（未删除、未归档）
-    db
+    channel === "mixed" ? db
       .prepare(
         `SELECT id, content, createdAt
          FROM confession
@@ -232,10 +240,10 @@ export async function listRecommendations(
          ORDER BY createdAt DESC LIMIT ?`
       )
       .bind(FETCH_LIMIT)
-      .all<{ id: string; content: string; createdAt: string }>(),
+      .all<{ id: string; content: string; createdAt: string }>() : { results: [] as never[] },
 
     // 大事记（approved + 未删除）
-    db
+    channel === "mixed" ? db
       .prepare(
         `SELECT id, title, description, eventDate, submittedBy, createdAt
          FROM timeline_event
@@ -250,10 +258,10 @@ export async function listRecommendations(
         eventDate: string;
         submittedBy: string;
         createdAt: string;
-      }>(),
+      }>() : { results: [] as never[] },
 
     // 投票
-    db
+    channel === "mixed" ? db
       .prepare(
         `SELECT id, title, description, endAt, isClosed, createdAt
          FROM vote
@@ -267,7 +275,7 @@ export async function listRecommendations(
         endAt: string;
         isClosed: number;
         createdAt: string;
-      }>(),
+      }>() : { results: [] as never[] },
     getSiteConfig(db),
   ]);
 
@@ -344,14 +352,15 @@ export async function listRecommendations(
         id: post.id,
         title: post.title,
         content: post.content,
-        authorId: post.authorId,
+        authorId: showAuthor ? post.authorId : null,
         author: showAuthor ? authors.get(post.authorId) ?? null : null,
         authorVisible: post.authorVisible === 1,
         isPinned: !!post.isPinned,
+        ...(viewer ? { liked: !!post.liked, saved: !!post.saved } : {}),
         likeCount,
         commentCount,
         /** 当前用户是否关注了作者（用于卡片展示） */
-        followed: followSet.has(post.authorId),
+        followed: showAuthor && followSet.has(post.authorId),
         createdAt: post.createdAt,
       },
     });

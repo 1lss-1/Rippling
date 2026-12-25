@@ -32,7 +32,7 @@ export function resolveActiveNav(path: string): NavTabName | null {
     case "block":
       return "blocks";
     case "confession":
-      return "confession";
+      return "apps";
     case "apps":
     case "timeline":
     case "vote":
@@ -70,12 +70,14 @@ export function resolveActiveSidebarNav(path: string): SidebarNavName | null {
     case "block":
       return "blocks";
     case "confession":
-      return "confession";
+      return "apps";
     case "question-box":
       return "question-box";
     case "apps":
     case "timeline":
     case "vote":
+    case "cases":
+    case "review":
     case "tickets":
     case "ticket":
     case "admin-log":

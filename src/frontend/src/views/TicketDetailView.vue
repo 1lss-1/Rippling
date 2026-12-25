@@ -86,9 +86,9 @@ async function load(): Promise<void> {
 async function doHandle(action: HandleAction): Promise<void> {
   if (!ticket.value || handling.value) return;
 
-  const reason = action === "reject" ? rejectReason.value.trim() : undefined;
-  if (action === "reject" && !reason) {
-    showToast("请填写拒绝原因", "error");
+  const reason = ["reject", "reply"].includes(action) ? rejectReason.value.trim() : undefined;
+  if (["reject", "reply"].includes(action) && !reason) {
+    showToast("请填写处理说明", "error");
     return;
   }
 
@@ -196,9 +196,9 @@ onMounted(async () => {
       <section v-if="showHandlePanel" class="px-4 py-5 sm:px-5">
         <h2 class="mb-3 text-sm font-semibold text-ink">处理工单</h2>
 
-        <div v-if="actions.includes('reject')" class="mb-3.5">
+        <div v-if="actions.includes('reject') || actions.includes('reply')" class="mb-3.5">
           <label for="ticket-reject-reason" class="mb-1.5 block text-xs text-ink-muted">
-            拒绝原因（执行拒绝操作时必填）
+            {{ actions.includes('reply') ? '回复提交人（必填，会通知提交人）' : '拒绝原因（执行拒绝操作时必填）' }}
           </label>
           <textarea
             id="ticket-reject-reason"
@@ -206,7 +206,7 @@ onMounted(async () => {
             rows="2"
             maxlength="500"
             class="input-base resize-none"
-            placeholder="填写拒绝原因…"
+            placeholder="填写处理说明…"
           />
         </div>
 
@@ -223,7 +223,7 @@ onMounted(async () => {
                   ? 'bg-danger text-white hover:opacity-90'
                   : 'border border-strong bg-surface text-ink hover:bg-hover'
             "
-            :disabled="handling || (action === 'reject' && !rejectReason.trim())"
+            :disabled="handling || (['reject', 'reply'].includes(action) && !rejectReason.trim())"
             @click="doHandle(action as HandleAction)"
           >
             {{ HANDLE_ACTION_LABELS[action] ?? action }}

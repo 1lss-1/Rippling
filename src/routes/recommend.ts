@@ -64,8 +64,10 @@ recommendRoutes.get("/", async (c) => {
 
   // 置顶内容：第一页要完整数据用于展示；每一页都要一份 id 清单用于剔除，
   // 否则"第一页剔过、第二页没剔"会让游标错位、正文重复
-  const pinned = firstPage ? await listActivePinned(c.env.DB, user) : [];
-  const refs = await listPinnedRefs(c.env.DB);
+  const requested = c.req.query("channel");
+  const channel = requested === "posts" || requested === "following" ? requested : "mixed";
+  const pinned = firstPage && channel !== "following" ? await listActivePinned(c.env.DB, user) : [];
+  const refs = channel === "following" ? [] : await listPinnedRefs(c.env.DB);
   const exclude = new Set(refs.map((r) => `${r.targetType}:${r.targetId}`));
 
   // 获取推荐内容
@@ -75,13 +77,14 @@ recommendRoutes.get("/", async (c) => {
     lastScore,
     lastId,
     undefined,
-    exclude
+    exclude,
+    channel
   );
 
   return c.json({
     success: true,
     data: {
-      pinned: firstPage ? pinned : [],
+      pinned: channel === "mixed" ? pinned : pinned.filter(p => p.targetType === "post"),
       items: result.items,
       nextCursor: result.nextCursor,
     },

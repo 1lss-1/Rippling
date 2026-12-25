@@ -84,7 +84,7 @@ import {
 type E = { Bindings: CloudflareEnv; Variables: AppContextVars };
 
 /** 处理动作 */
-type HandleAction = "approve" | "reject" | "ignore" | "warn" | "punish" | "ban";
+type HandleAction = "reply" | "approve" | "reject" | "ignore" | "warn" | "punish" | "ban";
 
 // ============================================================
 //  常量配置
@@ -93,6 +93,7 @@ type HandleAction = "approve" | "reject" | "ignore" | "warn" | "punish" | "ban";
 /** 工单类型 → 提交所需权限位 */
 const TICKET_TYPE_PERMISSIONS: Record<string, number | null> = {
   permission_request: PERM_SUBMIT_PERMISSION_REQUEST,
+  feedback: PERM_SUBMIT_REPORT,
   report: PERM_SUBMIT_REPORT,
   appeal: PERM_SUBMIT_APPEAL,
   verification: PERM_SUBMIT_VERIFICATION,
@@ -104,6 +105,7 @@ const TICKET_TYPE_PERMISSIONS: Record<string, number | null> = {
 /** 工单类型中文名（用于通知文案） */
 const TICKET_TYPE_LABELS: Record<string, string> = {
   permission_request: "权限申请",
+  feedback: "意见反馈",
   report: "举报",
   appeal: "申诉",
   verification: "认证",
@@ -115,6 +117,7 @@ const TICKET_TYPE_LABELS: Record<string, string> = {
 /** 处理动作中文名（用于通知文案） */
 const ACTION_LABELS: Record<HandleAction, string> = {
   approve: "已通过",
+  reply: "已回复",
   reject: "已拒绝",
   ignore: "已忽略",
   warn: "已被警告",
@@ -125,6 +128,7 @@ const ACTION_LABELS: Record<HandleAction, string> = {
 /** 各类型允许的处理动作 */
 const ALLOWED_ACTIONS: Record<string, HandleAction[]> = {
   permission_request: ["approve", "reject"],
+  feedback: ["reply"],
   report: ["ignore", "warn", "punish", "ban"],
   appeal: ["approve", "reject"],
   verification: ["approve", "reject"],
@@ -476,7 +480,7 @@ ticketRoutes.post("/", async (c) => {
   let extraData = (body.extraData as Record<string, unknown> | undefined) ?? undefined;
 
   // 工单类型校验
-  if (!(type in TICKET_TYPE_PERMISSIONS)) {
+  if (!Object.prototype.hasOwnProperty.call(TICKET_TYPE_PERMISSIONS, type)) {
     return errorResponse(c, VALIDATION_ERROR, "未知的工单类型");
   }
 
@@ -498,7 +502,7 @@ ticketRoutes.post("/", async (c) => {
   if (!title || title.length > LIMITS.TITLE) {
     return errorResponse(c, VALIDATION_ERROR, `标题不能为空且最多 ${LIMITS.TITLE} 字`);
   }
-  if (!content || content.length > LIMITS.CONTENT) {
+  if (typeof content !== "string" || !content.trim() || content.length > LIMITS.CONTENT) {
     return errorResponse(c, VALIDATION_ERROR, `内容不能为空且最多 ${LIMITS.CONTENT} 字`);
   }
 
@@ -688,8 +692,8 @@ ticketRoutes.post("/handle", async (c) => {
   const reason = (body.reason as string) ?? undefined;
 
   if (!id) return errorResponse(c, VALIDATION_ERROR, "缺少 id");
-  if (!["approve", "reject", "ignore", "warn", "punish", "ban"].includes(action)) {
-    return errorResponse(c, VALIDATION_ERROR, "action 须为 approve / reject / ignore / warn / punish / ban");
+  if (!Object.prototype.hasOwnProperty.call(ACTION_LABELS, action)) {
+    return errorResponse(c, VALIDATION_ERROR, "不支持的处理动作");
   }
 
   // 查找工单（getTicketById 已含 view_ticket 可见性）
@@ -717,6 +721,12 @@ ticketRoutes.post("/handle", async (c) => {
   let resultText: string;
   try {
     switch (ticket.type) {
+      case "feedback":
+        if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 500) {
+          return errorResponse(c, VALIDATION_ERROR, "请填写 1 至 500 字的回复");
+        }
+        resultText = reason.trim();
+        break;
       case "permission_request":
         resultText = await handlePermissionRequest(c.env.DB, ticket, action as HandleAction, reason);
         break;
@@ -758,8 +768,8 @@ ticketRoutes.post("/handle", async (c) => {
     detail: JSON.stringify({
       type: ticket.type,
       action,
-      reason: reason ?? null,
-      result: resultText,
+      // 公开日志只记录动作，反馈回复仅供提交者和有权查看工单的人员读取。
+      ...(ticket.type === "feedback" ? {} : { reason: reason ?? null, result: resultText }),
     }),
   });
 

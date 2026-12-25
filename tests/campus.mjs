@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { Hono } from "hono";
 import { searchPosts } from "../src/db/search";
 import { listRecommendations } from "../src/db/recommend";
+import tickets from "../src/routes/ticket";
 import campus from "../src/routes/campus";
 import images from "../src/routes/image";
 import { createPost, getPostById, softDeletePost } from "../src/db/post";
@@ -67,6 +68,7 @@ app.use("*", async (c, next) => {
   await next();
 });
 app.route("/campus", campus);
+app.route("/campus/ticket", tickets);
 app.route("/image", images);
 app.route("/campus/dm", dm);
 async function call(actor, path, body, status = 200) {
@@ -111,6 +113,14 @@ assert.deepEqual(
 );
 await call("reader", "post", { id: selected, action: "save" });
 assert.equal((await call("reader", "saved")).items.length, 1);
+const stream = channel => listRecommendations(DB, actors.reader, undefined, undefined, 20, undefined, channel);
+assert.equal((await stream("following")).items.length, 0);
+db.exec("INSERT INTO follow VALUES('f', 'reader','author', CURRENT_TIMESTAMP)");
+assert.deepEqual(new Set((await stream("following")).items.map(p=>p.id)), new Set([one, selected]));
+db.prepare("UPDATE post SET authorVisible=0 WHERE id=?").run(one);
+assert.deepEqual((await stream("following")).items.map(p=>p.id), [selected]);
+db.prepare("UPDATE post SET authorVisible=1 WHERE id=?").run(one);
+assert.equal((await stream("posts")).items.find(p=>p.id===selected).data.saved, true);
 db.exec("DELETE FROM post_visibility");
 assert.equal((await call("reader", "saved")).items.length, 0);
 await call("reader", "cases?queue=1", null, 403);
@@ -312,3 +322,15 @@ assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 console.log(
   "PASS DM privacy, access, read receipt, directory, appointment, transfer, revocation, dispute, queue and maintenance",
 );
+
+const feedback = await call("reader", "ticket", {type:"feedback", title:"意见反馈", content:"字体建议"});
+const reply = {id: feedback.id, action:"reply", reason:"收到，已调整字号"};
+await call("a", "ticket/handle", {...reply, reason:"  "}, 400);
+await call("a", "ticket/handle", {...reply, action:"approve"}, 400);
+await call("a", "ticket/handle", reply);
+await call("b", "ticket/handle", reply, 400);
+const own = await call("reader", "ticket?id="+feedback.id);
+assert.equal(own.status, "closed");
+assert.equal(own.result, reply.reason);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE targetId=? AND detail LIKE '%字号%'").get(feedback.id).n,0);
+console.log("PASS feedback, reply, closed-state guard, log privacy, feed channels");

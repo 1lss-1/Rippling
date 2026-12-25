@@ -3,8 +3,6 @@
 -->
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from "vue";
-import { useRouter } from "vue-router";
-import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import ErrorState from "../components/common/ErrorState.vue";
@@ -12,7 +10,6 @@ import TimelineCard from "../components/post/TimelineCard.vue";
 import { getTimelineList } from "../api/timeline";
 import type { TimelineEvent } from "../types";
 
-const router = useRouter();
 const PAGE_SIZE = 20;
 
 const loading = shallowRef(true);
@@ -49,26 +46,14 @@ async function loadMore(): Promise<void> {
   }
 }
 
-function goSubmit(): void {
-  void router.push({ path: "/ticket/create", query: { type: "timeline_submit" } });
-}
-
 onMounted(load);
 </script>
 
 <template>
   <div class="pb-6">
-    <!-- 顶部说明与提交入口 -->
-    <div class="flex items-center justify-between gap-3 border-b border-subtle px-4 py-3 sm:px-5">
-      <p class="text-xs leading-relaxed text-ink-muted">
-        记录校园重要时刻，提交后由管理员审核收录。
-      </p>
-      <button type="button" class="btn-primary shrink-0 !px-3.5 !py-1.5 text-xs" @click="goSubmit">
-        <AppSvgIcon name="plus" :size="14" />
-        提交大事记
-      </button>
-    </div>
-
+    <p class="border-b border-subtle px-4 py-3 text-sm text-ink-muted">
+      这里保留历年校园大事记。想记录新鲜事？<RouterLink class="text-primary" to="/post/create">发布帖子</RouterLink>
+    </p>
     <FeedSkeleton v-if="loading" variant="elk" :count="4" />
     <ErrorState v-else-if="error" @retry="load" />
 
@@ -101,8 +86,8 @@ onMounted(load);
 
       <EmptyState
         v-else
-        text="还没有大事记"
-        description="点击右上角按钮记录第一条校园重要事件。"
+        text="暂无校园档案"
+        description="这里将展示已收录的校园记录。"
         icon="calendar"
       />
     </template>

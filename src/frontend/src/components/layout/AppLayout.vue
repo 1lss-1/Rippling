@@ -8,7 +8,7 @@
     - 移动端（<768px）：隐藏左右栏，顶栏 52px + 满宽内容区 + 底部 5 Tab 栏
 
   视觉双模式：
-    - 表白墙与提问箱路由自动挂 data-surface="memos"（柔和暖灰画布 --bg-canvas-soft）
+    - 匿名留言与提问箱路由自动挂 data-surface="memos"（柔和暖灰画布 --bg-canvas-soft）
     - 其余路由挂 data-surface="elk"（通透主画布 --bg-canvas）
 -->
 <script setup lang="ts">

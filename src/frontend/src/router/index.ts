@@ -98,11 +98,11 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: "review", name:"review", component:()=>import("../views/CampusView.vue"),
-        meta:{title:"审核工作台",requiresAuth:true,showBack:true},
+        meta:{title:"反馈中心",requiresAuth:true,showBack:true},
       },
       {
         path:"cases", name:"cases", component:()=>import("../views/CampusView.vue"),
-        meta:{title:"举报与申诉",requiresAuth:true,showBack:true},
+        meta:{title:"反馈中心",requiresAuth:true,showBack:true},
       },
       {
         path:"saved", name:"saved", component:()=>import("../views/CampusView.vue"),
@@ -118,7 +118,7 @@ const routes: RouteRecordRaw[] = [
         path: "apps",
         name: "apps",
         component: AppsView,
-        meta: { title: "应用" },
+        meta: { title: "校园应用" },
       },
       {
         // 我的页面：无路由参数时 UserProfileView 取当前登录用户 ID
@@ -208,7 +208,7 @@ const routes: RouteRecordRaw[] = [
         path: "timeline",
         name: "timeline",
         component: TimelineView,
-        meta: { title: "大事记", showBack: true },
+        meta: { title: "校园档案", showBack: true },
       },
       {
         path: "timeline/:id",
@@ -220,13 +220,13 @@ const routes: RouteRecordRaw[] = [
         path: "confession",
         name: "confession",
         component: ConfessionView,
-        meta: { title: "表白墙", showBack: true },
+        meta: { title: "匿名留言", showBack: true },
       },
       {
         path: "confession/:id",
         name: "confession-detail",
         component: ConfessionDetailView,
-        meta: { title: "表白详情", showBack: true, showTabbar: false },
+        meta: { title: "留言详情", showBack: true, showTabbar: false },
       },
       {
         path: "vote",
@@ -253,11 +253,12 @@ const routes: RouteRecordRaw[] = [
         alias: ["ticket/my", "ticket/list"],
         name: "ticket-list",
         component: TicketListView,
-        meta: { title: "我的工单", showBack: true, requiresAuth: true },
+        meta: { title: "反馈中心", showBack: true, requiresAuth: true },
       },
       {
         // 静态段 "ticket/create" 由打分机制保证优先于 "ticket/:id"
         path: "ticket/create",
+        beforeEnter: to => to.query.type === "timeline_submit" ? "/timeline" : true,
         name: "ticket-create",
         component: TicketCreateView,
         meta: { title: "提交工单", showBack: true, showTabbar: false, requiresAuth: true },

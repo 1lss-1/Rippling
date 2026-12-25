@@ -1,12 +1,10 @@
-<!--
-  工单列表页 — 我的工单 / 全部工单（Elk 下划线 AppTabs + 无边框分割行）
--->
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { useRoute } from "vue-router";
+import FeedbackNav from "../components/FeedbackNav.vue";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import ErrorState from "../components/common/ErrorState.vue";
-import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
 import { getMyTickets, listTickets } from "../api/ticket";
 import { getMyPermissions } from "../utils/myPermissions";
@@ -17,9 +15,11 @@ import type { TicketInfo } from "../types";
 
 const PAGE_SIZE = 20;
 
-type TabKey = "my" | "all";
-const activeTab = shallowRef<TabKey>("my");
-const canViewAll = shallowRef(false);
+const route = useRoute();
+const ready = ref(false);
+const canViewAll = ref(false);
+const queue = computed(() => canViewAll.value && ["open","all"].includes(String(route.query.queue)));
+let version = 0;
 
 const loading = shallowRef(true);
 const loadingMore = shallowRef(false);
@@ -27,77 +27,75 @@ const error = shallowRef(false);
 const tickets = ref<TicketInfo[]>([]);
 const hasMore = shallowRef(true);
 
-const tabItems = computed<TabOption[]>(() => {
-  const items: TabOption[] = [{ value: "my", label: "我的工单" }];
-  if (canViewAll.value) items.push({ value: "all", label: "全部工单" });
-  return items;
-});
-
-const emptyText = computed(() =>
-  activeTab.value === "my" ? "还没有提交过工单" : "暂无工单记录"
-);
-
-async function fetchPage(tab: TabKey, offset: number): Promise<TicketInfo[]> {
-  if (tab === "all") {
-    return listTickets({ limit: PAGE_SIZE, offset });
-  }
-  return getMyTickets(PAGE_SIZE, offset);
+const emptyText = computed(() => queue.value ? "暂无工单" : "暂无反馈记录");
+function fetchPage(offset: number) {
+  return queue.value ? listTickets({
+    status: route.query.queue === "open" ? "open" : undefined,
+    limit: PAGE_SIZE, offset,
+  }) : getMyTickets(PAGE_SIZE, offset);
 }
 
 async function load(): Promise<void> {
+  const current = ++version;
+  loadingMore.value = false;
   loading.value = true;
   error.value = false;
   try {
-    tickets.value = await fetchPage(activeTab.value, 0);
+    const data = await fetchPage(0);
+    if (version !== current) return;
+    tickets.value = data;
     hasMore.value = tickets.value.length === PAGE_SIZE;
   } catch {
-    error.value = true;
+    if (version === current) error.value = true;
   } finally {
-    loading.value = false;
+    if (version === current) loading.value = false;
   }
 }
 
 async function loadMore(): Promise<void> {
   if (loadingMore.value || !hasMore.value) return;
+  const current = version;
   loadingMore.value = true;
   try {
-    const page = await fetchPage(activeTab.value, tickets.value.length);
+    const page = await fetchPage(tickets.value.length);
+    if (current !== version) return;
     tickets.value.push(...page);
     hasMore.value = page.length === PAGE_SIZE;
   } catch {
     // client.ts 已自动 Toast
   } finally {
-    loadingMore.value = false;
+    if (current === version) loadingMore.value = false;
   }
 }
 
-function onTabChange(next: string): void {
-  const tab: TabKey = next === "all" ? "all" : "my";
-  if (activeTab.value === tab) return;
-  activeTab.value = tab;
-  void load();
-}
-
+watch(() => route.query.queue, () => { if (ready.value) void load(); });
 onMounted(async () => {
   const mask = await getMyPermissions();
   canViewAll.value = hasPermission(mask, PERM_VIEW_TICKET);
+  ready.value = true;
   void load();
 });
 </script>
 
 <template>
   <div>
-    <!-- 顶部下划线 Tab（有查看全部权限时展示切换） -->
-    <AppTabs
-      v-if="canViewAll"
-      :model-value="activeTab"
-      :items="tabItems"
-      variant="underline"
-      stretch
-      aria-label="工单范围切换"
-      @update:model-value="onTabChange"
-    />
-
+    <FeedbackNav />
+    <div v-if="queue" class="flex gap-5 border-b border-subtle px-4 py-3 text-sm">
+      <RouterLink v-for="[key,label] in [['open','待处理'],['all','全部记录']]" :key="key"
+        :to="{query:{queue:key}}" :class="route.query.queue === key ? 'font-bold text-primary' : 'text-ink-muted'">{{ label }}</RouterLink>
+    </div>
+    <section v-else-if="ready" class="border-b border-subtle p-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">反馈与申请</h2>
+        <RouterLink class="btn-primary text-sm" to="/ticket/create?type=feedback">写反馈</RouterLink>
+      </div>
+      <div class="my-3 flex flex-wrap gap-4 text-sm font-semibold text-primary">
+        <RouterLink to="/ticket/create?type=appeal">账号申诉</RouterLink>
+        <RouterLink to="/ticket/create?type=permission_request">申请权限</RouterLink>
+        <RouterLink to="/ticket/create?type=block_create">申请建吧</RouterLink>
+      </div>
+      <p class="text-sm text-ink-muted">请从原内容菜单举报。帖子和评论的处理进度及申诉在「内容举报」，私信和匿名留言的举报记录在下方。</p>
+    </section>
     <FeedSkeleton v-if="loading" variant="elk" :count="5" />
     <div v-else-if="error" class="px-4 py-6">
       <ErrorState @retry="load" />

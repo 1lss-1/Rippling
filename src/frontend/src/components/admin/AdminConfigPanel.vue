@@ -89,8 +89,8 @@ const WEIGHT_FIELDS = [
 
 const TYPE_BONUS_FIELDS = [
   { key: "post", label: "帖子基础分" },
-  { key: "confession", label: "表白墙基础分" },
-  { key: "timeline", label: "大事记基础分" },
+  { key: "confession", label: "匿名留言基础分" },
+  { key: "timeline", label: "校园档案基础分" },
   { key: "vote", label: "投票基础分" },
 ] as const;
 

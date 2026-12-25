@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FeedbackNav from "../components/FeedbackNav.vue";
 import WeeklyReview from "../components/WeeklyReview.vue";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -127,6 +128,7 @@ async function decide(item: Row, action: string) {
 }
 </script>
 <template>
+  <FeedbackNav v-if="!saved" />
   <section class="case-list">
     <div class="flex justify-between">
       <strong>{{

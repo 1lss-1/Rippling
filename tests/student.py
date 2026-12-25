@@ -6,6 +6,7 @@ origin = "http://127.0.0.1:5175"
 errors = []
 review = False
 sent = []
+feedback = []
 
 
 def mock(route):
@@ -18,6 +19,12 @@ def mock(route):
     if url.path == "/api/bootstrap":
         data = dict(initialized=True, config=dict(siteName="涟漪", loginWall="hard"),
                     session=dict(user=dict(id="demo", name="测试用户")), permissions="0")
+    elif url.path == "/api/ticket" and route.request.method == "POST":
+        feedback.append(route.request.post_data_json)
+        data = dict(id="feedback1")
+    elif url.path == "/api/campus/post" and route.request.method == "POST":
+        feedback.append(route.request.post_data_json)
+        data = True
     elif url.path == "/api/user/posts":
         data = dict(posts=[],total=0)
     elif url.path == "/api/user/profile":
@@ -66,11 +73,29 @@ with sync_playwright() as pw:
     p.get_by_role("button",name="个人菜单").click()
     p.get_by_role("link",name="我的收藏").wait_for()
     p.keyboard.press("Escape")
+    p.get_by_role("button",name="正在关注").click()
+    p.get_by_text("暂时没有关注动态").wait_for()
+    p.goto(origin+"/apps")
+    p.locator('[data-tour="apps-list"] a[href="/tickets"]').click()
+    p.get_by_role("link",name="写反馈").click()
+    p.locator("#ticket-content").fill("改进建议")
+    p.get_by_role("button",name="提交反馈").click()
+    p.wait_for_url("**/tickets")
+    assert feedback[-1]["type"]=="feedback"
+    p.goto(origin+"/ticket/create?type=report&targetType=comment&targetId=test")
+    p.get_by_role("checkbox").check()
+    p.locator("#ticket-content").fill("隐私举报")
+    p.get_by_role("button",name="提交举报").click()
+    p.wait_for_url("**/cases")
+    assert feedback[-1]==dict(id="test",action="report",detail="隐私举报",privacy=True)
+    p.goto(origin+"/ticket/create?type=timeline_submit")
+    p.wait_for_url("**/timeline")
+    assert not p.locator('[href*="timeline_submit"]').count()
     tabs.nth(2).click()
     p.get_by_text("我的收藏",exact=True).wait_for()
     assert not p.locator('[data-tour="review-entry"]').count()
     p.locator(".profile-more summary").click()
-    p.get_by_text("我的工单", exact=True).wait_for()
+    p.get_by_text("反馈中心", exact=True).wait_for()
     p.evaluate("Object.defineProperty(navigator,'share',{value: async ({url}) => window.sharedUrl=url})")
     p.get_by_role("button",name="分享主页").click()
     assert p.evaluate("window.sharedUrl") == origin + "/user/demo"

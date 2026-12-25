@@ -24,8 +24,8 @@ const stats = computed(() => {
     { label: "用户", value: s.totalUsers, highlight: false },
     { label: "帖子", value: s.totalPosts, highlight: false },
     { label: "评论", value: s.totalComments, highlight: false },
-    { label: "表白墙", value: s.totalConfessions, highlight: false },
-    { label: "大事记", value: s.totalTimelineEvents, highlight: false },
+    { label: "匿名留言", value: s.totalConfessions, highlight: false },
+    { label: "校园档案", value: s.totalTimelineEvents, highlight: false },
     { label: "板块", value: s.totalBlocks, highlight: false },
     { label: "工单总数", value: s.totalTickets, highlight: false },
     { label: "待处理工单", value: s.openTickets, highlight: s.openTickets > 0 },
@@ -79,9 +79,9 @@ onMounted(() => {
       <!-- 最近工单 -->
       <section class="pt-4">
         <div class="flex items-center justify-between px-4 pb-2 sm:px-5">
-          <h2 class="text-sm font-semibold text-ink">最近工单</h2>
+          <h2 class="text-sm font-semibold text-ink">反馈中心 · 最近工单</h2>
           <RouterLink
-            to="/tickets"
+            to="/tickets?queue=open"
             class="text-xs font-medium text-primary hover:underline underline-offset-4"
           >
             查看全部

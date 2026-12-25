@@ -18,7 +18,7 @@ onMounted(async () => {
 <template>
   <div class="profile-links flex flex-col border-y border-subtle px-4">
     <RouterLink to="/saved">我的收藏</RouterLink>
-    <RouterLink to="/cases">举报与申诉</RouterLink>
+    <RouterLink to="/tickets">反馈中心</RouterLink>
     <RouterLink to="/clubs">社团认证与建吧</RouterLink>
     <ClubGrant v-if="me?.maintenance" />
     <RouterLink

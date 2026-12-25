@@ -4,7 +4,6 @@
   结构（严格克制，无花哨统计大卡）：
     1. 顶部轻量搜索框（回车直达 /search?q=...）
     2. 热门板块快速入口（最多 5 条）
-    3. 社区大事记摘要（最多 4 条）
     4. 极简底部署名与透明日志链接
 -->
 <script setup lang="ts">
@@ -13,11 +12,10 @@ import { useRouter } from "vue-router";
 import AppSvgIcon from "./AppSvgIcon.vue";
 import { useDiscoveryRail } from "../../composables/useDiscoveryRail";
 import { useThemeStore } from "../../stores/theme";
-import { formatDate } from "../../utils/format";
 
 const router = useRouter();
 const theme = useThemeStore();
-const { blocks, timeline, loading } = useDiscoveryRail();
+const { blocks, loading } = useDiscoveryRail();
 
 const searchDraft = shallowRef("");
 
@@ -105,47 +103,14 @@ function submitSearch(): void {
       </ul>
     </section>
 
-    <!-- 社区大事记摘要 -->
-    <section
-      v-if="timeline.length > 0"
-      class="rounded-xl bg-canvas-soft p-3.5"
-    >
-      <div class="mb-2 flex items-center justify-between">
-        <h2 class="text-xs font-semibold text-ink-secondary">社区大事记</h2>
-        <RouterLink
-          to="/timeline"
-          class="text-xs text-ink-muted transition-colors hover:text-primary"
-        >
-          更多
-        </RouterLink>
-      </div>
-
-      <ul class="-mx-1.5 space-y-1">
-        <li v-for="event in timeline" :key="event.id">
-          <RouterLink
-            :to="{ name: 'timeline-detail', params: { id: event.id } }"
-            class="block rounded-lg px-2 py-1.5 transition-colors hover:bg-hover"
-          >
-            <p class="truncate text-sm font-medium text-ink">{{ event.title }}</p>
-            <p class="mt-0.5 text-xs tabular-nums text-ink-muted">
-              {{ formatDate(event.eventDate) }}
-            </p>
-          </RouterLink>
-        </li>
-      </ul>
-    </section>
-
     <!-- 极简底部导航 -->
     <footer class="mt-auto px-1 pb-2 text-xs text-ink-muted">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <RouterLink to="/apps" class="transition-colors hover:text-ink-secondary">
-          应用目录
+          校园应用
         </RouterLink>
         <RouterLink to="/admin-log" class="transition-colors hover:text-ink-secondary">
           管理日志
-        </RouterLink>
-        <RouterLink to="/tickets" class="transition-colors hover:text-ink-secondary">
-          工单反馈
         </RouterLink>
       </div>
       <p class="mt-2 text-[11px]">{{ theme.siteName }} · 校园社区</p>

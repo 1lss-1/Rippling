@@ -129,10 +129,13 @@ async function load(): Promise<void> {
  * comment：按 targetType 跳帖子 / 评论 / 大事记详情；
  * follow：后端 targetId 存的是被关注者（即收件人自己），跳本人主页；
  * message：后端 targetId 存的是发送者，跳到与发送者的私信会话；
- * system：无跳转。
+ * system：工单消息直达对应反馈记录。
  */
 function resolveTarget(item: NotificationInfo): RouteLocationRaw | null {
   if (!item.targetId) return null;
+  if (item.targetType === "ticket") {
+    return { name: "ticket-detail", params: { id: item.targetId } };
+  }
   if (item.type === "comment") {
     switch (item.targetType) {
       case "post":
@@ -195,8 +198,8 @@ onMounted(() => {
   <div>
     <nav class="flex flex-wrap justify-around gap-3 border-b border-subtle p-4 text-sm text-primary">
       <RouterLink to="/messages">私信</RouterLink>
-      <RouterLink to="/timeline">校园资讯</RouterLink>
-      <RouterLink to="/cases">举报与申诉</RouterLink>
+      <RouterLink to="/timeline">校园档案</RouterLink>
+      <RouterLink to="/tickets">反馈中心</RouterLink>
     </nav>
     <!-- 顶部前端类型筛选 AppTabs -->
     <AppTabs

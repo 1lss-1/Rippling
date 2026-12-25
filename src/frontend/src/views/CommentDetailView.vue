@@ -119,7 +119,7 @@ async function onSubmit(content: string, authorVisible: boolean): Promise<void> 
   submitting.value = true;
   try {
     await createComment(commentId, content, authorVisible);
-    showToast("回复成功", "success");
+    showToast("回复已发布", "success");
     await loadReplies();
   } catch {
     // client.ts 已自动 Toast
@@ -196,7 +196,7 @@ onMounted(load);
           >
             <span class="flex items-center gap-1 text-xs font-medium text-primary">
               <AppSvgIcon :name="node.parentId ? 'comment' : 'file'" :size="12" />
-              {{ node.parentId ? "上级评论" : "原帖" }}
+              {{ node.parentId ? "上一条回复" : "原帖" }}
             </span>
             <p class="mt-0.5 truncate text-xs text-ink-secondary">
               {{ chainNodeText(node) }}
@@ -309,14 +309,14 @@ onMounted(load);
     <!-- 中栏吸底回复栏 -->
     <div
       v-if="comment"
-      class="sticky bottom-0 z-20 -mb-6 border-t border-subtle px-3 pt-2.5 backdrop-blur-md sm:px-5"
+      class="sticky bottom-[calc(53px+env(safe-area-inset-bottom))] md:bottom-0 z-20 -mb-6 border-t border-subtle px-3 pt-2.5 backdrop-blur-md sm:px-5"
       style="
         background-color: color-mix(in srgb, var(--bg-canvas) 92%, transparent);
-        padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        padding-bottom: .5rem;
       "
     >
       <CommentComposer
-        placeholder="写下你的回复…（支持 Markdown）"
+        placeholder="发布你的回复…"
         :busy="submitting"
         @submit="onSubmit"
       />

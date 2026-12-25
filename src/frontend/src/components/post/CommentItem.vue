@@ -6,7 +6,7 @@
 -->
 <script setup lang="ts">
 import VerifiedMark from "../user/VerifiedMark.vue";
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
 import MarkdownRenderer from "../markdown/MarkdownRenderer.vue";
@@ -25,6 +25,7 @@ const props = withDefaults(
     comment: PostInfo;
     /** 当前嵌套深度（1 起，逻辑 3 为上限；视觉缩进最多 2 层） */
     depth?: number;
+    refresh?: { parent: string };
   }>(),
   { depth: 1 }
 );
@@ -42,6 +43,7 @@ const likeCount = shallowRef(props.comment.likeCount ?? 0);
 const likeBusy = shallowRef(false);
 
 const children = ref<PostInfo[] | null>(null);
+const replyCount = shallowRef(props.comment.commentCount ?? 0);
 const childrenLoading = shallowRef(false);
 const deleting = shallowRef(false);
 
@@ -76,11 +78,20 @@ async function onToggleLike(): Promise<void> {
   }
 }
 
+watch(() => props.refresh, (event) => {
+  if (event?.parent === props.comment.id) refreshChildren();
+});
+function refreshChildren() {
+  children.value = null;
+  void loadChildren();
+}
+
 async function loadChildren(): Promise<void> {
   if (children.value || childrenLoading.value) return;
   childrenLoading.value = true;
   try {
     children.value = await getComments(props.comment.id);
+    if (children.value.length < 100) replyCount.value = children.value.length;
   } catch {
     // client.ts 已自动 Toast
   } finally {
@@ -128,15 +139,8 @@ function openCommentDetail(): void {
 </script>
 
 <template>
-  <div
-    :class="
-      depth === 1
-        ? 'border-b border-subtle px-4 py-3.5 sm:px-6'
-        : depth === 2
-          ? 'mt-2.5 border-l-2 border-subtle pl-3.5 pt-1'
-          : 'mt-2.5 pt-1'
-    "
-  >
+  <div class="relative pt-3 pl-[58px] text-[15px]" :class="depth === 1 ? 'border-b border-subtle pr-3 pb-2' : ''">
+    <div v-if="children?.length" class="absolute left-7 top-[52px] bottom-10 w-[2px] bg-[color:var(--border-strong)]" />
     <!-- 作者与时间 -->
     <div class="flex items-center gap-2">
       <RouterLink
@@ -149,10 +153,10 @@ function openCommentDetail(): void {
           :src="comment.author?.avatar"
           :name="authorName"
           :name-color="comment.author?.nameColor"
-          size="xs"
+          size="lg" class="absolute left-2 top-3 !h-10 !w-10"
         />
         <span
-          class="truncate text-sm font-medium text-ink"
+          class="truncate text-[15px] font-bold text-ink"
           :style="{ color: comment.author?.nameColor ?? undefined }"
         >
           {{ authorName }}
@@ -161,22 +165,21 @@ function openCommentDetail(): void {
       </RouterLink>
 
       <template v-else>
-        <UserAvatar :name="authorName" anonymous size="xs" />
-        <span class="truncate text-sm font-medium text-ink-secondary">{{ authorName }}</span>
+        <UserAvatar :name="authorName" anonymous size="lg" class="absolute left-2 top-3 !h-10 !w-10" />
+        <span class="truncate text-[15px] font-bold text-ink-secondary">{{ authorName }}</span>
       </template>
 
       <time
-        class="ml-auto shrink-0 text-xs tabular-nums text-ink-muted"
+        class="shrink-0 text-sm tabular-nums text-ink-muted"
         :datetime="comment.createdAt"
       >
-        {{ formatRelativeTime(comment.createdAt) }}
+        · {{ formatRelativeTime(comment.createdAt) }}
       </time>
     </div>
 
     <!-- 正文（点击进入评论详情） -->
     <div
-      class="mt-1.5 cursor-pointer rounded-lg py-0.5 text-ink-secondary transition-colors hover:text-ink"
-      :class="depth === 1 ? 'sm:pl-8' : ''"
+      class="cursor-pointer py-0.5 text-ink transition-colors hover:text-ink"
       @click="openCommentDetail"
     >
       <MarkdownRenderer :content="comment.content" size="compact" />
@@ -184,27 +187,26 @@ function openCommentDetail(): void {
 
     <!-- 低对比度操作栏 -->
     <div
-      class="mt-1.5 flex items-center gap-4 text-xs tabular-nums text-ink-muted"
-      :class="depth === 1 ? 'sm:pl-8' : ''"
+      class="mt-1 flex min-h-8 items-center justify-between text-sm tabular-nums text-ink-muted"
     >
       <button
         type="button"
         class="inline-flex items-center gap-1 hover:text-primary pressable"
         :class="liked ? 'font-medium text-primary' : ''"
         :disabled="likeBusy"
-        @click="onToggleLike"
+        aria-label="点赞" :aria-pressed="liked" @click="onToggleLike"
       >
-        <AppSvgIcon name="thumbUp" :size="13" />
+        <AppSvgIcon name="heart" :size="17" />
         {{ formatNumber(likeCount) }}
       </button>
 
       <button
         type="button"
-        class="inline-flex items-center gap-1 hover:text-ink pressable"
+        class="order-first inline-flex items-center gap-1 hover:text-ink pressable"
         @click="emit('reply', comment)"
       >
-        <AppSvgIcon name="comment" :size="13" />
-        回复
+        <AppSvgIcon name="comment" :size="17" />
+        <span class="sr-only">回复</span>{{ replyCount || "" }}
       </button>
 
       <button
@@ -220,7 +222,7 @@ function openCommentDetail(): void {
       <button
         v-if="canDelete"
         type="button"
-        class="ml-auto inline-flex items-center gap-1 text-ink-muted hover:text-danger pressable disabled:opacity-50"
+        class="inline-flex items-center gap-1 text-ink-muted hover:text-danger pressable disabled:opacity-50"
         :disabled="deleting"
         @click="onDelete"
       >
@@ -231,25 +233,24 @@ function openCommentDetail(): void {
 
     <!-- 子回复区 -->
     <div
-      v-if="(comment.commentCount ?? 0) > 0 || children"
-      class="mt-1.5"
-      :class="depth === 1 ? 'sm:pl-8' : ''"
+      v-if="replyCount > 0 || children"
+      class="-ml-[58px]"
     >
       <button
         v-if="!children"
         type="button"
-        class="inline-flex items-center gap-1 py-1 text-xs font-medium text-primary hover:underline"
+        class="ml-[58px] inline-flex items-center gap-1 py-2 text-sm font-medium text-primary hover:underline"
         :disabled="childrenLoading"
         @click="loadChildren"
       >
         <AppSvgIcon name="chevronDown" :size="13" />
-        {{ childrenLoading ? "加载中…" : `展开 ${comment.commentCount ?? 0} 条回复` }}
+        {{ childrenLoading ? "加载中…" : `显示 ${replyCount} 条回复` }}
       </button>
 
       <template v-else>
         <button
           type="button"
-          class="inline-flex items-center gap-1 py-1 text-xs text-ink-muted transition-colors hover:text-ink"
+          class="ml-[58px] inline-flex items-center gap-1 py-2 text-sm text-ink-muted transition-colors hover:text-ink"
           @click="collapseChildren"
         >
           <AppSvgIcon name="chevronUp" :size="13" />
@@ -262,7 +263,8 @@ function openCommentDetail(): void {
           :comment="child"
           :depth="childDepth"
           @reply="emit('reply', $event)"
-          @deleted="loadChildren"
+          :refresh="refresh"
+          @deleted="refreshChildren"
         />
       </template>
     </div>

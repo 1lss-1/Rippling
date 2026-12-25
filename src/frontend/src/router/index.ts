@@ -157,13 +157,13 @@ const routes: RouteRecordRaw[] = [
         path: "post/:id",
         name: "post-detail",
         component: PostDetailView,
-        meta: { title: "帖子详情", showBack: true, showTabbar: false },
+        meta: { title: "帖子详情", showBack: true },
       },
       {
         path: "comment/:id",
         name: "comment-detail",
         component: CommentDetailView,
-        meta: { title: "评论详情", showBack: true, showTabbar: false },
+        meta: { title: "评论详情", showBack: true },
       },
       {
         path: "search",

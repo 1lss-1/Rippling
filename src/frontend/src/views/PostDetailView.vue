@@ -63,6 +63,7 @@ const error = shallowRef(false);
 const post = ref<PostInfo | null>(null);
 
 const comments = ref<PostInfo[]>([]);
+const refresh = shallowRef<{parent:string}>();
 const commentsLoading = shallowRef(false);
 const commentsError = shallowRef(false);
 
@@ -165,7 +166,7 @@ const composerEl = ref<InstanceType<typeof CommentComposer> | null>(null);
 const composerPlaceholder = computed(() =>
   replyTarget.value
     ? `回复 @${replyTarget.value.author?.username ?? "匿名用户"}…`
-    : "写下你的评论…（支持 Markdown）"
+    : "发布你的回复…"
 );
 
 const authorName = computed(() => post.value?.author?.username ?? "匿名用户");
@@ -345,14 +346,23 @@ async function onSubmitComment(content: string, authorVisible: boolean): Promise
   try {
     const parentId = replyTarget.value?.id ?? postId;
     await createComment(parentId, content, authorVisible);
-    showToast("评论成功", "success");
+    showToast("回复已发布", "success");
+    refresh.value = { parent: parentId };
     replyTarget.value = null;
-    await loadComments();
+    if (parentId === postId) {
+      if (post.value) post.value.commentCount = (post.value.commentCount ?? comments.value.length) + 1;
+      await loadComments();
+    }
   } catch {
     // client.ts 已自动 Toast
   } finally {
     submittingComment.value = false;
   }
+}
+
+function replyFromImage() {
+  lightboxOpen.value = false;
+  requestAnimationFrame(() => composerEl.value?.focus());
 }
 
 function onReply(comment: PostInfo): void {
@@ -365,6 +375,7 @@ function cancelReply(): void {
 }
 
 function onCommentDeleted(id: string): void {
+  if (post.value) post.value.commentCount = Math.max(0, (post.value.commentCount ?? comments.value.length) - 1);
   comments.value = comments.value.filter((c) => c.id !== id);
 }
 
@@ -548,7 +559,7 @@ onMounted(load);
         <section>
           <div class="flex items-center justify-between border-b border-subtle px-4 py-3 sm:px-6">
             <h2 class="text-sm font-semibold text-ink">
-              全部评论
+              全部回复
               <span class="ml-1 font-normal tabular-nums text-ink-muted">
                 {{ post.commentCount ?? comments.length }}
               </span>
@@ -566,15 +577,15 @@ onMounted(load);
               <CommentItem
                 v-for="comment in comments"
                 :key="comment.id"
-                :comment="comment"
+                :comment="comment" :refresh="refresh"
                 @reply="onReply"
                 @deleted="onCommentDeleted"
               />
             </div>
             <EmptyState
               v-else-if="!commentsLoading"
-              text="还没有评论"
-              description="发表第一条评论开启讨论吧。"
+              text="还没有回复"
+              description="来写第一条回复吧。"
               icon="comment"
             />
           </template>
@@ -585,10 +596,10 @@ onMounted(load);
     <!-- 中栏吸底评论输入栏（sticky bottom-0 完美贴合 660px 中栏与移动端全宽） -->
     <div
       v-if="post"
-      class="sticky bottom-0 z-20 -mb-6 border-t border-subtle px-3 pt-2.5 backdrop-blur-md sm:px-5"
+      class="sticky bottom-[calc(53px+env(safe-area-inset-bottom))] md:bottom-0 z-20 -mb-6 border-t border-subtle px-3 pt-2.5 backdrop-blur-md sm:px-5"
       style="
         background-color: color-mix(in srgb, var(--bg-canvas) 92%, transparent);
-        padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        padding-bottom: .5rem;
       "
     >
       <div
@@ -623,7 +634,13 @@ onMounted(load);
       :index="lightboxIndex"
       @update:index="lightboxIndex = $event"
       @close="lightboxOpen = false"
-    />
+      :author="authorName" :avatar="post?.author?.avatar" :caption="post?.content.replace(/!\[[^\]]*\]\([^)]*\)/g,'').trim() || post?.title || ''"
+      :likes="likeCount" :liked="liked" :replies="post?.commentCount ?? comments.length"
+      @like="onToggleLike" @share="copyShareLink" @reply="replyFromImage"
+    >
+      <FollowButton v-if="post?.authorId && post.author && post.authorId !== auth.userId"
+        :user-id="post.authorId" :following="following ?? false" @change="following = $event" />
+    </ImageLightbox>
   </div>
 </template>
 

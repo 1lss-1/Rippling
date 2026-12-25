@@ -173,7 +173,7 @@ onMounted(() => {
             rows="4"
             aria-label="匿名留言内容"
             class="w-full resize-none bg-transparent text-[15px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted"
-            placeholder="匿名说出你想说的话…不会公开你的任何身份信息"
+            placeholder="写下你的留言，其他同学看不到你的昵称"
             maxlength="1000"
           />
 

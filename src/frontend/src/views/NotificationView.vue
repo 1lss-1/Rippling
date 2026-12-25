@@ -90,15 +90,15 @@ const filterTabs = computed<TabOption[]>(() => [
 const emptyHint = computed(() => {
   switch (activeFilter.value) {
     case "comment":
-      return "暂无新的评论回复通知";
+      return "还没有新回复";
     case "follow":
-      return "暂无新的关注通知";
+      return "还没有新的关注者";
     case "message":
-      return "暂无新的私信通知";
+      return "还没有新私信";
     case "system":
-      return "暂无系统通知";
+      return "还没有系统通知";
     default:
-      return "暂无未读通知";
+      return "没有未读消息";
   }
 });
 

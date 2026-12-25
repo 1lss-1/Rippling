@@ -378,7 +378,7 @@ onMounted(() => {
         <PostCard v-for="post in posts" :key="post.id" :post="post" />
         <FeedSkeleton v-if="postsLoading && posts.length === 0" variant="elk" :count="3" />
         <div v-else-if="posts.length === 0" class="px-4 py-4">
-          <EmptyState text="还没有发过帖子" icon="file" />
+          <EmptyState text="还没有发布帖子" icon="file" />
         </div>
         <div v-if="postsHasMore" class="px-4 py-4 text-center">
           <button
@@ -417,7 +417,7 @@ onMounted(() => {
 
         <FeedSkeleton v-if="commentsLoading && comments.length === 0" variant="elk" :count="3" />
         <div v-else-if="comments.length === 0" class="px-4 py-4">
-          <EmptyState text="还没有发过评论" icon="comment" />
+          <EmptyState text="还没有发表回复" icon="comment" />
         </div>
         <div v-if="commentsHasMore" class="px-4 py-4 text-center">
           <button

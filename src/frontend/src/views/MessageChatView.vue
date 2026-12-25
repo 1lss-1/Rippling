@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
             name="content"
             :maxlength="CONTENT_MAX"
             class="input-base max-h-36 min-h-[52px] flex-1 resize-none leading-relaxed"
-            placeholder="输入私信内容…"
+            placeholder="写一条私信…"
             @keydown="onKeydown"
           />
           <button

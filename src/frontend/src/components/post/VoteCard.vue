@@ -162,7 +162,7 @@ function openVotePage(): void {
 
     <div v-else-if="optionsError" class="mt-2.5">
       <button type="button" class="text-xs text-primary hover:underline" @click="loadOptions">
-        加载失败，点击重试
+        加载失败，点此重试
       </button>
     </div>
 

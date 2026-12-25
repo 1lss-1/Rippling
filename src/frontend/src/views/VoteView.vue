@@ -131,7 +131,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <EmptyState v-else text="还没有投票" icon="chart" />
+      <EmptyState v-else text="暂时没有可参与的投票" icon="chart" />
     </template>
 
   </div>

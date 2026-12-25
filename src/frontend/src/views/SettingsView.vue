@@ -857,7 +857,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         spellcheck="false"
         class="input-base"
         maxlength="50"
-        placeholder="输入新用户名…"
+        placeholder="输入新昵称"
       />
     </form>
 
@@ -900,7 +900,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         autocomplete="off"
         class="input-base"
         maxlength="7"
-        placeholder="留空则移除名字牌子…"
+        placeholder="留空即可移除名牌"
       />
       <p class="mt-2 text-right text-xs tabular-nums text-ink-muted">
         {{ badgeDraft.length }}/7
@@ -946,7 +946,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         autocomplete="off"
         class="input-base"
         maxlength="100"
-        placeholder="写一句想展示在个人主页的话…"
+        placeholder="写一段个人简介…"
       />
       <p class="mt-2 text-right text-xs tabular-nums text-ink-muted">
         {{ signatureDraft.length }}/100
@@ -986,7 +986,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
       加载中…
     </div>
     <div v-else-if="devices.length === 0" class="py-8 text-center text-xs text-ink-muted">
-      暂无登录设备记录
+      没有登录设备记录
     </div>
     <ul v-else role="list" class="divide-y divide-[var(--border-subtle)]">
       <li

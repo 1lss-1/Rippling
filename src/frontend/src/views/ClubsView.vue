@@ -183,7 +183,7 @@ onMounted(load);
             v-model.trim="reasons[r.id]"
             class="input-base"
             maxlength="300"
-            placeholder="驳回时填写原因"
+            placeholder="请说明未通过的原因"
           />
           <button
             class="btn-secondary"

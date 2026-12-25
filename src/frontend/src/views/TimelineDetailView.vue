@@ -44,7 +44,7 @@ const composerEl = ref<InstanceType<typeof CommentComposer> | null>(null);
 const composerPlaceholder = computed(() =>
   replyTarget.value
     ? `回复 @${replyTarget.value.author?.username ?? "匿名用户"}…`
-    : "写下你的评论…（支持 Markdown）"
+    : "发布你的回复…"
 );
 
 async function load(): Promise<void> {
@@ -196,7 +196,7 @@ onMounted(load);
         <section>
           <div class="border-b border-subtle px-4 py-3 sm:px-6">
             <h2 class="text-sm font-semibold text-ink">
-              全部评论
+              全部回复
               <span class="ml-1 font-normal tabular-nums text-ink-muted">
                 {{ comments.length }}
               </span>
@@ -221,7 +221,7 @@ onMounted(load);
             </div>
             <EmptyState
               v-else-if="!commentsLoading"
-              text="还没有评论"
+              text="还没有回复"
               description="分享你对这段校园记忆的看法吧。"
               icon="comment"
             />

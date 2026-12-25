@@ -261,7 +261,7 @@ function goCreatePost(): void {
       <!-- 空状态 -->
       <EmptyState
         v-if="pinned.length === 0 && items.length === 0"
-        :text="channel === 'following' ? '暂时没有关注动态' : '还没有帖子'"
+        :text="channel === 'following' ? '关注的人还没有发布新动态' : '还没有帖子'"
         :description="channel === 'following' ? '关注同学后，可以在这里查看他们的公开动态。' : '来分享第一篇帖子吧。'"
       >
         <RouterLink v-if="channel === 'following'" to="/search" class="btn-primary">发现同学</RouterLink>
@@ -276,7 +276,7 @@ function goCreatePost(): void {
         <div v-if="loadingMore" class="text-xs text-ink-muted">正在加载更多…</div>
         <div v-else-if="loadMoreError">
           <button type="button" class="text-xs text-primary hover:underline" @click="loadMore">
-            加载失败，点击重试
+            加载失败，点此重试
           </button>
         </div>
         <button v-else-if="nextCursor" type="button" class="text-sm text-primary" @click="loadMore">加载更多</button>

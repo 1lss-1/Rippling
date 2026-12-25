@@ -89,7 +89,7 @@ onMounted(() => {
         </div>
 
         <div v-if="summary.recentTickets.length === 0" class="px-4 py-4">
-          <EmptyState text="暂无工单记录" icon="file" />
+          <EmptyState text="还没有收到反馈" icon="file" />
         </div>
 
         <ul v-else role="list" class="border-t border-subtle">

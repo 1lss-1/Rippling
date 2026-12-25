@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ImageLightbox from "../common/ImageLightbox.vue";
+import FollowButton from "../user/FollowButton.vue";
+import { getFollowStatus } from "../../api/follow";
 import VerifiedMark from "../user/VerifiedMark.vue";
 import { apiPost } from "../../api/client";
 import { toggleLike } from "../../api/like";
@@ -56,6 +59,18 @@ const preview = computed(() => {
   return plain;
 });
 
+const photoIndex = ref(-1);
+const following = ref<boolean | null>(null);
+async function openPhoto(_: string, index: number) {
+  photoIndex.value = index;
+  const id = props.post.author?.id;
+  if (!id || isAnonymous.value || !auth.userId || auth.userId === id || following.value !== null) return;
+  try {
+    following.value = (await getFollowStatus(id)).following;
+  } catch {
+    // Keep the gallery usable without follow status.
+  }
+}
 const imageUrls = computed(() => extractImageUrls(props.post.content));
 const hasText = computed(() => hasTextBesidesImages(props.post.content));
 
@@ -130,7 +145,7 @@ async function react(action: "like" | "save") {
       <h3 v-if="post.title && post.title !== preview" class="font-semibold">{{ post.title }}</h3>
       <p v-if="hasText" class="whitespace-pre-wrap" :class="{'line-clamp-6': long}">{{ preview.slice(0, 500) }}</p>
       <span v-if="long" class="text-primary">显示更多</span>
-      <PostImageStrip wide :urls="imageUrls" @open="openDetail" />
+      <PostImageStrip wide :urls="imageUrls" @open="openPhoto" />
       <div class="post-actions">
         <button aria-label="查看回复" @click.stop="openDetail"><AppSvgIcon name="comment" :size="18" />{{ post.commentCount ? formatNumber(post.commentCount) : '' }}</button>
         <button aria-label="点赞" :aria-pressed="!!liked" :disabled="pending" @click.stop="react('like')">
@@ -143,4 +158,12 @@ async function react(action: "like" | "save") {
       </div>
     </div>
   </article>
+  <ImageLightbox v-if="photoIndex >= 0" open :urls="imageUrls" v-model:index="photoIndex"
+    :author="authorName" :avatar="isAnonymous ? null : post.author?.avatar" :caption="preview || post.title || ''"
+    :likes="count" :liked="liked" :saved="saved" :replies="post.commentCount"
+    @close="photoIndex = -1" @reply="photoIndex = -1; openDetail()" @share="copyShareLink"
+    @like="react('like')" @save="react('save')">
+    <FollowButton v-if="following !== null && post.author?.id" :user-id="post.author.id"
+      :following="following" @change="following = $event" />
+  </ImageLightbox>
 </template>

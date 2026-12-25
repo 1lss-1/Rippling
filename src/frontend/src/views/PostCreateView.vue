@@ -9,6 +9,7 @@
   提交成功 → 跳转帖子详情。
 -->
 <script setup lang="ts">
+import ImageLightbox from "../components/common/ImageLightbox.vue";
 import PollEditor from "../components/post/PollEditor.vue";
 import { useAuthStore } from "../stores/auth";
 import { watch, computed, onMounted, ref, shallowRef } from "vue";
@@ -37,11 +38,16 @@ const CONTENT_LIMIT = 1000;
 
 const title = shallowRef("");
 const content = shallowRef("");
+const selectedPhoto = shallowRef(-1);
+// Keep uploads separate while writing. Existing APIs accept Markdown in the post body.
+const attachments = ref<string[]>([]);
+const imageMarkup = computed(() => attachments.value.map(url => `![图片](${url})`).join("\n"));
+const postBody = computed(() => [content.value.trim(), imageMarkup.value].filter(Boolean).join("\n\n"));
 const editorTab = shallowRef<"write" | "preview">("write");
 const submitting = shallowRef(false);
 
 const EDITOR_TABS: readonly TabOption[] = [
-  { value: "write", label: "写作" },
+  { value: "write", label: "编辑" },
   { value: "preview", label: "预览" },
 ];
 
@@ -76,16 +82,20 @@ try {
   const draft = JSON.parse(sessionStorage.getItem(draftKey)||"null");
   if(draft && auth.userId){
     title.value=draft.title;content.value=draft.content;mode.value=draft.mode==="selected" ? "private" : draft.mode;
+    if (Array.isArray(draft.images)) {
+      attachments.value = draft.images.filter((url: unknown) =>
+        typeof url === "string" && /^\/api\/image\?key=[^\s)]+$/.test(url));
+    }
     selectedBlockId.value=draft.block;requestId=draft.token;
     draftStatus.value="已恢复本标签页的草稿，请核对可见范围";
   }
 } catch { draftStatus.value="无法恢复草稿"; }
-watch([title,content,mode,selectedBlockId],()=>{
+watch([title,content,attachments,mode,selectedBlockId],()=>{
   if(published || !auth.userId) return;
   requestId=crypto.randomUUID();
   try {
-    if(!title.value && !content.value){ sessionStorage.removeItem(draftKey);draftStatus.value="";return; }
-    sessionStorage.setItem(draftKey,JSON.stringify({title:title.value,content:content.value,mode:mode.value,
+    if(!title.value && !postBody.value){ sessionStorage.removeItem(draftKey);draftStatus.value="";return; }
+    sessionStorage.setItem(draftKey,JSON.stringify({title:title.value,content:content.value,images:attachments.value,mode:mode.value,
       block:selectedBlockId.value,token:requestId}));
     draftStatus.value="草稿已保存在本标签页";
   } catch {draftStatus.value="浏览器无法保存草稿";}
@@ -121,8 +131,10 @@ function selectMode(next: PublishMode): void {
 
 const validationError = computed(() => {
   if (new Set(content.value.match(/#[\p{L}\p{N}_]+/gu)).size>3) return "最多选择三个话题";
-  if (!content.value.trim()) return "正文不能为空";
+  if (!postBody.value) return "请写下正文或添加图片";
   if (title.value.length > TITLE_LIMIT) return `标题最多 ${TITLE_LIMIT} 字`;
+  if (attachments.value.length && postBody.value.length > CONTENT_LIMIT)
+    return `图文内容超出限制，请减少 ${postBody.value.length - CONTENT_LIMIT} 个字符或移除图片`;
   if (content.value.length > CONTENT_LIMIT) return `正文最多 ${CONTENT_LIMIT} 字`;
   if (mode.value === "block" && !selectedBlockId.value) return "请选择社区，或切换到全校广场";
   return "";
@@ -135,7 +147,7 @@ async function onSubmit(): Promise<void> {
     const result = await createPost({
       requestId,
       title: title.value.trim() || undefined,
-      content: content.value.trim(),
+      content: postBody.value,
       visibility: mode.value === "private" ? "private" : "public",
       blockId: mode.value === "block" ? selectedBlockId.value : undefined,
     });
@@ -144,7 +156,7 @@ async function onSubmit(): Promise<void> {
     showToast("发布成功", "success");
     void router.replace({ name: "post-detail", params: { id: result.id } });
   } catch {
-    draftStatus.value="发布未确认，保留原文，可再次提交";
+    draftStatus.value="暂时无法确认发布结果，草稿已保留";
   } finally {
     submitting.value = false;
   }
@@ -156,7 +168,6 @@ async function onSubmit(): Promise<void> {
 
 
 const imageInputEl = ref<HTMLInputElement | null>(null);
-const contentEl = ref<HTMLTextAreaElement | null>(null);
 const uploadingImage = shallowRef(false);
 
 function onUploadImage(): void {
@@ -171,7 +182,7 @@ async function onImagePicked(event: Event): Promise<void> {
   if (!file || uploadingImage.value || submitting.value) return;
 
   if (!file.type.startsWith("image/")) {
-    showToast("只能选图片文件", "error");
+    showToast("请选择图片文件", "error");
     return;
   }
   if (file.size > MAX_IMAGE_SIZE) {
@@ -188,19 +199,9 @@ async function onImagePicked(event: Event): Promise<void> {
     const thumbnail = await preparePostPhoto(compressed, 96 * 1024, true);
     const { url } = await uploadImage(compressed, thumbnail);
 
-    const textarea = contentEl.value;
-    const markdown = `\n![图片](${url})\n`;
-    const start = textarea?.selectionStart ?? content.value.length;
-    const end = textarea?.selectionEnd ?? content.value.length;
-    content.value = content.value.slice(0, start) + markdown + content.value.slice(end);
-    const caret = start + markdown.length;
+    attachments.value.push(url);
     editorTab.value = "write";
-    requestAnimationFrame(() => {
-      textarea?.focus();
-      textarea?.setSelectionRange(caret, caret);
-    });
-
-    showToast("图片已插入", "success");
+    showToast("图片已添加", "success");
   } catch {
     // uploadImage 已 Toast
   } finally {
@@ -208,7 +209,7 @@ async function onImagePicked(event: Event): Promise<void> {
   }
 }
 
-const previewContent = computed(() => content.value || "（暂无内容）");
+const previewContent = computed(() => postBody.value || "写下正文或添加图片后即可预览");
 
 onMounted(async () => {
   // 先确定来源，列表加载完成后不再改变用户选择的发布范围。
@@ -234,7 +235,7 @@ onMounted(async () => {
 
 <template>
   <form
-    class="mx-auto max-w-2xl space-y-5 px-4 pb-24 pt-4 sm:px-5 sm:pb-10 sm:pt-5"
+    class="mx-auto max-w-2xl space-y-5 px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 lg:pb-10 sm:pt-5"
     @submit.prevent="!poll && onSubmit()"
   >
     <p v-if="draftStatus" role="status" class="text-xs text-ink-muted">{{draftStatus}}</p>
@@ -275,8 +276,8 @@ onMounted(async () => {
           v-model="selectedBlockId"
           :options="blockOptions"
           :disabled="blocksLoading"
-          :placeholder="blocksLoading ? '加载板块中…' : '选择要发到的吧'"
-          aria-label="选择要发到的吧"
+          :placeholder="blocksLoading ? '正在加载社区…' : '选择社区'"
+          aria-label="选择社区"
         />
         <p class="px-0.5 text-xs text-ink-muted">
           仅成员可在吧内发帖。要全局发布，请选「全校广场」。
@@ -302,7 +303,7 @@ onMounted(async () => {
         type="text"
         autocomplete="off"
         class="input-base font-medium"
-        placeholder="用一句话概括主题（100 字以内）…"
+        placeholder="添加标题"
         :maxlength="TITLE_LIMIT"
       />
     </div>
@@ -323,21 +324,32 @@ onMounted(async () => {
       <div
         class="rounded-xl border border-strong bg-surface transition-colors focus-within:border-primary"
       >
-        <div v-if="editorTab === 'preview'" class="min-h-[220px] p-4">
+        <div v-if="editorTab === 'preview'" class="min-h-[140px] p-4">
           <MarkdownRenderer :content="previewContent" size="reading" />
         </div>
         <textarea
           v-else
           id="post-content"
-          ref="contentEl"
           v-model="content"
           name="content"
-          rows="8"
-          class="min-h-[220px] w-full resize-y bg-transparent p-4 text-[15px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted"
-          placeholder="写下你的想法，支持 Markdown 语法（1000 字以内）…"
+          rows="5"
+          class="min-h-[140px] w-full resize-y bg-transparent p-4 text-[15px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted"
+          placeholder="分享校园里的新鲜事…"
           :maxlength="CONTENT_LIMIT"
         />
 
+        <div v-if="attachments.length && editorTab === 'write'" class="flex gap-2 overflow-x-auto p-3" aria-label="已添加的图片">
+          <div v-for="(photo, i) in attachments" :key="i" class="relative shrink-0">
+            <button type="button" @click="selectedPhoto = i">
+              <img :src="photo" class="h-24 w-24 rounded-xl object-cover" :alt="`预览图片 ${i+1}`" />
+            </button>
+            <button type="button" :aria-label="`移除图片 ${i+1}`" :disabled="submitting"
+              class="absolute top-1 right-1 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white"
+              @click="attachments.splice(i, 1)"><AppSvgIcon name="close" :size="16" /></button>
+          </div>
+        </div>
+        <ImageLightbox v-if="selectedPhoto >= 0" open :urls="attachments"
+          v-model:index="selectedPhoto" @close="selectedPhoto = -1" />
         <!-- 底部工具行 -->
         <div class="flex items-center gap-3 border-t border-subtle px-3.5 py-2.5">
           <button
@@ -347,7 +359,7 @@ onMounted(async () => {
             @click="onUploadImage"
           >
             <AppSvgIcon name="image" :size="15" />
-            <span>{{ uploadingImage ? "上传中…" : "插入图片" }}</span>
+            <span>{{ uploadingImage ? "上传中…" : "添加图片" }}</span>
           </button>
           <input
             ref="imageInputEl"
@@ -366,12 +378,12 @@ onMounted(async () => {
     <p class="rounded-xl bg-canvas-soft p-3 text-sm">
       {{mode==="block" ? "发布到 "+(blocks.find(b=>b.id===selectedBlockId)?.name||"待选社区")+"" :
         mode==="private" ? "仅自己可见" : "全校广场 · 公开"}}
-      <span class="mt-1 block text-xs text-ink-muted">正文中可加 0–3 个 #话题</span>
+      <span class="mt-1 block text-xs text-ink-muted">在正文中输入 # 添加话题，最多 3 个</span>
     </p>
-    <p class="text-xs text-ink-muted">每周可上传 6 张图片，周一零点重置。反馈截图单独计算。</p>
+    <p class="text-xs text-ink-muted">每周可上传 6 张图片，周一零点重置。反馈截图不占用此额度。</p>
     <!-- 校验提示 -->
     <p
-      v-if="validationError && content"
+      v-if="validationError && postBody"
       role="alert"
       class="text-xs text-danger"
     >

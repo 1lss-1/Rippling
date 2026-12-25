@@ -6,6 +6,8 @@
 -->
 <script setup lang="ts">
 import { computed, ref, shallowRef } from "vue";
+import UserAvatar from "../user/UserAvatar.vue";
+import { useAuthStore } from "../../stores/auth";
 import MarkdownRenderer from "../markdown/MarkdownRenderer.vue";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
 
@@ -14,13 +16,14 @@ withDefaults(
     placeholder?: string;
     busy?: boolean;
   }>(),
-  { placeholder: "写下你的评论…（支持 Markdown）", busy: false }
+  { placeholder: "发布你的回复…", busy: false }
 );
 
 const emit = defineEmits<{
   submit: [content: string, authorVisible: boolean];
 }>();
 
+const auth = useAuthStore();
 const content = shallowRef("");
 const anonymous = shallowRef(false);
 const preview = shallowRef(false);
@@ -38,7 +41,7 @@ function onSubmit(): void {
 
 function focus(): void {
   preview.value = false;
-  textareaEl.value?.focus();
+  requestAnimationFrame(() => textareaEl.value?.focus());
 }
 
 defineExpose({ focus });
@@ -46,9 +49,10 @@ defineExpose({ focus });
 
 <template>
   <div
-    class="rounded-xl border border-strong bg-surface transition-colors focus-within:border-primary"
+    class="group relative rounded-3xl bg-hover p-1 focus-within:ring-1 focus-within:ring-primary"
   >
-    <!-- 编辑 / 预览区 -->
+    <UserAvatar v-if="!preview" class="absolute left-2 top-2" size="sm" :anonymous="anonymous"
+      :name="auth.username || '访客'" :src="anonymous ? null : auth.session?.user.image" />
     <div v-if="preview" class="min-h-[68px] max-h-44 overflow-y-auto px-3.5 py-2.5">
       <MarkdownRenderer :content="previewContent" size="compact" />
     </div>
@@ -56,14 +60,14 @@ defineExpose({ focus });
       v-else
       ref="textareaEl"
       v-model="content"
-      rows="2"
-      class="min-h-[68px] max-h-44 w-full resize-none bg-transparent px-3.5 py-2.5 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted sm:text-sm"
+      rows="1"
+      class="block min-h-[42px] focus:min-h-[84px] max-h-44 w-full resize-none bg-transparent pl-12 pr-3 py-2.5 text-base leading-relaxed text-ink outline-none placeholder:text-ink-muted sm:text-sm"
       :placeholder="placeholder"
       maxlength="300"
     />
 
     <!-- 底部轻量工具栏 -->
-    <div class="flex items-center gap-2.5 border-t border-subtle px-3 py-1.5">
+    <div :class="content || preview ? 'flex' : 'hidden group-focus-within:flex'" class="items-center gap-2 px-2 py-1">
       <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-ink-secondary select-none">
         <input
           v-model="anonymous"

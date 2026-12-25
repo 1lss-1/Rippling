@@ -344,7 +344,7 @@ async function handleSubmit(): Promise<void> {
             autocomplete="off"
             spellcheck="false"
             class="input-base font-mono text-sm"
-            placeholder="被举报对象的 ID…"
+            placeholder="输入举报对象的 ID"
           />
         </div>
       </template>
@@ -401,7 +401,7 @@ async function handleSubmit(): Promise<void> {
           autocomplete="off"
           spellcheck="false"
           class="input-base"
-          placeholder="例如 https://…（证明材料链接）"
+          placeholder="粘贴相关材料的链接"
         />
       </div>
 

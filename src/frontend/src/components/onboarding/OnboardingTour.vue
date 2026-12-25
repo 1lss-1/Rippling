@@ -178,13 +178,15 @@ const tooltipStyle = computed(() => {
   const vh = window.innerHeight;
   const width = Math.min(340, vw - 24);
   const left = Math.min(Math.max(12, h.left + h.width / 2 - width / 2), vw - width - 12);
-  const above = h.top > 240;
-  const top = above ? h.top - 10 : Math.min(h.top + h.height + 10, vh - 120);
+  // 长列表可能覆盖整个视口，优先让操作区留在屏幕内。
+  const above = h.top > vh - h.top - h.height;
+  const edge = above ? vh - h.top + 10 : h.top + h.height + 10;
+  const offset = Math.max(12, Math.min(edge, vh - 240));
   return {
     left: `${left}px`,
-    top: `${top}px`,
+    [above ? "bottom" : "top"]: `${offset}px`,
     width: `${width}px`,
-    transform: above ? "translateY(-100%)" : "none",
+    maxHeight: `calc(100dvh - ${offset+16}px - env(safe-area-inset-bottom) - env(safe-area-inset-top))`,
   };
 });
 </script>
@@ -192,7 +194,7 @@ const tooltipStyle = computed(() => {
 <template>
   <div
     v-if="tourOpen && step"
-    class="fixed inset-0 z-[100]"
+    class="fixed inset-0 z-[100] overflow-hidden"
     role="dialog"
     aria-modal="true"
     :aria-label="step.title"
@@ -217,7 +219,7 @@ const tooltipStyle = computed(() => {
 
     <!-- 引导卡片（收敛圆角 rounded-xl + shadow-popover） -->
     <div
-      class="panel-pop absolute z-[102] rounded-xl border border-subtle bg-surface p-4 shadow-popover"
+      class="max-h-[calc(100dvh-40px)] overflow-y-auto overscroll-contain absolute z-[102] rounded-xl border border-subtle bg-surface p-4 shadow-popover"
       :class="
         centered
           ? 'left-1/2 top-1/2 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2'
@@ -242,7 +244,7 @@ const tooltipStyle = computed(() => {
 
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{{ step.body }}</p>
 
-      <div class="mt-4 flex items-center gap-2">
+      <div class="sticky bottom-0 mt-4 flex items-center gap-2 bg-surface">
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1" aria-hidden="true">
           <span
             v-for="(s, i) in tourSteps"

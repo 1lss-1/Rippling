@@ -220,7 +220,7 @@ watch(
             v-model="keyword"
             type="search"
             class="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
-            placeholder="搜索帖子、用户、板块…"
+            placeholder="搜索帖子、用户或社区"
             enterkeyhint="search"
           />
           <button

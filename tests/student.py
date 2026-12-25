@@ -79,7 +79,7 @@ with sync_playwright() as pw:
         p.get_by_role("button",name="个人菜单").wait_for()
         assert p.get_by_role("button",name="个人菜单").bounding_box()["x"]==12
     p.get_by_role("button",name="正在关注").click()
-    p.get_by_text("暂时没有关注动态").wait_for()
+    p.get_by_text("关注的人还没有发布新动态").wait_for()
     p.goto(origin+"/apps")
     p.locator('[data-tour="apps-list"] a[href="/tickets"]').click()
     p.get_by_role("link",name="写反馈").click()
@@ -153,15 +153,31 @@ with sync_playwright() as pw:
     p.reload()
     p.locator("#post-content").wait_for()
     assert "测试草稿" in p.locator("#post-content").input_value()
+    # Draft images stay out of the text field and serialize only when submitted.
+    p.evaluate("""() => {
+      const key = 'ly.draft.demo.';
+      const draft = JSON.parse(sessionStorage.getItem(key));
+      draft.images = ['/api/image?key=first', '/api/image?key=second'];
+      sessionStorage.setItem(key, JSON.stringify(draft));
+    }""")
+    p.reload()
+    p.get_by_alt_text("预览图片 2").click()
+    p.get_by_role("button",name="上一张",exact=True).click()
+    p.keyboard.press("Escape")
+    p.get_by_role("button",name="移除图片 1",exact=True).click()
+    p.reload()
+    p.get_by_alt_text("预览图片 1").wait_for()
+    assert "/api/image" not in p.locator("#post-content").input_value()
     for _ in range(2):
         p.get_by_role("button",name="发布帖子",exact=True).last.click()
-        p.get_by_text("发布未确认",exact=False).wait_for()
+        p.get_by_text("暂时无法确认发布结果",exact=False).wait_for()
+    assert sent[0]["content"].endswith("![图片](/api/image?key=second)") and "key=first" not in sent[0]["content"]
     assert len(sent)==2 and sent[0]==sent[1] and sent[0]["visibility"]=="private"
     p.goto(origin+"/post/create?blockId=photography")
     p.get_by_role("radio",name="全校广场").click()
     p.locator("#post-content").fill("不选吧的广场帖")
     p.get_by_role("button",name="发布帖子",exact=True).last.click()
-    p.get_by_text("发布未确认",exact=False).wait_for()
+    p.get_by_text("暂时无法确认发布结果",exact=False).wait_for()
     assert sent[-1]["visibility"]=="public" and "blockId" not in sent[-1]
     p.evaluate("localStorage.setItem('ly.composer','modal')")
     p.reload()

@@ -11,7 +11,7 @@ withDefaults(
     /** 重试按钮文案 */
     retryText?: string;
   }>(),
-  { message: "加载失败，请稍后重试", retryText: "重试" }
+  { message: "暂时无法加载，请稍后重试", retryText: "重试" }
 );
 
 const emit = defineEmits<{ retry: [] }>();

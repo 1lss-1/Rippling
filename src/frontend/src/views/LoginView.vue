@@ -89,7 +89,7 @@ async function handleSubmit(): Promise<void> {
           autocomplete="username"
           spellcheck="false"
           class="input-base"
-          placeholder="例如 20240001…"
+          placeholder="输入学号"
         />
       </div>
 
@@ -104,7 +104,7 @@ async function handleSubmit(): Promise<void> {
           type="password"
           autocomplete="current-password"
           class="input-base"
-          placeholder="请输入密码…"
+          placeholder="输入密码"
         />
       </div>
 

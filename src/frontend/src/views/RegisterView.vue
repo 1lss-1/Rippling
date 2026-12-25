@@ -142,7 +142,7 @@ async function handleSubmit(): Promise<void> {
           autocomplete="nickname"
           spellcheck="false"
           class="input-base"
-          placeholder="设置你的显示昵称…"
+          placeholder="设置昵称"
         />
       </div>
 
@@ -174,7 +174,7 @@ async function handleSubmit(): Promise<void> {
           type="password"
           autocomplete="new-password"
           class="input-base"
-          placeholder="至少 8 位字符…"
+          placeholder="至少 8 个字符"
         />
       </div>
 
@@ -189,7 +189,7 @@ async function handleSubmit(): Promise<void> {
           type="password"
           autocomplete="new-password"
           class="input-base"
-          placeholder="再次输入密码…"
+          placeholder="再次输入密码"
         />
       </div>
 

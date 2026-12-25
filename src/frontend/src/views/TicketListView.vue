@@ -27,7 +27,7 @@ const error = shallowRef(false);
 const tickets = ref<TicketInfo[]>([]);
 const hasMore = shallowRef(true);
 
-const emptyText = computed(() => queue.value ? "暂无工单" : "暂无反馈记录");
+const emptyText = computed(() => queue.value ? "暂无工单" : "你还没有提交过反馈");
 function fetchPage(offset: number) {
   return queue.value ? listTickets({
     status: route.query.queue === "open" ? "open" : undefined,

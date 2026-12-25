@@ -60,13 +60,13 @@ export interface TourStep {
 export const WELCOME_STEP: TourStep = {
   id: "welcome",
   title: "第一次来？用一分钟熟悉一下",
-  body: "接下来会带你走一遍首页、板块、应用、我的、帖子详情和搜索，每条只说一件事。随时可以跳过 —— 之后在「设置」里还能再看一遍。",
+  body: "先看看怎么浏览校园动态、发帖和查看消息。你可以随时跳过，之后在设置里重新打开引导。",
 };
 
 export const FINISH_STEP: TourStep = {
   id: "finish",
   title: "就这些，开始用吧",
-  body: "想再看一遍：我的 → 设置 → 重新观看使用引导。遇到问题或者想建板块，去「我的主页 → 反馈中心」提交。",
+  body: "遇到问题或想创建社区？前往「我的主页」里的「反馈中心」。",
 };
 
 /** 首页第一条帖子的 id（用于「帖子详情」那一步），由首页加载后回填 */
@@ -102,63 +102,63 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: "/",
       target: '[data-tour="home-feed"]',
       title: "首页 · 推荐流",
-      body: "这里按点赞、评论、关注、板块和时间算分排序，越新越活跃的内容越靠前。滑到底部会自动加载下一页。",
+      body: "这里会推荐近期活跃的帖子。向下滑动可以查看更多。",
     },
     {
       id: "home-pinned",
       route: "/",
       target: '[data-tour="home-pinned"]',
       title: "首页 · 置顶区",
-      body: "管理员置顶的通知固定在最上面；你点开过的置顶会自动折叠，不用每次都滚一遍。",
+      body: "置顶通知会显示在最上方，读过后会自动折叠。",
     },
     {
       id: "header-search",
       route: "/",
       target: '[data-tour="header-search"]',
       title: "搜索",
-      body: "搜帖子、评论、用户、板块、大事记、匿名留言。进搜索页后可以按类型只看其中一类。",
+      body: "搜索帖子、用户或社区，也可以按类型筛选结果。",
     },
     {
       id: "home-fab",
       route: "/",
       target: '[data-tour="home-fab"]',
       title: "发帖",
-      body: "点右下角发帖。默认发到全校广场，无需选吧。也可以发到某个吧、仅自己可见或指定可见用户。",
+      body: "点右下角的发布按钮。帖子默认发到全校广场，也可以选择社区或设为仅自己可见。",
     },
     {
       id: "tabbar",
       route: "/",
       target: '[data-tour="tabbar"]',
       title: "五个主入口",
-      body: "从左到右是主页、搜索、我的主页、社区和消息。社区里可以找吧、关注话题。",
+      body: "从底部切换主页、搜索、个人主页、社区和消息。",
     },
     {
       id: "blocks",
       route: "/blocks",
       target: '[data-tour="blocks-list"]',
       title: "板块",
-      body: "上半部分是「我的板块」，下面是还能申请的板块。锁定的板块只能申请或邀请进入，退不出来的是官方年级/班级板块。",
+      body: "这里可以查看已加入的社区，也可以申请加入新社区。",
     },
     {
       id: "apps",
       route: "/apps",
       target: '[data-tour="apps-list"]',
       title: "应用",
-      body: "在校园应用中查看投票、匿名留言和档案。意见、申诉和申请都在反馈中心。",
+      body: "在这里查看校园应用。反馈、举报和申诉统一在反馈中心处理。",
     },
     {
       id: "profile",
       route: "/profile",
       target: '[data-tour="profile-menu"]',
       title: "我的",
-      body: "在「编辑资料」中修改个人信息。展开「更多功能」可申请认证或退出登录。",
+      body: "点「编辑资料」更新个人信息，在「更多功能」中查看其他选项。",
     },
     {
       id: "search",
       route: "/search",
       target: '[data-tour="search-tabs"]',
       title: "搜索页",
-      body: "上面这一排按类型筛选；翻页的「加载更多」是按你看得见的结果翻的，不会因为有些内容你没权限而卡住。",
+      body: "选择上方的分类，快速找到想看的内容。",
     },
   ];
 
@@ -168,7 +168,7 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: `/post/${firstPostId}`,
       target: '[data-tour="post-actions"]',
       title: "帖子详情",
-      body: "点赞、评论、编辑和删除都在这一行；评论支持 Markdown，匿名发评论会显示「匿名用户」。",
+      body: "点爱心点赞，在底部写回复。选择匿名后，其他人会看到「匿名用户」。",
     });
   }
 

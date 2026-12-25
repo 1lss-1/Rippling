@@ -143,7 +143,7 @@ onMounted(load);
       <EmptyState
         v-else-if="hasAnyBlock"
         icon="blocks"
-        text="还没有加入板块"
+        text="你还没有加入社区"
         description="从下方推荐板块挑一个感兴趣的加入吧。"
       />
 
@@ -168,7 +168,7 @@ onMounted(load);
         </div>
       </section>
 
-      <EmptyState v-if="!hasAnyBlock" icon="blocks" text="还没有板块" />
+      <EmptyState v-if="!hasAnyBlock" icon="blocks" text="暂时没有可加入的社区" />
     </template>
   </div>
 </template>

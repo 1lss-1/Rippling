@@ -110,7 +110,7 @@ async function submitQuestion(): Promise<void> {
   asking.value = true;
   try {
     await createQuestion(ownerId.value, content);
-    showToast("提问成功，回答后公开展示", "success");
+    showToast("问题已发送，对方回答后将公开显示", "success");
     questionDraft.value = "";
   } catch {
     // client.ts 已自动 Toast
@@ -124,7 +124,7 @@ function onAskBlocked(): void {
     void router.push({ path: "/login", query: { redirect: route.fullPath } });
     return;
   }
-  showToast("需要关注 TA 后才能提问", "error");
+  showToast("关注对方后才能提问", "error");
 }
 
 const activeAnswerId = shallowRef<string | null>(null);
@@ -155,7 +155,7 @@ async function submitAnswer(questionId: string): Promise<void> {
   answering.value = true;
   try {
     await answerQuestion(questionId, answer);
-    showToast("回答成功", "success");
+    showToast("回答已发布", "success");
     closeAnswer();
     await loadQuestions(true);
   } catch {
@@ -269,7 +269,7 @@ onMounted(load);
             class="w-full resize-none bg-transparent text-[15px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted disabled:opacity-50"
             :maxlength="CONTENT_MAX"
             :disabled="needFollowToAsk || asking"
-            placeholder="想问 TA 点什么？提问完全匿名，箱主回答后将公开展示…"
+            placeholder="匿名提问，对方回答后将公开问答内容"
           />
           <div class="mt-2.5 flex items-center gap-2 border-t border-subtle pt-2.5">
             <span class="inline-flex items-center gap-1 text-xs text-ink-muted">
@@ -330,7 +330,7 @@ onMounted(load);
                 rows="3"
                 class="input-base resize-y leading-relaxed"
                 :maxlength="CONTENT_MAX"
-                placeholder="写下你的回答…提交后将与问题一起公开展示"
+                placeholder="写下回答，发布后将与问题一起公开"
               />
               <div class="mt-2.5 flex items-center justify-between gap-2">
                 <span class="text-xs tabular-nums text-ink-muted">

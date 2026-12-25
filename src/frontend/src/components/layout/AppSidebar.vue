@@ -7,7 +7,9 @@
   - 平板折叠态通过 reka-ui Tooltip 悬停提示名称
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
+import { getMyPermissions } from "../../utils/myPermissions";
+import { hasPermission, PERM_ACCESS_ADMIN_PANEL } from "../../utils/permission";
+import { watch, computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
 import { useRoute, type RouteLocationRaw } from "vue-router";
 import {
   TooltipContent,
@@ -35,6 +37,13 @@ interface SidebarItem {
 
 const route = useRoute();
 const auth = useAuthStore();
+const canAdmin = shallowRef(false);
+watch(() => auth.userId, async id => {
+  canAdmin.value = false;
+  if (!id) return;
+  const mask = await getMyPermissions();
+  if (id === auth.userId) canAdmin.value = hasPermission(mask, PERM_ACCESS_ADMIN_PANEL);
+}, {immediate:true});
 const theme = useThemeStore();
 const notification = useNotificationStore();
 
@@ -161,6 +170,9 @@ function itemClass(item: SidebarItem): string {
               </TooltipContent>
             </TooltipPortal>
           </TooltipRoot>
+          <RouterLink v-if="canAdmin" class="flex items-center justify-center gap-3.5 px-2 lg:justify-start" to="/admin" aria-label="管理工作台">
+            <AppSvgIcon name="shield" /><span class="hidden text-lg lg:inline">管理工作台</span>
+          </RouterLink>
         </nav>
       </div>
 

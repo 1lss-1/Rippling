@@ -1,8 +1,8 @@
 <!--
-  板块详情页（/block/:id）
+  社区详情页（/block/:id）
 
   Elk 无边框信息流 + 紧凑管理面板：
-    - 顶栏板块信息改为通栏分割头，低频/危险操作收口至 AppDropdown
+    - 顶栏社区信息改为通栏分割头，低频/危险操作收口至 AppDropdown
     - 帖子流改为 1px 分割线流（FeedSkeleton 骨架加载）
     - 管理面板改用 AppTabs（reka-ui Tabs）、MemberItem（AppDropdown）、
       PermissionEditor（AppDialog + AppSwitch）、AppSelect（转让目标）
@@ -152,7 +152,7 @@ const blockMoreMenu = computed<DropdownItem[]>(() => {
   if (canLock.value) {
     items.push({
       key: "lock",
-      label: block.value.isLocked ? "解锁板块" : "锁定板块",
+      label: block.value.isLocked ? "解锁社区" : "锁定社区",
       icon: "lock",
       disabled: actionBusy.value,
     });
@@ -160,7 +160,7 @@ const blockMoreMenu = computed<DropdownItem[]>(() => {
   if (block.value.isMember && !isOwner.value) {
     items.push({
       key: "leave",
-      label: "退出板块",
+      label: "退出社区",
       icon: "logout",
       disabled: actionBusy.value,
       separatorBefore: items.length > 0,
@@ -169,7 +169,7 @@ const blockMoreMenu = computed<DropdownItem[]>(() => {
   if (canDelete.value) {
     items.push({
       key: "delete",
-      label: "删除板块",
+      label: "删除社区",
       icon: "trash",
       danger: true,
       disabled: actionBusy.value,
@@ -282,9 +282,9 @@ async function handleJoin(): Promise<void> {
 
 async function handleLeave(): Promise<void> {
   const confirmed = await confirmAction({
-    title: "确定退出该板块吗？",
-    description: "退出后将失去成员权限，锁定板块需重新申请才能进入。",
-    confirmText: "退出板块",
+    title: "确定退出该社区吗？",
+    description: "退出后将失去成员权限，锁定社区需重新申请才能进入。",
+    confirmText: "退出社区",
     variant: "danger",
   });
   if (!confirmed) return;
@@ -292,7 +292,7 @@ async function handleLeave(): Promise<void> {
   actionBusy.value = true;
   try {
     await leaveBlock(blockId);
-    showToast("已退出板块", "success");
+    showToast("已退出社区", "success");
     await load();
     await loadPosts();
   } catch {
@@ -306,10 +306,10 @@ async function handleToggleLock(): Promise<void> {
   if (!block.value) return;
   const willLock = !block.value.isLocked;
   const confirmed = await confirmAction({
-    title: willLock ? "确定锁定该板块吗？" : "确定解锁该板块吗？",
+    title: willLock ? "确定锁定该社区吗？" : "确定解锁该社区吗？",
     description: willLock
       ? "锁定后非成员不可见，且暂停发帖等写操作。"
-      : "解锁后将恢复板块正常访问与发帖。",
+      : "解锁后将恢复社区正常访问与发帖。",
     confirmText: willLock ? "锁定" : "解锁",
   });
   if (!confirmed) return;
@@ -318,10 +318,10 @@ async function handleToggleLock(): Promise<void> {
   try {
     if (willLock) {
       await lockBlock(blockId);
-      showToast("板块已锁定", "success");
+      showToast("社区已锁定", "success");
     } else {
       await unlockBlock(blockId);
-      showToast("板块已解锁", "success");
+      showToast("社区已解锁", "success");
     }
     await load();
   } catch {
@@ -333,9 +333,9 @@ async function handleToggleLock(): Promise<void> {
 
 async function handleDelete(): Promise<void> {
   const confirmed = await confirmAction({
-    title: "确定删除该板块吗？",
+    title: "确定删除该社区吗？",
     description: "此操作不可恢复，请谨慎确认。",
-    confirmText: "删除板块",
+    confirmText: "删除社区",
     variant: "danger",
   });
   if (!confirmed) return;
@@ -343,7 +343,7 @@ async function handleDelete(): Promise<void> {
   actionBusy.value = true;
   try {
     await deleteBlock(blockId);
-    showToast("板块已删除", "success");
+    showToast("社区已删除", "success");
     void router.replace({ name: "blocks" });
   } catch {
     actionBusy.value = false;
@@ -358,7 +358,7 @@ function onSelectBlockAction(key: string): void {
 
 function goCreatePost(): void {
   if (block.value?.isLocked) {
-    showToast("板块已锁定，无法发帖", "error");
+    showToast("社区已锁定，无法发帖", "error");
     return;
   }
   void router.push({ name: "post-create", query: { blockId } });
@@ -438,7 +438,7 @@ async function savePermissions(permissions: string): Promise<void> {
 async function handleRemoveMember(member: BlockMemberInfo): Promise<void> {
   const confirmed = await confirmAction({
     title: `移除成员「${member.username}」？`,
-    description: "移除后对方将不再是该板块成员。",
+    description: "移除后对方将不再是该社区成员。",
     confirmText: "移除",
     variant: "danger",
   });
@@ -459,7 +459,7 @@ async function handleRemoveMember(member: BlockMemberInfo): Promise<void> {
 async function handleBlacklistMember(member: BlockMemberInfo): Promise<void> {
   const confirmed = await confirmAction({
     title: `将「${member.username}」加入黑名单？`,
-    description: "该用户将被移除成员身份且无法再申请加入本板块。",
+    description: "该用户将被移除成员身份且无法再申请加入本社区。",
     confirmText: "加入黑名单",
     variant: "danger",
   });
@@ -525,12 +525,12 @@ async function handleRemoveBlacklist(entry: BlockBlacklistEntry): Promise<void> 
 async function handleTransfer(): Promise<void> {
   const target = members.value.find((m) => m.userId === transferTargetId.value);
   if (!target) {
-    showToast("请选择新板块长", "error");
+    showToast("请选择新社区长", "error");
     return;
   }
   const confirmed = await confirmAction({
-    title: `将板块转让给「${target.username}」？`,
-    description: "转让后你将变为普通成员，不再拥有板块长权限。",
+    title: `将社区转让给「${target.username}」？`,
+    description: "转让后你将变为普通成员，不再拥有社区长权限。",
     confirmText: "确认转让",
     variant: "danger",
   });
@@ -539,7 +539,7 @@ async function handleTransfer(): Promise<void> {
   manageBusy.value = true;
   try {
     await transferOwnership(blockId, target.userId);
-    showToast("板块已转让", "success");
+    showToast("社区已转让", "success");
     transferTargetId.value = "";
     await Promise.all([load(), loadMembers()]);
   } catch {
@@ -553,18 +553,13 @@ async function handleTransfer(): Promise<void> {
 <template>
   <div class="pb-10">
     <LoadingSpinner v-if="loading" />
-    <ErrorState v-else-if="error" message="板块不存在或无权访问" @retry="load" />
+    <ErrorState v-else-if="error" message="社区不存在或无权访问" @retry="load" />
 
     <template v-else-if="block">
-      <!-- 板块通栏头 -->
+      <div class="h-28 bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950" aria-hidden="true" />
       <header class="border-b border-subtle px-4 py-4 sm:px-6">
         <div class="flex items-start gap-3">
-          <span
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-canvas-soft text-primary"
-          >
-            <AppSvgIcon name="blocks" :size="20" />
-          </span>
-
+          <span class="-mt-10 grid size-16 shrink-0 place-items-center rounded-2xl border-4 border-[var(--bg-canvas)] bg-primary text-2xl font-bold text-white">{{ block.name.slice(0,1) }}</span>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <h2 class="truncate text-xl font-bold leading-7 text-ink">
@@ -579,7 +574,7 @@ async function handleTransfer(): Promise<void> {
               {{ block.description }}
             </p>
             <p v-if="block.isLocked" class="mt-1.5 text-xs text-ink-muted">
-              板块已锁定，发帖等写操作暂不可用
+              社区已锁定，发帖等写操作暂不可用
             </p>
           </div>
         </div>
@@ -591,7 +586,7 @@ async function handleTransfer(): Promise<void> {
             type="button"
             class="btn-primary !px-4 !py-2 text-sm"
             :disabled="!canCreatePost || actionBusy"
-            :title="!canCreatePost && block.isLocked ? '板块已锁定' : undefined"
+            :title="!canCreatePost && block.isLocked ? '社区已锁定' : undefined"
             @click="goCreatePost"
           >
             <AppSvgIcon name="penLine" :size="15" />
@@ -615,7 +610,7 @@ async function handleTransfer(): Promise<void> {
             @click="enterManage"
           >
             <AppSvgIcon name="sliders" :size="15" />
-            管理板块
+            管理社区
           </button>
 
           <button
@@ -631,7 +626,7 @@ async function handleTransfer(): Promise<void> {
           <div v-if="blockMoreMenu.length > 0" class="ml-auto">
             <AppDropdown
               :items="blockMoreMenu"
-              trigger-label="板块更多操作"
+              trigger-label="社区更多操作"
               @select="onSelectBlockAction"
             />
           </div>
@@ -651,8 +646,8 @@ async function handleTransfer(): Promise<void> {
           <EmptyState
             v-else-if="!postsError"
             icon="file"
-            text="板块里还没有帖子"
-            description="成为第一个在这个板块发声的人吧。"
+            text="社区里还没有帖子"
+            description="成为第一个在这个社区发声的人吧。"
           />
           <ErrorState v-if="postsError" message="帖子加载失败" @retry="loadPosts" />
 
@@ -672,7 +667,7 @@ async function handleTransfer(): Promise<void> {
           :items="manageTabItems"
           variant="underline"
           stretch
-          aria-label="板块管理分类"
+          aria-label="社区管理分类"
           @update:model-value="switchManageTab"
         />
 
@@ -739,20 +734,20 @@ async function handleTransfer(): Promise<void> {
           <EmptyState v-else icon="shield" text="黑名单为空" />
         </section>
 
-        <!-- 设置：转让板块 -->
+        <!-- 设置：转让社区 -->
         <section v-if="manageTab === 'settings'" class="px-4 py-4 sm:px-6">
           <div v-if="isOwner && hasPermission(block?.myPermissions || '0',BLOCK_PERM_TRANSFER)" class="card-base space-y-3">
             <div>
-              <h3 class="text-sm font-semibold text-ink">转让板块</h3>
+              <h3 class="text-sm font-semibold text-ink">转让社区</h3>
               <p class="mt-1 text-xs text-ink-muted">
-                从成员中选择新的板块长，转让后你将变为普通成员。
+                从成员中选择新的社区长，转让后你将变为普通成员。
               </p>
             </div>
             <AppSelect
               v-model="transferTargetId"
               :options="transferOptions"
-              placeholder="选择新板块长…"
-              aria-label="选择新板块长"
+              placeholder="选择新社区长…"
+              aria-label="选择新社区长"
             />
             <button
               type="button"
@@ -766,8 +761,8 @@ async function handleTransfer(): Promise<void> {
           <EmptyState
             v-else
             icon="shield"
-            text="仅板块长可转让板块"
-            description="如需移交权限，请联系当前板块长操作。"
+            text="仅社区长可转让社区"
+            description="如需移交权限，请联系当前社区长操作。"
           />
         </section>
       </template>

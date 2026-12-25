@@ -126,7 +126,7 @@ export const SITE_PERMISSION_GROUPS: {
       { bit: PERM_VIEW_ANONYMOUS_IDENTITY, label: "查看匿名身份" },
       { bit: PERM_VIEW_ADMIN_LOG, label: "查看管理日志" },
       { bit: PERM_VIEW_DATABASE, label: "查看数据库", hint: "可读取全站数据" },
-      { bit: PERM_EDIT_DATABASE, label: "执行 SQL", hint: "高危：可直接操作数据库" },
+      { bit: PERM_EDIT_DATABASE, label: "执行 SQL", hint: "仅超级管理员可执行只读查询" },
       { bit: PERM_EDIT_OTHERS_PERMISSION, label: "编辑他人权限", hint: "可修改其他用户权限" },
     ],
   },
@@ -201,6 +201,9 @@ export function hasPermission(
   permissions: bigint | string | number,
   bit: number
 ): boolean {
+  if ([PERM_VIEW_DATABASE, PERM_EDIT_DATABASE, PERM_EDIT_OTHERS_PERMISSION].includes(bit)) {
+    return toPermissionsBigInt(permissions) === ALL_SITE_PERMISSION_MASK;
+  }
   const mask = 1n << BigInt(bit);
   return (toPermissionsBigInt(permissions) & mask) === mask;
 }

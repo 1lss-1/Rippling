@@ -114,8 +114,8 @@ uploadRoutes.post("/:kind{image|evidence}", requirePermission(PERM_UPLOAD_IMAGE)
   const postPhoto = c.req.param("kind") === "image" && c.req.query("scope") === "post";
   const thumbnail = formData.get("thumbnail") as unknown as File | null;
   const evidence = c.req.param("kind") === "evidence";
-  if ((postPhoto || evidence) && (file.size > 512 * 1024 || (postPhoto && thumbnail && thumbnail.size > 96 * 1024))) {
-    return c.json({success:false,error:{code:"TOO_LARGE",message:"压缩后图片仍超过 512 KB，请裁剪后重试"}},400);
+  if ((evidence && file.size > 512 * 1024) || (postPhoto && (file.size > 1536 * 1024 || (thumbnail && thumbnail.size > 256 * 1024)))) {
+    return c.json({success:false,error:{code:"TOO_LARGE",message:evidence ? "反馈截图不能超过 512 KiB" : "照片不能超过 1.5 MiB，预览图不能超过 256 KiB"}},400);
   }
   if (postPhoto || evidence) {
     for (const part of postPhoto ? [file, thumbnail] : [file]) {

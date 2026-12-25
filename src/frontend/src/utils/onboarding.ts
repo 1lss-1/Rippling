@@ -136,7 +136,7 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       id: "blocks",
       route: "/blocks",
       target: '[data-tour="blocks-list"]',
-      title: "板块",
+      title: "社区",
       body: "这里可以查看已加入的社区，也可以申请加入新社区。",
     },
     {
@@ -151,7 +151,7 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: "/profile",
       target: '[data-tour="profile-menu"]',
       title: "我的",
-      body: "点「编辑资料」更新个人信息，在「更多功能」中查看其他选项。",
+      body: "点「编辑资料」更新个人信息，在「更多」中查看收藏、反馈和私信。",
     },
     {
       id: "search",
@@ -184,9 +184,9 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       ]:[{id:"club-terms",route:"/clubs",title:"社团任期",body:"任职认证通过后可申请建吧或接管。换届后旧授权自动失效。"}];
       steps.splice(1,0,{
         id:"my-home",route:"/",target:innerWidth<768?'[data-tour="my-home"]':'[data-tour="desktop-home"]',
-        title:"我的主页",body:"从校园首页打开自己的主页，查看已获授权的功能。"
+        title:"我的主页",body:"从个人主页进入管理工作台或查看更多个人功能。"
       },{
-        id:"role-entry",route:"/profile",
+        id:"role-entry",route:me.maintenance||me.review?"/admin":"/profile",
         target:me.maintenance?'[data-tour="maintenance-entry"]':me.review?'[data-tour="review-entry"]':'[data-tour="club-entry"]',
         title:me.maintenance?"维护中心":me.review?"开始审核":"管理我的社团",
         body:me.maintenance?"管理站点与社团任期。":me.review?"保留可以直接结案，建议撤下需交另一人复审。":"仅在任职社团内补充有来源的批注，不能投删帖票。"

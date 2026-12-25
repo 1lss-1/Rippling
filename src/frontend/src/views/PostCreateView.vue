@@ -191,12 +191,12 @@ async function onImagePicked(event: Event): Promise<void> {
 
   uploadingImage.value = true;
   try {
-    const compressed = await preparePostPhoto(file, 512 * 1024).catch((error) => {
+    const compressed = await preparePostPhoto(file, 1536 * 1024).catch((error) => {
       showToast(error instanceof Error ? error.message : "图片处理失败，请重试", "error");
       return null;
     });
     if (!compressed) return;
-    const thumbnail = await preparePostPhoto(compressed, 96 * 1024, true);
+    const thumbnail = await preparePostPhoto(file, 256 * 1024, true);
     const { url } = await uploadImage(compressed, thumbnail);
 
     attachments.value.push(url);

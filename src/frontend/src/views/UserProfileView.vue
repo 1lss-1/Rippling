@@ -6,6 +6,7 @@
   保留 data-tour="profile-menu"、「设置」入口与「退出登录」直出行为以兼容引导与自动化检查。
 -->
 <script setup lang="ts">
+import { extractImageUrls } from "../utils/markdownImages";
 import CampusMenu from "../components/CampusMenu.vue";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -100,8 +101,11 @@ async function loadProfile(): Promise<void> {
   loading.value = true;
   error.value = false;
   profile.value = null;
+  const id = targetUserId.value;
   try {
-    profile.value = await getUserProfile(targetUserId.value);
+    const data = await getUserProfile(id);
+    if (id !== targetUserId.value) return;
+    profile.value = data;
     if (isSelf.value) {
       const mask = await getMyPermissions();
       canAdmin.value = hasPermission(mask, PERM_ACCESS_ADMIN_PANEL);
@@ -131,7 +135,7 @@ function onFollowChange(next: boolean): void {
 //  帖子 / 评论 Tab
 // ------------------------------------------------------------
 
-const activeTab = shallowRef<"posts" | "comments">("posts");
+const activeTab = shallowRef<"posts" | "comments" | "media" | "tools">("posts");
 
 const posts = ref<PostInfo[]>([]);
 const comments = ref<PostInfo[]>([]);
@@ -141,17 +145,13 @@ const postsLoading = shallowRef(false);
 const commentsLoading = shallowRef(false);
 const commentsLoadedOnce = shallowRef(false);
 
+const media = computed(() => posts.value.flatMap(post =>
+  extractImageUrls(post.content).map(url => ({ url, id: post.id }))));
 const tabItems = computed<TabOption[]>(() => [
-  {
-    value: "posts",
-    label: "帖子",
-    count: posts.value.length > 0 ? posts.value.length : undefined,
-  },
-  {
-    value: "comments",
-    label: "评论",
-    count: comments.value.length > 0 ? comments.value.length : undefined,
-  },
+  { value: "posts", label: "帖子" },
+  { value: "comments", label: "回复" },
+  { value: "media", label: "媒体" },
+  ...(isSelf.value ? [{value: "tools", label: "更多"}] : []),
 ]);
 
 /** 加载帖子（reset 时从第一页开始） */
@@ -159,8 +159,10 @@ async function loadPosts(reset: boolean): Promise<void> {
   if (postsLoading.value) return;
   postsLoading.value = true;
   try {
+    const id = targetUserId.value;
     const offset = reset ? 0 : posts.value.length;
     const { posts: page } = await getUserPosts(targetUserId.value, PAGE_SIZE, offset);
+    if (id !== targetUserId.value) return;
     posts.value = reset ? page : posts.value.concat(page);
     postsHasMore.value = page.length === PAGE_SIZE;
   } catch {
@@ -175,12 +177,14 @@ async function loadComments(reset: boolean): Promise<void> {
   if (commentsLoading.value) return;
   commentsLoading.value = true;
   try {
+    const id = targetUserId.value;
     const offset = reset ? 0 : comments.value.length;
     const { comments: page } = await getUserComments(
       targetUserId.value,
       PAGE_SIZE,
       offset
     );
+    if (id !== targetUserId.value) return;
     comments.value = reset ? page : comments.value.concat(page);
     commentsHasMore.value = page.length === PAGE_SIZE;
     commentsLoadedOnce.value = true;
@@ -193,7 +197,7 @@ async function loadComments(reset: boolean): Promise<void> {
 
 /** 切换 Tab（懒加载：首次切入才拉取） */
 function onTabChange(next: string): void {
-  const tab = next === "comments" ? "comments" : "posts";
+  const tab = next === "media" || next === "tools" || next === "comments" ? next : "posts";
   activeTab.value = tab;
   if (tab === "posts" && posts.value.length === 0) void loadPosts(true);
   if (tab === "comments" && !commentsLoadedOnce.value) void loadComments(true);
@@ -227,6 +231,9 @@ async function handleSignOut(): Promise<void> {
 /** 加载全部（资料 + 当前 Tab 内容） */
 async function loadAll(): Promise<void> {
   activeTab.value = "posts";
+  posts.value = [];
+  comments.value = [];
+  canAdmin.value = false;
   commentsLoadedOnce.value = false;
   await loadProfile();
   if (!error.value) {
@@ -275,14 +282,7 @@ onMounted(() => {
             class="gap-1.5 border border-strong hover:bg-hover"
           >
             <AppSvgIcon name="settings" :size="14" />
-            <span>编辑资料</span>
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'question-box', params: { userId: profile.userId } }"
-            class="gap-1.5 border border-strong hover:bg-hover"
-          >
-            <AppSvgIcon name="inbox" :size="14" />
-            <span>管理提问箱</span>
+            <span>编辑个人资料</span>
           </RouterLink>
         </template>
       </UserCard>
@@ -306,19 +306,32 @@ onMounted(() => {
         <AppSvgIcon name="chevronRight" :size="16" class="shrink-0 text-ink-muted" />
       </RouterLink>
 
+      <RouterLink v-if="isSelf && canAdmin" to="/admin" data-tour="admin-entry"
+        class="flex items-center gap-2 border-b border-subtle px-4 py-3 text-sm font-bold text-primary">
+        <AppSvgIcon name="shield" :size="18" />管理工作台<AppSvgIcon class="ml-auto" name="chevronRight" :size="16" />
+      </RouterLink>
+      <div :data-tour="isSelf ? 'profile-menu' : undefined">
+      <!-- 下划线 AppTabs（帖子 / 评论） -->
+      <AppTabs
+        :model-value="activeTab"
+        :items="tabItems"
+        variant="underline"
+        stretch
+        aria-label="用户内容分类"
+        @update:model-value="onTabChange"
+      />
+
+      </div>
       <!-- 本人：Elk 无边框分割行菜单（保留 data-tour="profile-menu"） -->
       <nav
-        v-if="isSelf"
-        data-tour="profile-menu"
+        v-if="isSelf && activeTab === 'tools'"
+
         aria-label="个人功能菜单"
         class="border-b border-subtle divide-y divide-[var(--border-subtle)]"
       >
         <CampusMenu :key="targetUserId" />
-        <details class="profile-more">
-          <summary class="flex cursor-pointer items-center gap-3 px-4 py-3 font-semibold">
-            <AppSvgIcon name="moreHorizontal" :size="20" />更多功能
-            <AppSvgIcon name="chevronDown" class="ml-auto" :size="18" />
-          </summary>
+        <div class="profile-more">
+          <RouterLink :to="{name:'question-box',params:{userId:profile.userId}}" class="block px-4 py-3 font-semibold">我的提问箱</RouterLink>
           <RouterLink
             to="/messages"
             class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
@@ -341,16 +354,6 @@ onMounted(() => {
             <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
           </button>
 
-          <RouterLink
-            v-if="canAdmin"
-            to="/admin"
-            class="flex w-full items-center gap-3 px-4 py-3 text-sm text-ink hover:bg-hover pressable sm:px-5"
-          >
-            <AppSvgIcon name="shield" :size="17" class="shrink-0 text-ink-muted" />
-            <span class="min-w-0 flex-1">账号与站点管理</span>
-            <AppSvgIcon name="chevronRight" :size="15" class="shrink-0 text-ink-muted" />
-          </RouterLink>
-
           <button
             type="button"
             class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-danger hover:bg-danger-soft pressable disabled:opacity-50 sm:px-5"
@@ -360,19 +363,18 @@ onMounted(() => {
             <AppSvgIcon name="logout" :size="17" class="shrink-0" />
             <span class="min-w-0 flex-1">{{ signingOut ? "退出中…" : "退出登录" }}</span>
           </button>
-        </details>
+        </div>
       </nav>
 
-      <!-- 下划线 AppTabs（帖子 / 评论） -->
-      <AppTabs
-        :model-value="activeTab"
-        :items="tabItems"
-        variant="underline"
-        stretch
-        aria-label="用户内容分类"
-        @update:model-value="onTabChange"
-      />
-
+      <section v-if="activeTab==='media'">
+        <div class="grid grid-cols-3 gap-0.5">
+          <RouterLink v-for="photo in media" :key="photo.id+photo.url" :to="'/post/'+photo.id">
+            <img class="aspect-square w-full object-cover" loading="lazy" :src="photo.url.startsWith('/api/image?key=photos%2F') ? photo.url+'&size=small' : photo.url" alt="查看图片所在帖子" />
+          </RouterLink>
+        </div>
+        <button class="w-full py-4 text-primary" v-if="postsHasMore" :disabled="postsLoading" @click="loadPosts(false)">查看更多</button>
+        <EmptyState v-else-if="!media.length && !postsLoading" text="还没有发布图片" icon="image" />
+      </section>
       <!-- 帖子流（Elk 无边框 1px 分割线） -->
       <div v-show="activeTab === 'posts'" class="pb-6">
         <PostCard v-for="post in posts" :key="post.id" :post="post" />

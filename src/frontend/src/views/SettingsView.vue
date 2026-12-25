@@ -26,7 +26,6 @@ import {
   setMainDevice,
 } from "../api/user";
 import { uploadImage } from "../api/upload";
-import { getAdminSiteConfig, updateAdminSiteConfig } from "../api/admin";
 import { getQuestionBox, updateQuestionBox } from "../api/question";
 import { useAuthStore } from "../stores/auth";
 import { useThemeStore } from "../stores/theme";
@@ -387,23 +386,6 @@ const COLOR_LABELS: Record<keyof Omit<SiteConfigTheme, "preset">, string> = {
   accentColor: "强调色",
 };
 
-const themeSaving = shallowRef(false);
-
-async function saveAsSiteDefault(): Promise<void> {
-  themeSaving.value = true;
-  try {
-    const config = await getAdminSiteConfig();
-    config.theme = { ...activeTheme.value };
-    await updateAdminSiteConfig(config);
-    showToast("已存为全站默认（你自己仍在使用自定义主题）", "success");
-    await theme.loadConfig(true);
-  } catch {
-    // client.ts 已自动 Toast
-  } finally {
-    themeSaving.value = false;
-  }
-}
-
 const customCss = shallowRef("");
 
 function previewCustomCss(): void {
@@ -704,7 +686,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         </label>
       </div>
       <p class="mt-2.5 text-xs leading-relaxed text-ink-muted">
-        只保存在这台设备上；管理员修改全站主题时，不会覆盖你的自定义配色。
+        自定义配色仅保存在当前设备。
       </p>
 
       <!-- 减少动画（AppSwitch） -->
@@ -732,20 +714,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         恢复跟随全站
       </button>
 
-      <!-- 超管：存为全站默认 & 自定义 CSS 预览 -->
       <template v-if="isSuperAdmin">
-        <button
-          type="button"
-          class="btn-primary mt-3 w-full"
-          :disabled="themeSaving"
-          @click="saveAsSiteDefault"
-        >
-          {{ themeSaving ? "保存中…" : "存为全站默认" }}
-        </button>
-        <p class="mt-2 text-xs text-ink-muted">
-          仅影响“跟随全站”的用户，不会改动已自定义主题的设备。
-        </p>
-
         <div class="mt-5 border-t border-subtle pt-4">
           <label for="custom-css-preview" class="mb-2 block text-xs font-semibold text-ink-muted">
             自定义 CSS 本地预览

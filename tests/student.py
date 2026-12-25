@@ -18,7 +18,10 @@ def mock(route):
     data = []
     if url.path == "/api/bootstrap":
         data = dict(initialized=True, config=dict(siteName="涟漪", loginWall="hard"),
-                    session=dict(user=dict(id="demo", name="测试用户")), permissions="0")
+                    session=dict(user=dict(id="demo", name="测试用户")), permissions="549755387903" if review else "0")
+    elif url.path == "/api/admin/summary":
+        data = dict(totalUsers=8,totalPosts=12,totalComments=72,totalConfessions=0,
+                    totalTimelineEvents=0,totalTickets=1,openTickets=1,totalBlocks=1,recentTickets=[])
     elif url.path == "/api/ticket" and route.request.method == "POST":
         feedback.append(route.request.post_data_json)
         data = dict(id="feedback1")
@@ -98,9 +101,10 @@ with sync_playwright() as pw:
     p.wait_for_url("**/timeline")
     assert not p.locator('[href*="timeline_submit"]').count()
     tabs.nth(2).click()
+    p.get_by_role("tab",name="更多").click()
     p.get_by_text("我的收藏",exact=True).wait_for()
     assert not p.locator('[data-tour="review-entry"]').count()
-    p.locator(".profile-more summary").click()
+    assert not p.locator('[data-tour="admin-entry"]').count()
     p.get_by_text("反馈中心", exact=True).wait_for()
     p.evaluate("Object.defineProperty(navigator,'share',{value: async ({url}) => window.sharedUrl=url})")
     p.get_by_role("button",name="分享主页").click()
@@ -119,6 +123,10 @@ with sync_playwright() as pw:
     p.goto(origin + "/profile")
     review=True
     p.reload()
+    p.locator('[data-tour="admin-entry"]').click()
+    p.get_by_text("内容分布",exact=True).wait_for()
+    for restricted in ("数据库", "归档查看", "用户管理", "站点配置"):
+        assert not p.get_by_text(restricted, exact=True).count()
     p.locator('[data-tour="review-entry"]').click()
     p.get_by_text("练习帖子").wait_for()
     p.get_by_role("button",name="按推荐接单").click()
@@ -126,7 +134,7 @@ with sync_playwright() as pw:
     p.locator("summary").first.click()
     assert p.locator('details button').count()==6
     p.get_by_role("button",name="返回",exact=True).first.click()
-    p.wait_for_url("**/profile")
+    p.wait_for_url("**/admin")
     for width in (320,390,1366):
         p.set_viewport_size(dict(width=width,height=800))
         p.goto(origin+"/maintenance")

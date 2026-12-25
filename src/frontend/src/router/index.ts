@@ -125,7 +125,7 @@ const routes: RouteRecordRaw[] = [
         path: "profile",
         name: "profile",
         component: UserProfileView,
-        meta: { title: "我的" },
+        meta: { title: "我的主页" },
       },
       {
         path: "user/:id",
@@ -244,7 +244,7 @@ const routes: RouteRecordRaw[] = [
         path: "block/:id",
         name: "block-detail",
         component: BlockDetailView,
-        meta: { title: "板块详情", showBack: true, showTabbar: false },
+        meta: { title: "社区详情", showBack: true, showTabbar: false },
       },
       {
         path: "tickets",

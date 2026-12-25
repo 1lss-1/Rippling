@@ -4,8 +4,8 @@ import { apiGet, apiPost } from "../api/client";
 import { useAuthStore } from "../stores/auth";
 const auth = useAuthStore();
 const topics = ref<{ topic: string }[]>([]),
-  text = ref(""),
-  open = ref(false);
+  text = ref("");
+const open = defineModel<boolean>("open", { default:false });
 const tag = computed(() => "#" + text.value.trim().replace(/^#/, ""));
 const valid = computed(() => /^#[\p{L}\p{N}_]{1,20}$/u.test(tag.value));
 async function load() {
@@ -25,22 +25,22 @@ onMounted(() => {
 });
 </script>
 <template>
-  <nav class="mb-4 flex flex-wrap gap-5 text-sm text-primary">
+  <nav class="flex border-b border-subtle text-[15px] text-ink-muted">
     <button
       :aria-pressed="!open"
-      :class="!open ? 'font-bold' : ''"
+      class="flex-1 py-3" :class="!open ? 'font-bold text-ink border-b-[3px] border-current' : ''"
       @click="open = false"
     >
-      校园吧
+      社区
     </button>
     <button
       :aria-pressed="open"
-      :class="open ? 'font-bold' : ''"
+      class="flex-1 py-3" :class="open ? 'font-bold text-ink border-b-[3px] border-current' : ''"
       @click="open = true"
     >
       话题
     </button>
-    <RouterLink to="/apps">校园应用</RouterLink>
+    <RouterLink class="flex-1 py-3 text-center" to="/apps">校园应用</RouterLink>
   </nav>
   <section
     v-if="open"

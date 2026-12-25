@@ -10,7 +10,7 @@ const groups = [
   { title: "校园服务", links: [
     ["反馈中心", "file", "/tickets", "意见反馈、举报、申诉与申请进度"],
     ["社团认证与创建社区", "users", "/clubs"],
-    ["校园档案", "calendar", "/timeline", "查看历年大事记"],
+    ["校园档案", "calendar", "/timeline", "查看历年校园档案"],
   ] },
 ] as const;
 </script>

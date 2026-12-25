@@ -5,7 +5,7 @@
  * 底层位运算委托给 shared/permissions.ts 的 hasPermission。
  */
 
-import { hasPermission as _hasPermission } from "../shared/permissions";
+import { ROLE_SUPER_ADMIN, PERM_VIEW_DATABASE, PERM_EDIT_DATABASE, PERM_EDIT_OTHERS_PERMISSION, hasPermission as _hasPermission } from "../shared/permissions";
 
 /** DAL 函数使用的当前用户信息 */
 export interface CurrentUser {
@@ -24,5 +24,9 @@ export interface CurrentUser {
  */
 export function can(user: CurrentUser | null, bit: number): boolean {
   if (!user) return false;
+  // Older content administrator masks include the database read bit.
+  if ([PERM_VIEW_DATABASE, PERM_EDIT_DATABASE, PERM_EDIT_OTHERS_PERMISSION].includes(bit)) {
+    return user.permissions === ROLE_SUPER_ADMIN;
+  }
   return _hasPermission(user.permissions, 1n << BigInt(bit));
 }

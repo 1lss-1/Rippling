@@ -2,14 +2,14 @@
  * 管理面板 API（/api/admin）
  *
  * 权限要求：
- *   - 聚合 / 用户查询 / 查看配置：access_admin_panel（位16）
- *   - 权限修改 / 封禁 / 解封 / 重置违规 / 修改配置：edit_others_permission（位15）
+ *   - 概览：access_admin_panel（位16）
+ *   - 用户查询与账号管理仅限超级管理员
  *   - 数据库查看 / 归档查看：view_database（位17）
  *   - 执行 SQL：edit_database（位18）
  */
 
 import { apiGet, apiPost, apiPut } from "./client";
-import type { AdminUserInfo, SiteConfig, TicketInfo } from "../types";
+import type { AdminUserInfo, TicketInfo } from "../types";
 
 // ------------------------------------------------------------
 //  面板聚合
@@ -69,20 +69,6 @@ export function unbanUser(userId: string): Promise<void> {
 /** 重置违规次数 */
 export function resetUserViolations(userId: string): Promise<void> {
   return apiPost<void>("/api/admin/user/reset-violations", { userId });
-}
-
-// ------------------------------------------------------------
-//  站点配置
-// ------------------------------------------------------------
-
-/** 查看站点配置（管理面板视角） */
-export function getAdminSiteConfig(): Promise<SiteConfig> {
-  return apiGet<SiteConfig>("/api/admin/config");
-}
-
-/** 修改站点配置（edit_database 权限） */
-export function updateAdminSiteConfig(config: SiteConfig): Promise<void> {
-  return apiPut<void>("/api/admin/config", config);
 }
 
 // ------------------------------------------------------------

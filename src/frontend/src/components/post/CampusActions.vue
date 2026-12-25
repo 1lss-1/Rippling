@@ -39,9 +39,13 @@ async function send(action: string) {
     busy.value = false;
   }
 }
+function toggleSave() {
+  if (info.value) void send(info.value.saved ? 'unsave' : 'save');
+}
+defineExpose({info,toggleSave});
 </script>
 <template>
-  <section v-if="info" class="mt-4 space-y-3 text-sm">
+  <section v-if="info && (info.annotate || info.note || info.dispute)" class="mt-4 space-y-3 text-sm">
     <aside
       v-if="info.dispute"
       class="border-l-2 border-primary bg-accent-soft p-3 break-words"
@@ -69,10 +73,6 @@ async function send(action: string) {
       >
         标记争议
       </button>
-      <button :disabled="busy" @click="send(info.saved ? 'unsave' : 'save')">
-        {{ info.saved ? "取消收藏" : "收藏" }}
-      </button>
-      <RouterLink :to="{path:'/ticket/create',query:{type:'report',targetType:'post',targetId:id}}">举报</RouterLink>
       <button
         v-if="info.annotate"
         @click="

@@ -11,7 +11,7 @@ import AppSvgIcon from "../layout/AppSvgIcon.vue";
 import SitePermissionEditor from "./SitePermissionEditor.vue";
 import { useConfirm } from "../../composables/useConfirm";
 import { useAuthStore } from "../../stores/auth";
-import { PERM_ACCESS_ADMIN_PANEL } from "../../utils/permission";
+import { ALL_SITE_PERMISSION_MASK, PERM_ACCESS_ADMIN_PANEL } from "../../utils/permission";
 import {
   listUsersForAdmin,
   getAdminUser,
@@ -60,7 +60,9 @@ function statusOf(user: AdminUserInfo): { label: string; cls: string } {
   if (user.permissions === BANNED_MASK) {
     return { label: "已封禁", cls: "bg-danger-soft text-danger" };
   }
-  return { label: "正常", cls: "bg-accent-soft text-primary" };
+  if (user.permissions === ALL_SITE_PERMISSION_MASK.toString()) return { label: "超级管理员", cls: "bg-accent-soft text-primary" };
+  if (BigInt(user.permissions) & (1n << BigInt(PERM_ACCESS_ADMIN_PANEL))) return { label: "内容管理员", cls: "bg-accent-soft text-primary" };
+  return { label: "学生", cls: "bg-accent-soft text-primary" };
 }
 
 async function load(): Promise<void> {
@@ -249,7 +251,7 @@ onUnmounted(() => {
         >
           <div class="flex items-center gap-2">
             <span
-              class="min-w-0 truncate text-sm font-semibold text-ink"
+              class="min-w-0 truncate text-base font-bold text-ink"
               :style="user.nameColor ? { color: user.nameColor } : undefined"
             >
               {{ user.username }}
@@ -266,23 +268,23 @@ onUnmounted(() => {
           </div>
 
           <div class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-muted">
-            <span class="tabular-nums">学号：{{ user.studentId ?? "未绑定" }}</span>
-            <span class="font-mono break-all">权限：{{ user.permissions }}</span>
+            <span v-if="user.studentId" class="tabular-nums">学号 {{ user.studentId }}</span>
+
           </div>
 
           <!-- 轻量描边操作行 -->
           <div class="mt-2.5 flex flex-wrap gap-2">
             <button
               type="button"
-              class="btn-secondary !px-3 !py-1 text-xs"
+              class="btn-secondary !px-3 !py-2 text-sm"
               @click="openDetail(user)"
             >
               详情
             </button>
-            <template v-if="props.canManage">
+            <template v-if="props.canManage && user.id !== auth.userId">
               <button
                 type="button"
-                class="btn-secondary !px-3 !py-1 text-xs"
+                class="btn-secondary !px-3 !py-2 text-sm"
                 @click="openPermEditor(user)"
               >
                 权限
@@ -290,7 +292,7 @@ onUnmounted(() => {
               <button
                 v-if="user.permissions === BANNED_MASK"
                 type="button"
-                class="btn-secondary !px-3 !py-1 text-xs"
+                class="btn-secondary !px-3 !py-2 text-sm"
                 @click="executeAction(user, 'unban')"
               >
                 解封
@@ -305,7 +307,7 @@ onUnmounted(() => {
               </button>
               <button
                 type="button"
-                class="btn-secondary !px-3 !py-1 text-xs"
+                class="btn-secondary !px-3 !py-2 text-sm"
                 @click="executeAction(user, 'reset')"
               >
                 重置违规

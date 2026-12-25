@@ -114,7 +114,7 @@ with sync_playwright() as pw:
       }
       return outputs;
     }""", base64.b64encode(photo.getvalue()).decode())
-    for encoded, width in zip(result, (1600, 480)):
+    for encoded, width in zip(result, (2400, 960)):
         raw = base64.b64decode(encoded)
         output = Image.open(io.BytesIO(raw))
         assert output.width == width and not output.getexif() and len(raw) <= 2097152

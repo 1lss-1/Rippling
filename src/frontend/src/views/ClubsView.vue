@@ -85,7 +85,7 @@ onMounted(load);
       <div class="space-y-3">
         <h2 class="font-semibold text-lg">社团负责人认证</h2>
         <p class="text-ink-muted">
-          先认证任职，再申请建吧或接管已有社团吧。加入线上吧不会成为线下社员。
+          先认证任职，再申请创建社区或接管已有社团吧。加入线上吧不会成为线下社员。
         </p>
         <select
           v-model="selected"
@@ -129,7 +129,7 @@ onMounted(load);
                 club.expires
                   ? club.blockId
                     ? "申请接管"
-                    : "申请建吧"
+                    : "申请创建社区"
                   : "提交任职认证"
               }}
             </button>
@@ -143,7 +143,7 @@ onMounted(load);
           v-for="r in data.records"
           :key="r.id"
         >
-          {{ r.name }} · {{ r.step === "verify" ? "认证" : "建吧或接管" }} ·
+          {{ r.name }} · {{ r.step === "verify" ? "认证" : "创建社区或接管" }} ·
           {{ states[r.state] }}
           <p v-if="r.reason" class="text-ink-muted">{{ r.reason }}</p>
         </article>
@@ -159,7 +159,7 @@ onMounted(load);
         >
           <h3 class="font-semibold text-primary">
             {{ r.name }} ·
-            {{ r.step === "verify" ? "任职认证" : r.blockId ? "接管" : "建吧" }}
+            {{ r.step === "verify" ? "任职认证" : r.blockId ? "接管" : "创建社区" }}
           </h3>
           <p>{{ r.username }} · {{ r.applicant }}</p>
           <p>{{ r.description }}</p>

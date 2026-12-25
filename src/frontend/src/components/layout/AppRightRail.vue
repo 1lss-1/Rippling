@@ -3,7 +3,7 @@
 
   结构（严格克制，无花哨统计大卡）：
     1. 顶部轻量搜索框（回车直达 /search?q=...）
-    2. 热门板块快速入口（最多 5 条）
+    2. 热门社区快速入口（最多 5 条）
     4. 极简底部署名与透明日志链接
 -->
 <script setup lang="ts">
@@ -44,7 +44,7 @@ function submitSearch(): void {
           v-model="searchDraft"
           type="search"
           class="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
-          placeholder="搜索帖子、板块、用户…"
+          placeholder="搜索帖子、社区、用户…"
           enterkeyhint="search"
           aria-label="全站搜索"
         />
@@ -60,13 +60,13 @@ function submitSearch(): void {
       </div>
     </form>
 
-    <!-- 热门板块快速入口 -->
+    <!-- 热门社区快速入口 -->
     <section
       v-if="blocks.length > 0 || loading"
       class="rounded-xl bg-canvas-soft p-3.5"
     >
       <div class="mb-2 flex items-center justify-between">
-        <h2 class="text-xs font-semibold text-ink-secondary">热门板块</h2>
+        <h2 class="text-xs font-semibold text-ink-secondary">热门社区</h2>
         <RouterLink
           to="/blocks"
           class="text-xs text-ink-muted transition-colors hover:text-primary"

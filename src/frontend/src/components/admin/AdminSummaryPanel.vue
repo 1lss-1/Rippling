@@ -21,14 +21,10 @@ const stats = computed(() => {
   const s = summary.value;
   if (!s) return [];
   return [
-    { label: "用户", value: s.totalUsers, highlight: false },
-    { label: "帖子", value: s.totalPosts, highlight: false },
-    { label: "评论", value: s.totalComments, highlight: false },
-    { label: "匿名留言", value: s.totalConfessions, highlight: false },
-    { label: "校园档案", value: s.totalTimelineEvents, highlight: false },
-    { label: "板块", value: s.totalBlocks, highlight: false },
-    { label: "工单总数", value: s.totalTickets, highlight: false },
-    { label: "待处理工单", value: s.openTickets, highlight: s.openTickets > 0 },
+    { label: "帖子", value: s.totalPosts, color: "#1d9bf0" },
+    { label: "回复", value: s.totalComments, color: "#00ba7c" },
+    { label: "匿名留言", value: s.totalConfessions, color: "#f91880" },
+    { label: "校园档案", value: s.totalTimelineEvents, color: "#7856ff" },
   ];
 });
 
@@ -57,29 +53,28 @@ onMounted(() => {
     </div>
 
     <template v-else-if="summary">
-      <!-- 8 项站点指标（极细 1px 分隔网格，无厚重阴影卡片堆砌） -->
-      <section aria-label="站点数据概览" class="border-b border-subtle">
-        <dl class="grid grid-cols-2 gap-px bg-[var(--border-subtle)] sm:grid-cols-4">
-          <div
-            v-for="item in stats"
-            :key="item.label"
-            class="bg-canvas px-4 py-4 sm:px-5"
-          >
-            <dt class="text-xs text-ink-muted">{{ item.label }}</dt>
-            <dd
-              class="mt-1 text-xl font-bold tabular-nums tracking-tight"
-              :class="item.highlight ? 'text-accent-warm' : 'text-ink'"
-            >
-              {{ item.value }}
-            </dd>
+      <section class="border-b border-subtle p-4">
+        <RouterLink class="block rounded-2xl bg-hover p-4" to="/tickets?queue=open">
+          <div class="flex items-center justify-between text-sm font-bold">待处理反馈<AppSvgIcon name="chevronRight" :size="18" /></div>
+          <p class="my-2 text-3xl font-bold tabular-nums">{{ summary.openTickets }} <span class="text-sm font-normal text-ink-muted">/ {{ summary.totalTickets }} 条</span></p>
+          <div class="h-2 overflow-hidden rounded-full bg-[var(--border-strong)]">
+            <div class="h-full rounded-full bg-primary" :style="{width:100*summary.openTickets/Math.max(1,summary.totalTickets)+'%'}" />
           </div>
-        </dl>
+        </RouterLink>
+        <div class="flex items-center justify-between py-5">
+          <h2 class="text-lg font-bold">内容分布</h2>
+          <span class="text-sm text-ink-muted">{{ summary.totalUsers }} 位用户 · {{ summary.totalBlocks }} 个社区</span>
+        </div>
+        <div v-for="item in stats" :key="item.label" class="mb-3 flex items-center gap-3 text-sm">
+          <span class="w-16">{{ item.label }}</span>
+          <div class="flex-1 rounded-full bg-hover"><div class="h-3 rounded-full" :style="{background:item.color,width:100*item.value/Math.max(1,...stats.map(x=>x.value))+'%'}" /></div>
+          <strong class="min-w-8 text-right tabular-nums">{{ item.value }}</strong>
+        </div>
       </section>
-
       <!-- 最近工单 -->
       <section class="pt-4">
         <div class="flex items-center justify-between px-4 pb-2 sm:px-5">
-          <h2 class="text-sm font-semibold text-ink">反馈中心 · 最近工单</h2>
+          <h2 class="text-sm font-semibold text-ink">最近反馈</h2>
           <RouterLink
             to="/tickets?queue=open"
             class="text-xs font-medium text-primary hover:underline underline-offset-4"

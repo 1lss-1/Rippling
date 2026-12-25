@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { searchPosts } from "../src/db/search";
 import { listRecommendations } from "../src/db/recommend";
 import { reserveUpload } from "../src/db/uploadLimit";
+import adminRoutes from "../src/routes/admin";
 import logs from "../src/routes/adminLog";
 import {createVote, closeVote} from "../src/db/vote";
 import tickets from "../src/routes/ticket";
@@ -74,9 +75,19 @@ app.use("*", async (c, next) => {
 app.route("/campus", campus);
 app.route("/campus/ticket", tickets);
 app.route("/campus/log",logs);
+app.route("/admin",adminRoutes);
 app.route("/image", images);
 app.route("/upload",uploads);
 app.route("/campus/dm", dm);
+actors.legacy = {id:"legacy",permissions: ROLE_ADMIN | (1n<<17n)};
+actors.super = {id:"super",permissions: ROLE_SUPER_ADMIN};
+for(const actor of ["reader","a","legacy","super"]){
+  for(const resource of ["database/tables","database/table?name=post","archive/files","users","config"]){
+    const r=await app.request("http://localhost/admin/"+resource,{headers:{actor}},{DB});
+    if(actor!=="super" || resource==="config") assert.equal(r.status,404,actor+resource);
+    else if(resource==="database/tables") assert.equal(r.status,200);
+  }
+}
 async function call(actor, path, body, status = 200) {
   const response = await app.request(
     "http://localhost/campus/" + path,

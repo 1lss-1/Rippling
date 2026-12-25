@@ -36,7 +36,7 @@ import {
 } from "../api/post";
 import { toggleLike } from "../api/like";
 import { getFollowStatus } from "../api/follow";
-import { getUserProfile } from "../api/user";
+import PostImageStrip from "../components/post/PostImageStrip.vue";
 import { getBlockDetail } from "../api/block";
 import { formatDateTime, formatNumber } from "../utils/format";
 import { showToast } from "../utils/toast";
@@ -72,7 +72,7 @@ const likeCount = shallowRef(0);
 const likeBusy = shallowRef(false);
 
 const following = shallowRef<boolean | null>(null);
-const authorQuestionBoxEnabled = shallowRef<boolean | null>(null);
+const campus = ref<InstanceType<typeof CampusActions> | null>(null);
 const blockName = shallowRef<string | null>(null);
 const blockPermissions = shallowRef<string | null>(null);
 
@@ -83,6 +83,13 @@ const deleting = shallowRef(false);
 const pinning = shallowRef(false);
 
 const bodyImages = computed(() => extractImageUrls(post.value?.content));
+// Group only trailing photo attachments. Keep inline illustrations in place.
+const prose = computed(() => {
+  const body = post.value?.content ?? "";
+  if (!bodyImages.value.length) return body;
+  const text = body.replace(/(?:!\[[^\]]*\]\((?:\/api\/image\?|https?:\/\/)[^\s)]+\)\s*)+$/, "");
+  return !extractImageUrls(text).length && (body.slice(text.length).match(/!\[/g)?.length === bodyImages.value.length) ? text.trim() : body;
+});
 const lightboxOpen = shallowRef(false);
 const lightboxIndex = shallowRef(0);
 
@@ -127,6 +134,7 @@ const canDelete = computed(
 
 const moreMenuItems = computed<DropdownItem[]>(() => {
   const list: DropdownItem[] = [
+    { key: "report", label: "举报帖子", icon: "flag" },
     { key: "share", label: "复制链接", icon: "copy" },
   ];
   if (canPin.value) {
@@ -217,15 +225,6 @@ async function loadRelations(): Promise<void> {
       following.value = status.following;
     } catch {
       following.value = null;
-    }
-  }
-
-  if (p.authorId) {
-    try {
-      const profile = await getUserProfile(p.authorId);
-      authorQuestionBoxEnabled.value = profile.questionBoxEnabled;
-    } catch {
-      authorQuestionBoxEnabled.value = false;
     }
   }
 
@@ -335,6 +334,7 @@ async function copyShareLink(): Promise<void> {
 function onSelectMenu(key: string): void {
   if (key === "share") void copyShareLink();
 
+  else if (key === "report") void router.push({path:"/ticket/create",query:{type:"report",targetType:"post",targetId:postId}});
   else if (key === "pin") void onTogglePin();
   else if (key === "edit") startEdit();
   else if (key === "delete") void onDelete();
@@ -390,7 +390,7 @@ onMounted(load);
 
       <template v-else-if="post">
         <!-- 帖子阅读正文区（无卡片边框，通透排版） -->
-        <article class="border-b border-subtle px-4 pb-5 pt-4 sm:px-6">
+        <article class="post-reader border-b border-subtle px-3 pt-3 sm:px-5">
           <!-- 作者行 -->
           <div class="flex items-center gap-2.5">
             <RouterLink v-if="authorProfileLink" :to="authorProfileLink" class="shrink-0">
@@ -432,24 +432,9 @@ onMounted(load);
                   置顶
                 </span>
               </div>
-              <time
-                class="block text-xs tabular-nums text-ink-muted"
-                :datetime="post.createdAt"
-              >
-                {{ formatDateTime(post.createdAt) }}
-              </time>
+              <div v-if="post.author" class="truncate text-sm text-ink-muted">@{{ authorName }}</div>
             </div>
-
-            <!-- 作者关联操作：提问箱 + 关注 -->
             <div class="flex shrink-0 items-center gap-2">
-              <RouterLink
-                v-if="post.authorId && authorQuestionBoxEnabled"
-                :to="{ name: 'question-box', params: { userId: post.authorId } }"
-                class="inline-flex items-center gap-1 rounded-full border border-subtle bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-hover hover:text-ink pressable"
-              >
-                <AppSvgIcon name="helpCircle" :size="14" />
-                提问箱
-              </RouterLink>
               <FollowButton
                 v-if="post.authorId && post.authorId !== auth.userId"
                 :user-id="post.authorId"
@@ -480,10 +465,12 @@ onMounted(load);
           <!-- 正文：阅读模式 / 编辑模式 -->
           <div
             v-if="!editing"
-            class="post-body mt-3 cursor-zoom-in"
+            class="post-body mt-3"
             @click="onContentClick"
           >
-            <MarkdownRenderer :content="post.content" size="reading" />
+            <MarkdownRenderer v-if="prose" :content="prose" size="reading" />
+            <PostImageStrip v-if="prose !== post.content" wide :urls="bodyImages"
+              @open="(_,i) => {lightboxIndex=i; lightboxOpen=true}" />
           </div>
           <div v-else class="mt-3">
             <textarea
@@ -513,27 +500,32 @@ onMounted(load);
             </div>
           </div>
 
-          <CampusActions v-if="auth.isLoggedIn" :key="post.id" :id="post.id" />
+          <time class="mt-3 block text-sm text-ink-muted" :datetime="post.createdAt">{{ formatDateTime(post.createdAt) }}</time>
+          <CampusActions ref="campus" v-if="auth.isLoggedIn" :key="post.id" :id="post.id" />
           <!-- 操作栏（保留 data-tour="post-actions"） -->
           <div
             data-tour="post-actions"
-            class="mt-4 flex items-center justify-between gap-2 border-t border-subtle pt-3 text-xs tabular-nums text-ink-muted"
+            class="mt-3 flex min-h-12 items-center justify-between gap-1 border-t border-subtle text-sm tabular-nums text-ink-muted"
           >
             <button
               type="button"
               class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 hover:bg-hover hover:text-primary pressable"
               :class="liked ? 'font-medium text-primary' : ''"
               :disabled="likeBusy"
-              @click="onToggleLike"
+              aria-label="点赞" @click="onToggleLike"
             >
               <AppSvgIcon name="heart" :size="19" />
               {{ formatNumber(likeCount) }}
             </button>
 
-            <span class="inline-flex items-center gap-1.5 px-1 py-1">
+            <button class="order-first inline-flex items-center gap-1.5 px-1 py-2" aria-label="写回复" @click="composerEl?.focus()">
               <AppSvgIcon name="comment" :size="19" />
               {{ formatNumber(post.commentCount ?? comments.length) }}
-            </span>
+            </button>
+            <button v-if="campus?.info" class="p-2" aria-label="收藏" :aria-pressed="campus.info.saved"
+              :class="{'text-primary':campus.info.saved}" @click="campus.toggleSave()">
+              <AppSvgIcon name="bookmark" :size="20"/>
+            </button>
 
             <button
               type="button"
@@ -542,7 +534,6 @@ onMounted(load);
               @click="copyShareLink"
             >
               <AppSvgIcon name="share" :size="19" />
-              分享
             </button>
 
             <div>
@@ -645,7 +636,8 @@ onMounted(load);
 </template>
 
 <style scoped>
-.post-body :deep(img) {
+.post-body :deep(.markdown-body) { font-size:17px; line-height:1.52; }
+.post-body :deep(img:not(button img)) {
   display: block;
   max-width: 100%;
   max-height: 60vh;

@@ -10,20 +10,21 @@ import { useRouter } from "vue-router";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import AdminSummaryPanel from "../components/admin/AdminSummaryPanel.vue";
+import ClubGrant from "../components/ClubGrant.vue";
 import AdminUserPanel from "../components/admin/AdminUserPanel.vue";
-import AdminConfigPanel from "../components/admin/AdminConfigPanel.vue";
 import AdminDatabasePanel from "../components/admin/AdminDatabasePanel.vue";
 import AdminArchivePanel from "../components/admin/AdminArchivePanel.vue";
 import { getMyPermissions } from "../utils/myPermissions";
 import {
   hasPermission, PERM_VIEW_ADMIN_LOG,
-  PERM_ACCESS_ADMIN_PANEL,
+  PERM_ACCESS_ADMIN_PANEL, PERM_DELETE_OTHERS_POST,
   PERM_EDIT_OTHERS_PERMISSION,
   PERM_VIEW_DATABASE,
   PERM_EDIT_DATABASE,
 } from "../utils/permission";
 import { showToast } from "../utils/toast";
 
+const canReview = shallowRef(false);
 const canViewLog = shallowRef(false);
 const router = useRouter();
 
@@ -37,7 +38,6 @@ const canEditDatabase = shallowRef(false);
 const TABS = [
   { key: "summary", label: "概览", needViewDb: false },
   { key: "users", label: "用户管理", needViewDb: false },
-  { key: "config", label: "站点配置", needViewDb: false },
   { key: "database", label: "数据库", needViewDb: true },
   { key: "archive", label: "归档查看", needViewDb: true },
 ] as const;
@@ -46,7 +46,7 @@ type TabKey = (typeof TABS)[number]["key"];
 const activeTab = shallowRef<TabKey>("summary");
 
 const tabOptions = computed<TabOption[]>(() =>
-  TABS.filter((tab) => !tab.needViewDb || canViewDatabase.value).map((tab) => ({
+  TABS.filter((tab) => (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value)).map((tab) => ({
     value: tab.key,
     label: tab.label,
   }))
@@ -61,7 +61,6 @@ function onTabChange(val: string): void {
 const PANELS: Record<TabKey, unknown> = {
   summary: AdminSummaryPanel,
   users: AdminUserPanel,
-  config: AdminConfigPanel,
   database: AdminDatabasePanel,
   archive: AdminArchivePanel,
 };
@@ -75,6 +74,7 @@ onMounted(async () => {
     return;
   }
 
+  canReview.value = hasPermission(mask, PERM_DELETE_OTHERS_POST);
   allowed.value = true;
   canViewLog.value = hasPermission(mask, PERM_VIEW_ADMIN_LOG);
   canManageUsers.value = hasPermission(mask, PERM_EDIT_OTHERS_PERMISSION);
@@ -89,8 +89,16 @@ onMounted(async () => {
     <FeedSkeleton v-if="!permReady || !allowed" variant="elk" :count="5" />
 
     <template v-else>
-      <RouterLink v-if="canViewLog" class="block px-4 py-3 font-semibold" to="/admin-log">管理记录 ›</RouterLink>
-      <!-- 顶部下划线 Tab（保留 data-tour="admin-tabs"） -->
+      <header class="flex items-center justify-between px-4 py-4">
+        <div><p class="text-xs font-semibold text-primary">{{ canViewDatabase ? "超级管理员" : "内容管理员" }}</p>
+          <h1 class="mt-1 text-2xl font-bold">管理工作台</h1></div>
+        <RouterLink v-if="canViewLog" class="rounded-full border border-strong px-4 py-2 text-sm font-bold" to="/admin-log">操作记录</RouterLink>
+      </header>
+      <nav class="flex flex-wrap gap-2 px-4 pb-3 text-sm font-bold">
+        <RouterLink v-if="canReview" data-tour="review-entry" to="/review" class="rounded-full bg-[var(--text-primary)] px-4 py-2 text-[var(--bg-canvas)]">内容审核</RouterLink>
+        <RouterLink to="/tickets?queue=open" class="rounded-full bg-hover px-4 py-2">处理反馈</RouterLink>
+        <RouterLink v-if="canViewDatabase" data-tour="maintenance-entry" to="/maintenance" class="rounded-full bg-hover px-4 py-2">系统维护</RouterLink>
+      </nav>
       <div data-tour="admin-tabs" class="bg-canvas">
         <AppTabs
           :model-value="activeTab"
@@ -111,16 +119,12 @@ onMounted(async () => {
           />
           <component
             :is="PANELS[activeTab]"
-            v-else-if="activeTab === 'config'"
-            :can-edit="canEditDatabase"
-          />
-          <component
-            :is="PANELS[activeTab]"
             v-else-if="activeTab === 'database'"
             :can-query="canEditDatabase"
           />
           <component :is="PANELS[activeTab]" v-else />
         </KeepAlive>
+        <div v-if="canManageUsers && activeTab==='users'" class="p-4"><ClubGrant /></div>
       </div>
     </template>
   </div>

@@ -42,7 +42,7 @@ async function shareProfile() {
       <div class="flex items-start justify-between">
         <UserAvatar class="portrait" :src="profile.avatar" :name="profile.username"
           :name-color="profile.nameColor" size="2xl" />
-        <button class="mt-3 grid h-9 w-9 place-items-center rounded-full border border-strong hover:bg-hover"
+        <button v-if="!isSelf" class="mt-3 grid h-9 w-9 place-items-center rounded-full border border-strong hover:bg-hover"
           type="button" aria-label="分享主页" @click="shareProfile">
           <AppSvgIcon name="share" :size="19" />
         </button>
@@ -71,6 +71,7 @@ async function shareProfile() {
         </RouterLink>
       </div>
       <div class="profile-actions mt-3 grid grid-cols-2 gap-2">
+        <button v-if="isSelf" class="border border-strong hover:bg-hover" type="button" aria-label="分享主页" @click="shareProfile">分享</button>
         <slot name="actions">
           <RouterLink v-if="!isSelf" :to="{ name: 'message-chat', params: { peerId: profile.userId } }"
             class="border border-strong hover:bg-hover">私信</RouterLink>
@@ -85,7 +86,7 @@ async function shareProfile() {
 <style scoped>
 .cover { aspect-ratio: 3 / 1; background: #91b9d8 url("../../assets/profile-bay.svg") center/cover; }
 .profile-card .portrait {
-  width: 21%; height: auto; aspect-ratio: 1; margin-top: -5%;
+  width: 21%; height: auto; aspect-ratio: 1; margin-top: -10%;
   box-shadow: 0 0 0 4px var(--bg-canvas); background-color: var(--bg-canvas-soft);
   font-size: clamp(24px, 6vw, 38px);
 }

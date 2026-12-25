@@ -57,7 +57,7 @@ const headerBgStyle = computed(() => ({
 function goBack(): void {
   if (isProfile.value) { if(history.state?.back==="/") router.back(); else void router.replace("/"); return; }
   if (route.name==="review" && (history.state?.back?.startsWith("/tickets") || history.state?.back==="/cases")) { router.back(); return; }
-  if (route.name==="review" || route.name==="maintenance") { if(history.state?.back==="/profile") router.back(); else void router.replace("/profile"); return; }
+  if (route.name==="review" || route.name==="maintenance") { if(history.state?.back==="/admin") router.back(); else void router.replace("/admin"); return; }
   if (window.history.state?.back || (isHome.value && window.history.length>1)) {
     router.back();
   } else {

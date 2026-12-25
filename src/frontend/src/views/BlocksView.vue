@@ -1,7 +1,7 @@
 <!--
   板块页 — Elk 轻量 2 列目录网格
 
-  保留 data-tour="blocks-list"；包含「我的板块」与「推荐板块」，
+  保留 data-tour="blocks-list"；包含「我的社区」与「推荐社区」，
   桌面/平板为 2 列简洁网格，移动端单列铺满。
 -->
 <script setup lang="ts">
@@ -16,6 +16,7 @@ import { getBlockList, getMyBlocks, getMyPendingRequests, joinBlock } from "../a
 import { showToast } from "../utils/toast";
 import type { BlockInfo } from "../types";
 
+const topicsOpen = ref(false);
 const router = useRouter();
 
 const loading = shallowRef(true);
@@ -86,21 +87,17 @@ onMounted(load);
 </script>
 
 <template>
-  <div data-tour="blocks-list" class="px-4 py-4 sm:px-5">
-    <RouterLink class="mb-4 inline-block text-sm text-primary" to="/clubs">社团认证与建吧</RouterLink>
-    <Topics />
-    <!-- 搜索入口 -->
-    <button
-      type="button"
-      class="mb-5 flex w-full items-center gap-2.5 rounded-full border border-subtle bg-canvas-soft px-4 py-2.5 text-sm text-ink-muted hover:border-strong hover:text-ink-secondary pressable"
-      @click="goSearch"
-    >
-      <AppSvgIcon name="search" :size="16" class="shrink-0" />
-      <span>搜索板块、帖子…</span>
-    </button>
-
+  <div data-tour="blocks-list">
+    <div class="flex items-center gap-3 p-3">
+      <button class="flex flex-1 items-center gap-2 rounded-full bg-hover px-4 py-2.5 text-sm text-ink-muted" @click="goSearch">
+        <AppSvgIcon name="search" :size="18" />搜索社区和帖子
+      </button>
+      <RouterLink class="text-sm font-bold" to="/clubs">创建社区</RouterLink>
+    </div>
+    <Topics v-model:open="topicsOpen" />
+    <template v-if="!topicsOpen">
     <!-- 网格骨架屏 -->
-    <div v-if="loading" class="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-hidden="true">
+    <div v-if="loading" class="divide-y-0" aria-hidden="true">
       <div v-for="i in 4" :key="i" class="rounded-xl border border-subtle bg-surface p-4">
         <div class="flex items-center gap-3">
           <div class="skeleton h-9 w-9 shrink-0 rounded-lg" />
@@ -119,23 +116,17 @@ onMounted(load);
     <ErrorState v-else-if="error" @retry="load" />
 
     <template v-else>
-      <!-- 我的板块 -->
+      <!-- 我的社区 -->
       <section v-if="myBlocks.length > 0" class="mb-6">
-        <div class="mb-3 flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-ink">
-            我的板块
+        <div class="flex items-center justify-between p-4">
+          <h2 class="text-lg font-bold text-ink">
+            我的社区
             <span class="ml-1 font-normal tabular-nums text-ink-muted">
               {{ myBlocks.length }}
             </span>
           </h2>
-          <RouterLink
-            to="/ticket/create?type=block_create"
-            class="text-xs font-medium text-primary hover:underline"
-          >
-            申请建板
-          </RouterLink>
         </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="divide-y-0">
           <BlockCard v-for="block in myBlocks" :key="block.id" :block="block" mode="mine" />
         </div>
       </section>
@@ -144,18 +135,18 @@ onMounted(load);
         v-else-if="hasAnyBlock"
         icon="blocks"
         text="你还没有加入社区"
-        description="从下方推荐板块挑一个感兴趣的加入吧。"
+        description="从下方推荐社区挑一个感兴趣的加入吧。"
       />
 
-      <!-- 推荐板块 -->
+      <!-- 推荐社区 -->
       <section v-if="recommendBlocks.length > 0">
-        <h2 class="mb-3 text-sm font-semibold text-ink">
-          发现板块
+        <h2 class="px-4 py-3 text-lg font-bold text-ink">
+          探索社区
           <span class="ml-1 font-normal tabular-nums text-ink-muted">
             {{ recommendBlocks.length }}
           </span>
         </h2>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="divide-y-0">
           <BlockCard
             v-for="block in recommendBlocks"
             :key="block.id"
@@ -169,6 +160,7 @@ onMounted(load);
       </section>
 
       <EmptyState v-if="!hasAnyBlock" icon="blocks" text="暂时没有可加入的社区" />
+    </template>
     </template>
   </div>
 </template>

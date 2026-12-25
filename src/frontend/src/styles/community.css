@@ -216,3 +216,20 @@
 #app .cover-toolbar:has(+ #main-content .profile-card) button[aria-label="个人菜单"] {
   background: transparent;
 }
+
+:root[data-theme="dark"] {
+  --bg-canvas:#000; --bg-surface:#090909; --bg-canvas-soft:#16181c; --bg-hover:#17191c;
+  --text-primary:#e7e9ea; --text-secondary:#c3c8cc; --text-muted:#969da4;
+  --border-subtle:#2f3336; --border-strong:#485059;
+}
+#app [role=tab][data-state=active]::after {background:currentColor; height:3px}
+#app .post-reader [aria-pressed=false]:not([aria-label]) {background:var(--text-primary);color:var(--bg-canvas);border-radius:99px;font-weight:700}
+#app .post-reader [data-tour=post-actions] button {min-height:40px}
+#app .post-reader h1 {font-size:19px;line-height:1.4}
+#app .post-reader .post-body button img {margin:0;width:100%;height:100%;object-fit:cover}
+#app .profile-more > * {border-bottom:1px solid var(--border-subtle);min-height:50px;font-size:15px}
+#app [data-page=admin] input:not([type=checkbox],[type=radio]) {border-radius:18px}
+#app [data-page=admin] table {font-size:13px;font-variant-numeric:tabular-nums}
+#app [data-page=admin] th {background:var(--bg-hover);white-space:nowrap}
+#app [data-page=admin] tbody tr:hover {background:var(--bg-hover)}
+#app [data-page=admin] .btn-primary {line-height:1.4}

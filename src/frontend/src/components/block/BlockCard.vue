@@ -19,6 +19,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ join: [] }>();
+const hue = props.block.name.charCodeAt(0) % 360;
 const router = useRouter();
 
 function openDetail(): void {
@@ -33,73 +34,17 @@ function handleJoin(event: MouseEvent): void {
 </script>
 
 <template>
-  <article
-    class="flex h-full w-full cursor-pointer flex-col justify-between rounded-xl border border-subtle bg-surface p-4 hover:border-strong hover:bg-hover pressable"
-    role="button"
-    tabindex="0"
-    @click="openDetail"
-    @keydown.enter="openDetail"
-  >
-    <div>
-      <div class="flex items-start gap-3">
-        <span
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-canvas-soft text-primary"
-        >
-          <AppSvgIcon name="blocks" :size="18" />
-        </span>
-
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <h3 class="truncate text-[15px] font-semibold leading-5 text-ink">
-              {{ block.name }}
-            </h3>
-            <span
-              v-if="block.isLocked"
-              class="tag-pill !px-1.5 !py-0 text-[11px]"
-              title="已锁定"
-            >
-              <AppSvgIcon name="lock" :size="10" />
-              锁定
-            </span>
-          </div>
-          <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-            {{ block.description || "暂无板块简介" }}
-          </p>
-        </div>
-      </div>
+  <article class="flex cursor-pointer items-center gap-3 border-b border-subtle px-4 py-4 hover:bg-hover"
+    tabindex="0" @click="openDetail" @keydown.enter.self="openDetail">
+    <span class="grid size-14 shrink-0 place-items-center rounded-2xl text-xl font-black text-white"
+      :style="{background:'linear-gradient(135deg,hsl('+hue+' 62% 57%),hsl('+(hue+35)+' 70% 32%))'}">{{ block.name.slice(0,1) }}</span>
+    <div class="min-w-0 flex-1">
+      <h3 class="flex items-center gap-1 font-bold"><span class="truncate">{{ block.name }}</span><AppSvgIcon v-if="block.isLocked" name="lock" :size="14"/></h3>
+      <p v-if="block.memberCount != null" class="text-sm text-ink-muted">{{ block.memberCount }} 位成员</p>
+      <p v-if="block.description" class="mt-1 line-clamp-2 text-sm">{{ block.description }}</p>
     </div>
-
-    <div class="mt-3 flex items-center justify-between gap-2 border-t border-subtle pt-2.5">
-      <span
-        v-if="block.memberCount !== undefined"
-        class="inline-flex items-center gap-1 text-xs tabular-nums text-ink-muted"
-      >
-        <AppSvgIcon name="users" :size="13" />
-        {{ block.memberCount }} 成员
-      </span>
-      <span v-else class="text-xs text-ink-muted">点击进入</span>
-
-      <button
-        v-if="mode === 'recommend'"
-        type="button"
-        class="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium pressable disabled:opacity-50"
-        :class="
-          applied
-            ? 'border border-subtle bg-canvas-soft text-ink-muted'
-            : 'bg-primary text-white hover:opacity-90'
-        "
-        :disabled="applied || applying"
-        @click="handleJoin"
-      >
-        {{ applying ? "申请中…" : applied ? "审核中" : "申请加入" }}
-      </button>
-
-      <AppSvgIcon
-        v-else
-        name="chevronRight"
-        :size="15"
-        class="shrink-0 text-ink-muted"
-      />
-    </div>
+    <button v-if="mode==='recommend'" :disabled="applied || applying" @click="handleJoin"
+      class="btn-primary shrink-0 !px-4 !py-2 text-sm">{{ applying ? "提交中…" : applied ? "已申请" : "加入" }}</button>
+    <AppSvgIcon v-else name="chevronRight" :size="17" class="text-ink-muted"/>
   </article>
 </template>

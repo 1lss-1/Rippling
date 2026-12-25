@@ -3,8 +3,8 @@
  *
  * 路由表（挂载前缀 /api/admin）：
  *   用户管理：
- *   GET  /users                  用户列表（access_admin_panel，可模糊搜索）
- *   GET  /user                   用户详情（access_admin_panel）
+ *   GET  /users                  用户列表（超级管理员，可模糊搜索）
+ *   GET  /user                   用户详情（超级管理员）
  *   PUT  /user/permissions       修改用户权限（edit_others_permission）
  *   POST /user/ban               封禁用户（edit_others_permission）
  *   POST /user/unban             解封用户（edit_others_permission）
@@ -14,8 +14,6 @@
  *   GET  /summary                面板聚合信息（access_admin_panel）
  *
  *   站点配置：
- *   GET  /config                 查看站点配置（access_admin_panel）
- *   PUT  /config                 修改站点配置（edit_database）
  *
  *   数据库：
  *   GET  /database/tables        表列表（view_database）
@@ -39,7 +37,6 @@ import type { AppContextVars } from "../middleware/auth";
 import type { CurrentUser } from "../utils/permission";
 import { can } from "../utils/permission";
 import type { AdminUserInfo } from "../db/user";
-import type { SiteConfig } from "../db/siteConfig";
 import type { ArchiveEnv } from "../utils/archive";
 import {
   getAdminUserInfo,
@@ -48,8 +45,6 @@ import {
   banUser,
   unbanUser,
   resetUserViolations,
-  getSiteConfig,
-  updateSiteConfig,
   listArchiveFiles,
   getArchiveFileContent,
   getRecentTickets,
@@ -57,6 +52,8 @@ import {
 } from "../db";
 import {
   PERM_ACCESS_ADMIN_PANEL,
+  ROLE_SUPER_ADMIN,
+  MASK_VIEW_DATABASE, MASK_EDIT_DATABASE, MASK_EDIT_OTHERS_PERMISSION,
   PERM_EDIT_OTHERS_PERMISSION,
   PERM_VIEW_DATABASE,
   PERM_EDIT_DATABASE,
@@ -66,8 +63,6 @@ import {
   NOT_FOUND,
   VALIDATION_ERROR,
 } from "../utils/errors";
-import staticSiteConfig from "../config/site.config.json";
-import { purgeEdgeCache } from "../middleware/edgeCache";
 import { bustLoginWallCache } from "../middleware/loginWall";
 
 // ============================================================
@@ -119,7 +114,7 @@ function toResponse(u: AdminUserInfo) {
 const adminRoutes = new Hono<E>();
 
 // ------------------------------------------------------------
-//  GET /users  — 用户列表（access_admin_panel）
+//  GET /users  — 用户列表（超级管理员）
 // ------------------------------------------------------------
 
 adminRoutes.get("/users", async (c) => {
@@ -127,7 +122,7 @@ adminRoutes.get("/users", async (c) => {
   if (!user) return errorResponse(c, UNAUTHORIZED);
 
   // 无权限 = 404
-  if (!can(user as CurrentUser, PERM_ACCESS_ADMIN_PANEL)) {
+  if (!can(user as CurrentUser, PERM_EDIT_OTHERS_PERMISSION)) {
     return errorResponse(c, NOT_FOUND);
   }
 
@@ -141,7 +136,7 @@ adminRoutes.get("/users", async (c) => {
 });
 
 // ------------------------------------------------------------
-//  GET /user  — 用户详情（access_admin_panel）
+//  GET /user  — 用户详情（超级管理员）
 // ------------------------------------------------------------
 
 adminRoutes.get("/user", async (c) => {
@@ -149,7 +144,7 @@ adminRoutes.get("/user", async (c) => {
   if (!user) return errorResponse(c, UNAUTHORIZED);
 
   // 无权限 = 404
-  if (!can(user as CurrentUser, PERM_ACCESS_ADMIN_PANEL)) {
+  if (!can(user as CurrentUser, PERM_EDIT_OTHERS_PERMISSION)) {
     return errorResponse(c, NOT_FOUND);
   }
 
@@ -200,6 +195,11 @@ adminRoutes.put("/user/permissions", async (c) => {
   } catch {
     return errorResponse(c, VALIDATION_ERROR, "permissions 格式错误");
   }
+  if (userId === user.id) return errorResponse(c, VALIDATION_ERROR, "不能修改自己的管理员权限");
+  const restricted = MASK_VIEW_DATABASE | MASK_EDIT_DATABASE | MASK_EDIT_OTHERS_PERMISSION;
+  if (permissions > ROLE_SUPER_ADMIN || (permissions !== ROLE_SUPER_ADMIN && (permissions & restricted) !== 0n)) {
+    return errorResponse(c, VALIDATION_ERROR, "账号与数据库管理仅限超级管理员");
+  }
   if (permissions < 0n) {
     return errorResponse(c, VALIDATION_ERROR, "permissions 不能为负数");
   }
@@ -233,6 +233,7 @@ adminRoutes.post("/user/ban", async (c) => {
   const userId = (body.userId as string) ?? "";
   if (!userId) return errorResponse(c, VALIDATION_ERROR, "缺少 userId");
 
+  if (userId === user.id) return errorResponse(c, VALIDATION_ERROR, "不能封禁自己");
   const ok = await banUser(c.env.DB, userId, user as CurrentUser);
   if (!ok) return errorResponse(c, NOT_FOUND);
 
@@ -362,69 +363,6 @@ adminRoutes.get("/summary", async (c) => {
 
 // ============================================================
 //  站点配置
-// ============================================================
-
-// ------------------------------------------------------------
-//  GET /config  — 查看站点配置（access_admin_panel）
-//
-//  优先读 D1，无配置时回退静态 site.config.json。
-// ------------------------------------------------------------
-
-adminRoutes.get("/config", async (c) => {
-  const user = c.get("user");
-  if (!user) return errorResponse(c, UNAUTHORIZED);
-
-  // 无权限 = 404
-  if (!can(user as CurrentUser, PERM_ACCESS_ADMIN_PANEL)) {
-    return errorResponse(c, NOT_FOUND);
-  }
-
-  const config = await getSiteConfig(c.env.DB);
-
-  return c.json({ success: true, data: config ?? staticSiteConfig });
-});
-
-// ------------------------------------------------------------
-//  PUT /config  — 修改站点配置（edit_database）
-// ------------------------------------------------------------
-
-adminRoutes.put("/config", async (c) => {
-  const user = c.get("user");
-  if (!user) return errorResponse(c, UNAUTHORIZED);
-
-  // 无权限 = 404
-  if (!can(user as CurrentUser, PERM_EDIT_DATABASE)) {
-    return errorResponse(c, NOT_FOUND);
-  }
-
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return errorResponse(c, VALIDATION_ERROR, "请求体格式错误");
-  }
-
-  // 结构校验在 DAL 层完成，非法结构返回 false → 400
-  const ok = await updateSiteConfig(c.env.DB, body as SiteConfig, user as CurrentUser);
-  if (!ok) {
-    return errorResponse(c, VALIDATION_ERROR, "配置结构不完整或非法");
-  }
-
-  // 墙档位有 10 秒进程内缓存，改完顺手失效当前 isolate 的（其它 isolate 靠 TTL）
-  bustLoginWallCache();
-
-  // 配置变了，边缘缓存里那份不能继续用（否则要等 60 秒才生效）
-  try {
-    await purgeEdgeCache(c.req.url);
-  } catch (error) {
-    console.error("[admin] 清理站点配置边缘缓存失败:", error);
-  }
-
-  return c.json({ success: true });
-});
-
-// ============================================================
-//  数据库查看与 SQL 执行
 // ============================================================
 
 // ------------------------------------------------------------

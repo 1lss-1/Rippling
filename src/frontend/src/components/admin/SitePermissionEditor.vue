@@ -50,6 +50,7 @@ const emit = defineEmits<{
 }>();
 
 /** 自己必须保留的位：管理面板入口 */
+const protectedBits = [15, 17, 18];
 const MASK_ADMIN_PANEL = 1n << BigInt(PERM_ACCESS_ADMIN_PANEL);
 
 /** 当前编辑中的掩码（唯一数据源） */
@@ -65,6 +66,9 @@ watch(
   (open) => {
     if (!open) return;
     mask.value = toPermissionsBigInt(props.permissions);
+    if (mask.value !== ALL_SITE_PERMISSION_MASK) {
+      for (const bit of protectedBits) mask.value &= ~(1n << BigInt(bit));
+    }
     advanced.value = false;
     advancedText.value = mask.value.toString();
     advancedError.value = "";
@@ -115,6 +119,8 @@ const canSubmit = computed(
     hasChanges.value &&
     !selfLocked.value &&
     !overRange.value &&
+    (!props.isSelf || mask.value === ALL_SITE_PERMISSION_MASK) &&
+    (mask.value === ALL_SITE_PERMISSION_MASK || !protectedBits.some(bit => mask.value & (1n << BigInt(bit)))) &&
     !advancedError.value &&
     !props.saving
 );
@@ -135,7 +141,7 @@ function isSelfAdminBit(bit: number): boolean {
  * 若是高级输入把它去掉了，仍允许用开关重新勾回来。
  */
 function isLockedSwitch(bit: number): boolean {
-  return isSelfAdminBit(bit) && hasPermission(mask.value, bit);
+  return props.isSelf || protectedBits.includes(bit) || (isSelfAdminBit(bit) && hasPermission(mask.value, bit));
 }
 
 function openAdvanced(): void {
@@ -180,13 +186,20 @@ function submit(): void {
   <AppDialog
     :open="open"
     :title="`修改权限 · ${username}`"
-    description="勾选授予该用户的站点权限，提交值仍以十进制 BigInt 掩码保存"
+    description="选择角色后可核对权限。数据库、归档和账号管理只向超级管理员开放。"
     size="lg"
     :dismissible="!saving"
     @update:open="emit('update:open', $event)"
   >
     <div class="space-y-4">
-      <!-- 实时摘要：选中数量 + 提交值 -->
+      <div v-if="!isSelf" class="flex flex-wrap gap-2">
+        <button v-for="role in [{label:'学生', value:'498022759999'},{label:'内容管理员',value:'549755387903'},{label:'超级管理员',value:ALL_SITE_PERMISSION_MASK.toString()}]"
+          :key="role.value" type="button" class="rounded-full border border-strong px-3 py-2 text-sm font-bold"
+          :class="decimal===role.value ? 'bg-primary text-white' : ''"
+          @click="mask=BigInt(role.value);closeAdvanced()">{{ role.label }}</button>
+      </div>
+      <p v-if="decimal===ALL_SITE_PERMISSION_MASK.toString()" class="text-sm text-danger">超级管理员拥有完整权限，包括数据库访问和账号管理。</p>
+      <p v-else-if="protectedBits.some(bit => mask & (1n << BigInt(bit)))" class="text-sm text-danger">请选择完整的超级管理员角色，或重新选择普通角色。</p>
       <div
         class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-hover px-3 py-2"
       >
@@ -205,7 +218,7 @@ function submit(): void {
         v-if="isSelf"
         class="rounded-lg bg-hover px-3 py-2 text-xs leading-relaxed text-ink-soft"
       >
-        正在编辑自己的权限：为避免把自己锁在管理面板外，「进入管理面板」不可关闭。
+        不能修改自己的超级管理员权限。
       </p>
 
       <!-- 分组开关 -->

@@ -62,8 +62,8 @@ const TYPE_TABS: readonly TabOption[] = [
   { value: "all", label: "全部" },
   { value: "post", label: "帖子" },
   { value: "user", label: "用户" },
-  { value: "block", label: "板块" },
-  { value: "timeline", label: "大事记" },
+  { value: "block", label: "社区" },
+  { value: "timeline", label: "校园档案" },
   { value: "confession", label: "匿名留言" },
   { value: "comment", label: "评论" },
 ];
@@ -257,7 +257,7 @@ watch(
     <EmptyState
       v-else-if="!searched"
       text="输入关键词开始搜索"
-      description="支持搜索帖子、评论、用户、板块、大事记与匿名留言。"
+      description="支持搜索帖子、评论、用户、社区、校园档案与匿名留言。"
       icon="search"
     />
 
@@ -347,10 +347,10 @@ watch(
         </div>
       </section>
 
-      <!-- 板块 -->
+      <!-- 社区 -->
       <section v-if="blocks.length > 0">
         <h3 class="border-b border-subtle bg-canvas-soft px-4 py-1.5 text-xs font-semibold text-ink-secondary sm:px-5">
-          板块
+          社区
         </h3>
         <article
           v-for="block in blocks"
@@ -374,10 +374,10 @@ watch(
         </article>
       </section>
 
-      <!-- 大事记 -->
+      <!-- 校园档案 -->
       <section v-if="timeline.length > 0">
         <h3 class="border-b border-subtle bg-canvas-soft px-4 py-1.5 text-xs font-semibold text-ink-secondary sm:px-5">
-          大事记
+          校园档案
         </h3>
         <article
           v-for="event in timeline"

@@ -231,7 +231,7 @@ export const ROLE_VERIFIED =
   MASK_SET_NAME_BADGE |
   MASK_SUBMIT_VERIFICATION;
 
-/** 管理员：认证用户权限 + 管理面板、编辑/删除他人帖子、置顶、审核大事记、板块管理、查看/处理工单、查看匿名身份、查看管理日志、查看数据库 */
+/** 管理员：认证用户权限 + 管理面板、编辑/删除他人帖子、置顶、审核大事记、板块管理、查看/处理工单、查看匿名身份、查看管理日志 */
 export const ROLE_ADMIN =
   ROLE_VERIFIED |
   MASK_ACCESS_ADMIN_PANEL |
@@ -243,12 +243,12 @@ export const ROLE_ADMIN =
   MASK_VIEW_TICKET |
   MASK_HANDLE_TICKET |
   MASK_VIEW_ANONYMOUS_IDENTITY |
-  MASK_VIEW_ADMIN_LOG |
-  MASK_VIEW_DATABASE;
+  MASK_VIEW_ADMIN_LOG;
 
 /** 超级管理员：全部权限（所有位为 1） */
 export const ROLE_SUPER_ADMIN =
   ROLE_ADMIN |
+  MASK_VIEW_DATABASE |
   MASK_EDIT_OTHERS_PERMISSION |
   MASK_EDIT_DATABASE;
 

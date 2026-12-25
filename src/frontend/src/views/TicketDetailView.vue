@@ -2,10 +2,11 @@
   工单详情页（Elk 分层阅读流 + ConfirmDialog 处置确认）
 
   - 基本信息：标题 / 类型 / 状态 / 提交时间 / 提交人 / 内容 / extraData
-  - 已关闭显示处理结果；提交者本人显示“我的工单”标记
+  - 已关闭显示处理结果；提交者本人显示“我提交的”标记
   - 处理操作区：handle_ticket 权限 + 工单 open 时按类型动态渲染按钮组
 -->
 <script setup lang="ts">
+import EvidenceImage from "../components/EvidenceImage.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRoute } from "vue-router";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
@@ -96,7 +97,7 @@ async function doHandle(action: HandleAction): Promise<void> {
     const actionLabel = HANDLE_ACTION_LABELS[action] ?? action;
     const ok = await confirm({
       title: `确认执行「${actionLabel}」？`,
-      description: "该操作将对被举报目标生效，并计入公开管理日志。",
+      description: "该操作将对被举报目标生效，并记入管理记录。",
       confirmText: `确认${actionLabel}`,
       variant: "danger",
     });
@@ -127,7 +128,7 @@ onMounted(async () => {
   <div>
     <FeedSkeleton v-if="loading" variant="elk" :count="3" />
     <div v-else-if="error" class="px-4 py-6">
-      <ErrorState message="工单不存在或无权访问" @retry="load" />
+      <ErrorState message="找不到这条记录，或你没有查看权限" @retry="load" />
     </div>
 
     <div v-else-if="ticket" class="divide-y divide-[var(--border-subtle)] pb-10">
@@ -145,7 +146,7 @@ onMounted(async () => {
           >
             {{ ticketStatusLabel(ticket.status) }}
           </span>
-          <span v-if="isMine" class="tag-pill">我的工单</span>
+          <span v-if="isMine" class="tag-pill">我提交的</span>
           <time
             :datetime="ticket.createdAt"
             class="ml-auto tabular-nums text-ink-muted"
@@ -178,8 +179,11 @@ onMounted(async () => {
           class="mt-4 space-y-1.5 rounded-xl bg-canvas-soft p-3.5 text-sm"
         >
           <div v-for="entry in extraEntries" :key="entry.key" class="flex gap-3">
+            <EvidenceImage v-if="entry.key === 'screenshot'" :object-key="entry.value" />
+            <template v-else>
             <dt class="shrink-0 font-mono text-xs text-ink-muted">{{ entry.key }}</dt>
             <dd class="min-w-0 flex-1 break-all text-xs text-ink">{{ entry.value }}</dd>
+          </template>
           </div>
         </dl>
       </article>
@@ -194,7 +198,7 @@ onMounted(async () => {
 
       <!-- 处理操作区（handle_ticket 权限 + open） -->
       <section v-if="showHandlePanel" class="px-4 py-5 sm:px-5">
-        <h2 class="mb-3 text-sm font-semibold text-ink">处理工单</h2>
+        <h2 class="mb-3 text-sm font-semibold text-ink">处理反馈</h2>
 
         <div v-if="actions.includes('reject') || actions.includes('reply')" class="mb-3.5">
           <label for="ticket-reject-reason" class="mb-1.5 block text-xs text-ink-muted">

@@ -12,6 +12,8 @@ import AppSelect, { type SelectOptionItem } from "../components/common/AppSelect
 import EmptyState from "../components/common/EmptyState.vue";
 import { useConfirm } from "../composables/useConfirm";
 import { apiPost } from "../api/client";
+import { preparePostPhoto } from "../utils/compressImage";
+import { uploadEvidence } from "../api/upload";
 import { createTicket } from "../api/ticket";
 import { showToast } from "../utils/toast";
 import type { TicketType } from "../types";
@@ -58,13 +60,12 @@ const TYPE_META: Record<TicketType, { heading: string; hint: string }> = {
 const REQUESTABLE_PERMISSIONS = [
   { key: "upload_image", label: "上传图片" },
   { key: "create_confession", label: "发布留言" },
-  { key: "create_vote", label: "创建投票" },
   { key: "send_private_message", label: "发送私信" },
 ] as const;
 
 const PERMISSION_SELECT_OPTIONS: readonly SelectOptionItem[] = REQUESTABLE_PERMISSIONS.map((p) => ({
   value: p.key,
-  label: `${p.label}（${p.key}）`,
+  label: p.label,
 }));
 
 const REPORT_TARGET_TYPES = [
@@ -84,6 +85,24 @@ const ticketType = computed<TicketType | null>(() => {
   return typeof t === "string" && t !== "timeline_submit" && Object.prototype.hasOwnProperty.call(TYPE_META, t) ? (t as TicketType) : null;
 });
 
+const screenshot = shallowRef<string>();
+const uploading = shallowRef(false);
+async function attach(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file || uploading.value || submitting.value) return;
+  uploading.value = true;
+  try {
+    const image = await preparePostPhoto(file, 512 * 1024);
+    const result = await uploadEvidence(image);
+    const key = new URL(result.url, location.origin).searchParams.get("key");
+    if (!key?.startsWith("evidence/")) throw new Error("当前站点暂不支持私密截图");
+    screenshot.value = key;
+  } catch (err) {
+    if (err instanceof Error && err.name !== "ApiError") showToast(err.message, "error");
+  } finally { uploading.value = false; }
+}
 const title = shallowRef("");
 const content = shallowRef("");
 const eventDate = shallowRef("");
@@ -132,7 +151,7 @@ const contentPlaceholder = computed(() => {
 });
 
 async function handleSubmit(): Promise<void> {
-  if (!ticketType.value || submitting.value) return;
+  if (!ticketType.value || uploading.value || submitting.value) return;
 
   const body = content.value.trim();
   if (!body) {
@@ -228,7 +247,7 @@ async function handleSubmit(): Promise<void> {
   try {
     if(ticketType.value==="report" && (targetType==="post" || targetType==="comment")){
       if(body.length>500){showToast("举报原因最多 500 字","error");return;}
-      await apiPost("/api/campus/post",{id:targetId,action:"report",detail:body,privacy:privacy.value});
+      await apiPost("/api/campus/post",{id:targetId,action:"report",detail:body,privacy:privacy.value,screenshot:screenshot.value});
       showToast("举报已提交","success");
       void router.replace("/cases");
       return;
@@ -239,9 +258,9 @@ async function handleSubmit(): Promise<void> {
       content: body,
       targetType,
       targetId,
-      extraData,
+      extraData: screenshot.value ? {...extraData, screenshot:screenshot.value} : extraData,
     });
-    showToast("工单提交成功", "success");
+    showToast("已提交，可在反馈中心查看进度", "success");
     void router.replace({ name: "ticket-list" });
   } catch {
     // client.ts 已自动 Toast
@@ -255,8 +274,8 @@ async function handleSubmit(): Promise<void> {
   <div class="mx-auto max-w-2xl px-4 pb-12 pt-4 sm:px-5 sm:pt-5">
     <EmptyState
       v-if="!ticketType"
-      text="未知的工单类型"
-      description="请从应用页或个人菜单中的对应入口发起工单。"
+      text="暂不支持此操作"
+      description="请返回反馈中心选择要提交的事项。"
       icon="file"
     />
 
@@ -386,6 +405,18 @@ async function handleSubmit(): Promise<void> {
         />
       </div>
 
+      <section class="space-y-2">
+        <h2 class="text-sm font-medium">截图（选填）</h2>
+        <p class="text-xs text-ink-muted">每次可附 1 张，每周可上传 3 张。请先遮住无关的姓名、头像和联系方式。</p>
+        <div v-if="screenshot">
+          <img :src="'/api/image?key='+encodeURIComponent(screenshot)" alt="已上传的截图" class="max-h-52 rounded-xl border border-subtle" />
+          <button type="button" class="py-2 text-sm text-primary" :disabled="submitting" @click="screenshot=undefined">移除附件</button>
+        </div>
+        <label v-else class="btn-secondary cursor-pointer">
+          {{ uploading ? '正在上传…' : '添加截图' }}
+          <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" :disabled="uploading || submitting" @change="attach" />
+        </label>
+      </section>
       <!-- 提交 -->
       <button
         type="submit"
@@ -395,9 +426,9 @@ async function handleSubmit(): Promise<void> {
             ? 'inline-flex items-center justify-center rounded-lg bg-danger px-4 text-sm font-medium text-white pressable hover:opacity-90'
             : 'btn-primary'
         "
-        :disabled="submitting || !content.trim()"
+        :disabled="uploading || submitting || !content.trim()"
       >
-        {{ submitting ? "提交中…" : ticketType === "account_deletion" ? "提交注销申请" : ticketType === "feedback" ? "提交反馈" : ticketType === "report" ? "提交举报" : "提交工单" }}
+        {{ submitting ? "提交中…" : ticketType === "account_deletion" ? "提交注销申请" : ticketType === "feedback" ? "提交反馈" : ticketType === "report" ? "提交举报" : ticketType === "appeal" ? "提交申诉" : "提交申请" }}
       </button>
     </form>
   </div>

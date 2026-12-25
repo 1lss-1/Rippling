@@ -76,3 +76,7 @@ export async function uploadImage(file: File,thumbnail?: File): Promise<{ url: s
 export async function uploadSetupIcon(file: File): Promise<{ url: string }> {
   return uploadTo("/api/setup/upload-icon", file, false);
 }
+
+export function uploadEvidence(file: File) {
+  return uploadTo("/api/upload/evidence", file, true);
+}

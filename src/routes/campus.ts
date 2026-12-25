@@ -1,4 +1,5 @@
 import operations from "./operations";
+import { ownsEvidence } from "../db/uploadLimit";
 import { Hono } from "hono";
 import type { CloudflareEnv } from "../auth";
 import type { AppContextVars } from "../middleware/auth";
@@ -167,6 +168,7 @@ api.post("/post", async (c) => {
   }
   if (action !== "report" || !can(u, PERM_SUBMIT_REPORT))
     return c.json(denied, 403);
+  if (body.screenshot !== undefined && !(await ownsEvidence(db,u.id,body.screenshot))) return c.json(denied,403);
   const [, report] = await db.batch([
     db
       .prepare(
@@ -175,9 +177,9 @@ api.post("/post", async (c) => {
       .bind(crypto.randomUUID(), id),
     db
       .prepare(
-        "INSERT OR IGNORE INTO ly_report SELECT id,?,? FROM ly_case WHERE postId=? AND state IN ('open','second')",
+        "INSERT OR IGNORE INTO ly_report(caseId,reporter,detail,screenshot) SELECT id,?,?,? FROM ly_case WHERE postId=? AND state IN ('open','second')",
       )
-      .bind(u.id, detail, id),
+      .bind(u.id, detail, body.screenshot ?? null, id),
     db
       .prepare(
         "UPDATE ly_case SET risk=1 WHERE postId=? AND state IN ('open','second') AND ?=1",
@@ -198,6 +200,7 @@ api.get("/cases", async (c) => {
     ? await db
         .prepare(
           `SELECT k.id,k.postId,k.risk,k.state,k.created,k.appeal,CASE WHEN k.state='appeal' THEN k.reason END AS reason,p.title,p.content,
+    (SELECT group_concat(screenshot,',') FROM (SELECT screenshot FROM ly_report WHERE caseId=k.id AND screenshot IS NOT NULL LIMIT 10)) AS screenshots,
     (SELECT group_concat(detail,char(10)) FROM (SELECT detail FROM ly_report WHERE caseId=k.id LIMIT 10)) AS detail
     FROM ly_case k JOIN post p ON p.id=k.postId
     WHERE k.state IN ('open','second','appeal') AND (k.state<>'second' OR k.firstBy<>?)

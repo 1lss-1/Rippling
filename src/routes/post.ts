@@ -22,7 +22,7 @@ import {
   getPostById,
   listPostsByParent,
   createPost,
-  createPostWithVisibility,
+
   updatePostContent,
   softDeletePost,
   pinPost,
@@ -146,9 +146,7 @@ postRoutes.post("/", requirePermission(PERM_CREATE_POST), async (c) => {
   }
 
   if (typeof content !== "string" || !content.trim() || (title !== null && typeof title !== "string")
-    || !["public","private","selected"].includes(String(body.visibility ?? "public"))
-    || (body.visibility === "selected" && (!Array.isArray(body.visibleUserIds) || !body.visibleUserIds.length ||
-      body.visibleUserIds.length > 40 || body.visibleUserIds.some(id=>typeof id!=="string" || !id)))) {
+    || !["public","private"].includes(String(body.visibility ?? "public")) || body.visibleUserIds != null) {
     return c.json({success:false,error:{code:"INVALID",message:"请检查正文和可见范围"}},400);
   }
   if(new Set(content.match(/#[\p{L}\p{N}_]+/gu)).size>3)
@@ -166,17 +164,7 @@ postRoutes.post("/", requirePermission(PERM_CREATE_POST), async (c) => {
     authorVisible: typeof body.authorVisible === "boolean" ? body.authorVisible : undefined,
   };
 
-  let id: string | null;
-
-  if (data.visibility === "selected" && Array.isArray(body.visibleUserIds)) {
-    id = await createPostWithVisibility(
-      c.env.DB,
-      { ...data, visibleUserIds: body.visibleUserIds as string[] },
-      cu
-    );
-  } else {
-    id = await createPost(c.env.DB, data, cu);
-  }
+  const id = await createPost(c.env.DB, data, cu);
 
   // 板块发帖检查失败（无权限/板块锁定/不存在）→ 404
   if (!id) {

@@ -7,7 +7,7 @@
 
 import type { CurrentUser } from "../utils/permission";
 import { can } from "../utils/permission";
-import { PERM_CREATE_VOTE } from "../shared/permissions";
+import { PERM_CREATE_VOTE, PERM_CREATE_POST, PERM_ACCESS_ADMIN_PANEL } from "../shared/permissions";
 import { generateUUID } from "../utils/uuid";
 import { nowISO } from "../utils/time";
 
@@ -132,7 +132,7 @@ export async function createVote(
   data: CreateVoteData,
   user: CurrentUser | null
 ): Promise<string | null> {
-  if (!can(user, PERM_CREATE_VOTE)) return null;
+  if (!can(user, PERM_CREATE_POST) && !can(user, PERM_CREATE_VOTE)) return null;
   if (!user) return null;
 
   const voteId = generateUUID();
@@ -325,7 +325,7 @@ export async function closeVote(
 
   const isCreator = vote.createdBy === user.id;
   // 管理员可通过 handle_ticket 权限关闭（代理管理）
-  const isAdmin = can(user, PERM_CREATE_VOTE) && user.id !== vote.createdBy;
+  const isAdmin = can(user, PERM_ACCESS_ADMIN_PANEL) && user.id !== vote.createdBy;
 
   if (!isCreator && !isAdmin) return false;
 

@@ -19,6 +19,7 @@
  *   - 处理结果通过 notification 通知提交者
  */
 
+import { ownsEvidence } from "../db/uploadLimit";
 import { Hono } from "hono";
 import type { CloudflareEnv } from "../auth";
 import type { AppContextVars } from "../middleware/auth";
@@ -548,7 +549,11 @@ ticketRoutes.post("/", async (c) => {
     }
   }
 
+  if (extraData?.screenshot !== undefined && !(await ownsEvidence(c.env.DB,user.id,extraData.screenshot))) {
+    return errorResponse(c, VALIDATION_ERROR, "截图无效，请重新上传");
+  }
   if (type === "permission_request") {
+    if (title.includes("create_vote")) return errorResponse(c, VALIDATION_ERROR, "请直接在发帖页发起投票");
     // title 必须包含可申请的权限名，否则批准时无法定位权限
     if (resolveRequestedPermissionBit(title) === null) {
       return errorResponse(

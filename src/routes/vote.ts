@@ -15,7 +15,7 @@
 import { Hono } from "hono";
 import type { CloudflareEnv } from "../auth";
 import type { AppContextVars } from "../middleware/auth";
-import { requirePermission } from "../middleware/permission";
+import { can } from "../utils/permission";
 import {
   listVotes,
   createVote,
@@ -24,7 +24,7 @@ import {
   closeVote,
 } from "../db";
 import type { CurrentUser } from "../utils/permission";
-import { PERM_CREATE_VOTE } from "../shared/permissions";
+import { PERM_CREATE_POST, PERM_CREATE_VOTE } from "../shared/permissions";
 import {
   NOT_FOUND,
   VALIDATION_ERROR,
@@ -105,7 +105,9 @@ voteRoutes.get("/", async (c) => {
 //  POST /  — 创建投票
 // ------------------------------------------------------------
 
-voteRoutes.post("/", requirePermission(PERM_CREATE_VOTE), async (c) => {
+voteRoutes.post("/", async (c) => {
+  const actor = c.get("user");
+  if (!actor || (!can(actor, PERM_CREATE_POST) && !can(actor, PERM_CREATE_VOTE))) return c.notFound();
   const user = c.get("user")!;
 
   let body: Record<string, unknown>;

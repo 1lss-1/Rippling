@@ -15,6 +15,7 @@
  *   而非 B2 直连 URL（见 src/routes/image.ts）。
  */
 
+import { reserveUpload } from "../db/uploadLimit";
 import { Hono } from "hono";
 import type { CloudflareEnv } from "../auth";
 import type { AppContextVars } from "../middleware/auth";
@@ -41,7 +42,7 @@ const uploadRoutes = new Hono<E>();
 //  POST /image  — 上传图片（multipart/form-data）
 // ------------------------------------------------------------
 
-uploadRoutes.post("/image", requirePermission(PERM_UPLOAD_IMAGE), async (c) => {
+uploadRoutes.post("/:kind{image|evidence}", requirePermission(PERM_UPLOAD_IMAGE), async (c) => {
   const user = c.get("user")!;
 
   // 频率限制：每小时 50 次
@@ -110,10 +111,14 @@ uploadRoutes.post("/image", requirePermission(PERM_UPLOAD_IMAGE), async (c) => {
     );
   }
 
-  const postPhoto = c.req.query("scope") === "post";
+  const postPhoto = c.req.param("kind") === "image" && c.req.query("scope") === "post";
   const thumbnail = formData.get("thumbnail") as unknown as File | null;
-  if (postPhoto) {
-    for (const part of [file, thumbnail]) {
+  const evidence = c.req.param("kind") === "evidence";
+  if ((postPhoto || evidence) && (file.size > 512 * 1024 || (postPhoto && thumbnail && thumbnail.size > 96 * 1024))) {
+    return c.json({success:false,error:{code:"TOO_LARGE",message:"压缩后图片仍超过 512 KB，请裁剪后重试"}},400);
+  }
+  if (postPhoto || evidence) {
+    for (const part of postPhoto ? [file, thumbnail] : [file]) {
       if (!part || part.type !== "image/jpeg" || !part.size || part.size > MAX_IMAGE_SIZE) {
         return c.json({success:false,error:{code:"INVALID_IMAGE",message:"需要有效的照片和缩略图"}},400);
       }
@@ -125,16 +130,22 @@ uploadRoutes.post("/image", requirePermission(PERM_UPLOAD_IMAGE), async (c) => {
     }
   }
 
+  const reservation = await reserveUpload(c.env.DB, user.id, evidence);
+  if (!reservation) return c.json({success:false,error:{code:"WEEKLY_LIMIT",
+    message: evidence ? "本周已上传 3 张反馈截图，周一零点恢复额度" : "本周已上传 6 张图片，周一零点恢复额度"}},429);
   // 上传到 B2
   let result: { url: string; key: string };
   try {
-    result = await uploadImageToB2(file, c.env, postPhoto ? "photos" : "images");
+    result = await uploadImageToB2(file, c.env, evidence ? "evidence" : postPhoto ? "photos" : "images");
+    if (evidence) await c.env.DB.prepare("UPDATE ly_upload SET objectKey=? WHERE id=?")
+      .bind(result.key,reservation).run();
     if (postPhoto && thumbnail) {
       const thumb = await uploadImageToB2(thumbnail,c.env,"thumbs");
       await c.env.DB.prepare("INSERT INTO ly_photo(key,owner,thumb,bytes) VALUES(?,?,?,?)")
         .bind(result.key,user.id,thumb.key,file.size+thumbnail.size).run();
     }
   } catch (err) {
+    await c.env.DB.prepare("DELETE FROM ly_upload WHERE id=?").bind(reservation).run();
     console.error("[Upload] B2 upload failed:", err);
     return c.json({success:false,error:{code:INTERNAL_ERROR.code,message:"图片上传失败，请稍后再试"}},500);
   }

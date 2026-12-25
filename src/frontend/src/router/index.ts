@@ -169,7 +169,7 @@ const routes: RouteRecordRaw[] = [
         path: "search",
         name: "search",
         component: SearchView,
-        meta: { title: "搜索", showBack: true, showTabbar: false },
+        meta: { title: "搜索", showBack: true },
       },
       {
         path: "notifications",
@@ -261,16 +261,22 @@ const routes: RouteRecordRaw[] = [
         beforeEnter: to => to.query.type === "timeline_submit" ? "/timeline" : true,
         name: "ticket-create",
         component: TicketCreateView,
-        meta: { title: "提交工单", showBack: true, showTabbar: false, requiresAuth: true },
+        meta: { title: "提交反馈与申请", showBack: true, showTabbar: false, requiresAuth: true },
       },
       {
         path: "ticket/:id",
         name: "ticket-detail",
         component: TicketDetailView,
-        meta: { title: "工单详情", showBack: true, showTabbar: false, requiresAuth: true },
+        meta: { title: "处理详情", showBack: true, showTabbar: false, requiresAuth: true },
       },
       {
         path: "admin-log",
+        beforeEnter: async () => {
+          const { getMyPermissions } = await import("../utils/myPermissions");
+          const { hasPermission, PERM_ACCESS_ADMIN_PANEL, PERM_VIEW_ADMIN_LOG } = await import("../utils/permission");
+          const mask = await getMyPermissions();
+          return hasPermission(mask, PERM_ACCESS_ADMIN_PANEL) && hasPermission(mask, PERM_VIEW_ADMIN_LOG) ? true : "/apps";
+        },
         name: "admin-log",
         component: AdminLogView,
         meta: { title: "管理日志", showBack: true },

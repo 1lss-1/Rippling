@@ -67,7 +67,7 @@ onMounted(() => {
 <template>
   <div>
     <p class="border-b border-subtle bg-canvas-soft px-4 py-2.5 text-xs text-ink-muted sm:px-5">
-      管理操作记录完全公开，接受所有用户监督。
+      仅授权管理员可查看操作记录。
     </p>
 
     <FeedSkeleton v-if="loading" variant="elk" :count="6" />

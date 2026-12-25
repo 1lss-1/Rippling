@@ -212,3 +212,7 @@
   .stream-tabs button[aria-pressed=true]::after { animation: stream-in 160ms ease-out; }
   @keyframes stream-in { from { transform: scaleX(.65); opacity: .5; } }
 }
+
+#app .cover-toolbar:has(+ #main-content .profile-card) button[aria-label="个人菜单"] {
+  background: transparent;
+}

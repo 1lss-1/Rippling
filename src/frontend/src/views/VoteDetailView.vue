@@ -13,7 +13,7 @@ import { showToast } from "../utils/toast";
 import { confirmAction } from "../composables/useConfirm";
 import { useAuthStore } from "../stores/auth";
 import { getMyPermissions } from "../utils/myPermissions";
-import { hasPermission, PERM_CREATE_VOTE } from "../utils/permission";
+import { hasPermission, PERM_ACCESS_ADMIN_PANEL } from "../utils/permission";
 import type { VoteInfo } from "../types";
 
 const route = useRoute();
@@ -49,7 +49,7 @@ const canClose = computed(
     Boolean(vote.value) &&
     !ended.value &&
     (vote.value!.createdBy === auth.userId ||
-      hasPermission(myPermissions.value, PERM_CREATE_VOTE))
+      hasPermission(myPermissions.value, PERM_ACCESS_ADMIN_PANEL))
 );
 
 const totalVotes = computed(() =>

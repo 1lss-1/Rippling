@@ -16,7 +16,7 @@ import AdminDatabasePanel from "../components/admin/AdminDatabasePanel.vue";
 import AdminArchivePanel from "../components/admin/AdminArchivePanel.vue";
 import { getMyPermissions } from "../utils/myPermissions";
 import {
-  hasPermission,
+  hasPermission, PERM_VIEW_ADMIN_LOG,
   PERM_ACCESS_ADMIN_PANEL,
   PERM_EDIT_OTHERS_PERMISSION,
   PERM_VIEW_DATABASE,
@@ -24,6 +24,7 @@ import {
 } from "../utils/permission";
 import { showToast } from "../utils/toast";
 
+const canViewLog = shallowRef(false);
 const router = useRouter();
 
 const permReady = shallowRef(false);
@@ -75,6 +76,7 @@ onMounted(async () => {
   }
 
   allowed.value = true;
+  canViewLog.value = hasPermission(mask, PERM_VIEW_ADMIN_LOG);
   canManageUsers.value = hasPermission(mask, PERM_EDIT_OTHERS_PERMISSION);
   canViewDatabase.value = hasPermission(mask, PERM_VIEW_DATABASE);
   canEditDatabase.value = hasPermission(mask, PERM_EDIT_DATABASE);
@@ -87,6 +89,7 @@ onMounted(async () => {
     <FeedSkeleton v-if="!permReady || !allowed" variant="elk" :count="5" />
 
     <template v-else>
+      <RouterLink v-if="canViewLog" class="block px-4 py-3 font-semibold" to="/admin-log">管理记录 ›</RouterLink>
       <!-- 顶部下划线 Tab（保留 data-tour="admin-tabs"） -->
       <div data-tour="admin-tabs" class="bg-canvas">
         <AppTabs

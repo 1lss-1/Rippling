@@ -92,9 +92,9 @@ onMounted(async () => {
       <div class="my-3 flex flex-wrap gap-4 text-sm font-semibold text-primary">
         <RouterLink to="/ticket/create?type=appeal">账号申诉</RouterLink>
         <RouterLink to="/ticket/create?type=permission_request">申请权限</RouterLink>
-        <RouterLink to="/ticket/create?type=block_create">申请建吧</RouterLink>
+        <RouterLink to="/ticket/create?type=block_create">申请创建社区</RouterLink>
       </div>
-      <p class="text-sm text-ink-muted">请从原内容菜单举报。帖子和评论的处理进度及申诉在「内容举报」，私信和匿名留言的举报记录在下方。</p>
+      <p class="text-sm text-ink-muted">举报请打开原内容的「更多」菜单。帖子和评论的处理进度可在「内容举报」查看。</p>
     </section>
     <FeedSkeleton v-if="loading" variant="elk" :count="5" />
     <div v-else-if="error" class="px-4 py-6">

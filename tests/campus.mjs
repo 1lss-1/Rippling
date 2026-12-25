@@ -6,8 +6,12 @@ import assert from "node:assert/strict";
 import { Hono } from "hono";
 import { searchPosts } from "../src/db/search";
 import { listRecommendations } from "../src/db/recommend";
+import { reserveUpload } from "../src/db/uploadLimit";
+import logs from "../src/routes/adminLog";
+import {createVote, closeVote} from "../src/db/vote";
 import tickets from "../src/routes/ticket";
 import campus from "../src/routes/campus";
+import uploads from "../src/routes/upload";
 import images from "../src/routes/image";
 import { createPost, getPostById, softDeletePost } from "../src/db/post";
 import {
@@ -69,7 +73,9 @@ app.use("*", async (c, next) => {
 });
 app.route("/campus", campus);
 app.route("/campus/ticket", tickets);
+app.route("/campus/log",logs);
 app.route("/image", images);
+app.route("/upload",uploads);
 app.route("/campus/dm", dm);
 async function call(actor, path, body, status = 200) {
   const response = await app.request(
@@ -334,3 +340,43 @@ assert.equal(own.status, "closed");
 assert.equal(own.result, reply.reason);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE targetId=? AND detail LIKE '%字号%'").get(feedback.id).n,0);
 console.log("PASS feedback, reply, closed-state guard, log privacy, feed channels");
+
+await call("reader","log/list",null,403);
+await call("a","log/list");
+for(let i=0;i<6;i++) assert.ok(await reserveUpload(DB,"reader",false));
+assert.equal(await reserveUpload(DB,"reader",false),null);
+const upload = await reserveUpload(DB,"reader",true);
+assert.ok(upload);
+db.prepare("UPDATE ly_upload SET objectKey=? WHERE id=?").run("evidence/example.jpg",upload);
+for(let i=0;i<2;i++) assert.ok(await reserveUpload(DB,"reader",true));
+assert.equal(await reserveUpload(DB,"reader",true),null);
+const attachment = {type:"feedback", title:"截图", content:"提交截图", extraData:{screenshot:"evidence/example.jpg"}};
+await call("author","ticket",attachment,400);
+const savedTicket = await call("reader","ticket",attachment);
+assert.equal(JSON.parse((await call("a","ticket?id="+savedTicket.id)).extraData).screenshot,attachment.extraData.screenshot);
+assert.equal((await app.request("http://localhost/image?key=evidence%2Fexample.jpg",{headers:{actor:"author"}},{DB})).status,404);
+const creator = {id:"reader",permissions:2n};
+const pollId=await createVote(DB,{title:"测试",options:["1","2"],endAt:"2099-01-01T00:00:00Z"},creator);
+assert.ok(pollId);
+assert.equal(await closeVote(DB,pollId,actors.author),false);
+assert.equal(await closeVote(DB,pollId,creator),true);
+console.log("PASS weekly limits, private attachments, log access, poll creation and ownership");
+const simulatedStorage = {DB:{...DB,prepare(sql){const stmt=DB.prepare(sql);const execute=stmt.run;stmt.run=async()=>execute();return stmt;}}, B2_BUCKET_NAME:"test",B2_ACCESS_KEY_ID:"test",B2_SECRET_ACCESS_KEY:"test",B2_ENDPOINT:"https://s3.us-west-004.backblazeb2.com"};
+const realFetch=globalThis.fetch;
+try {
+  globalThis.fetch=async()=>new Response("test image",{headers:{"content-type":"image/jpeg"}});
+  const form=new FormData();
+  form.append("file",new File([Uint8Array.of(255,216,255,224,255,217)],"test.jpg",{type:"image/jpeg"}));
+  const result=await app.request("http://localhost/upload/evidence",{method:"POST",headers:{actor:"author"},body:form},simulatedStorage);
+  assert.equal(result.status,200);
+  const url=(await result.json()).data.url;
+  const key=new URL(url,"http://localhost").searchParams.get("key");
+  assert.ok(key.startsWith("evidence/"));
+  const access=actor=>app.request("http://localhost"+url.slice(4),{headers:{actor}},simulatedStorage);
+  assert.equal((await access("a")).status,404);
+  await call("author","ticket",{...attachment,extraData:{screenshot:key}});
+  assert.equal((await access("reader")).status,404);
+  assert.equal((await access("author")).status,200);
+  assert.equal((await access("a")).headers.get("cache-control"),"private, no-store");
+  console.log("PASS attachment upload, ownership, authorization after submission, cache policy");
+} finally { globalThis.fetch=realFetch; }

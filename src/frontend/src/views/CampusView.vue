@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EvidenceImage from "../components/EvidenceImage.vue";
 import FeedbackNav from "../components/FeedbackNav.vue";
 import WeeklyReview from "../components/WeeklyReview.vue";
 import { computed, ref, watch } from "vue";
@@ -12,6 +13,7 @@ type Row = {
   title?: string;
   content?: string;
   detail?: string;
+  screenshots?: string;
   mine?: number;
   created: string;
   reason?: string;
@@ -210,6 +212,7 @@ async function decide(item: Row, action: string) {
           class="whitespace-pre-wrap border-l-2 border-primary pl-3 text-ink-secondary"
         >
           举报材料 · {{ row.detail }}
+          <EvidenceImage v-for="key in row.screenshots?.split(',')" :key="key" :object-key="key" />
         </p>
         <p v-if="row.reason">撤下理由 · {{ row.reason }}</p>
         <p v-if="row.appeal">申诉说明 · {{ row.appeal }}</p>

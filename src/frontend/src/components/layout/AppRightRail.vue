@@ -109,9 +109,7 @@ function submitSearch(): void {
         <RouterLink to="/apps" class="transition-colors hover:text-ink-secondary">
           校园应用
         </RouterLink>
-        <RouterLink to="/admin-log" class="transition-colors hover:text-ink-secondary">
-          管理日志
-        </RouterLink>
+
       </div>
       <p class="mt-2 text-[11px]">{{ theme.siteName }} · 校园社区</p>
     </footer>

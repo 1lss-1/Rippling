@@ -31,6 +31,7 @@ const notification = useNotificationStore();
 
 
 const isHome = computed(() => route.name === "home");
+const primary = computed(() => ["/", "/search", "/profile", "/blocks", "/notifications"].includes(route.path));
 const isProfile = computed(() => route.name === "profile");
 
 const profilePage = computed(() => isProfile.value || route.name === "user-profile");
@@ -71,9 +72,9 @@ function goBack(): void {
     :class="{ 'cover-toolbar': profilePage && aboveCover }"
     :style="headerBgStyle" style="padding-top:env(safe-area-inset-top,0px)"
   >
-    <div class="flex h-[52px] items-center" :class="isHome ? 'pl-2 pr-1' : 'gap-2 px-3 sm:px-5'">
+    <div class="flex h-[52px] items-center" :class="primary ? 'pl-3 pr-1 gap-2' : 'gap-2 px-3 sm:px-5'">
       <!-- 返回按钮 -->
-      <button type="button"
+      <button v-if="!primary || !auth.isLoggedIn" type="button"
         class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-hover pressable"
         aria-label="返回"
         @click="goBack"
@@ -81,7 +82,7 @@ function goBack(): void {
         <AppSvgIcon name="back" :size="20" />
       </button>
 
-      <ProfileDrawer v-if="isHome && auth.isLoggedIn" />
+      <ProfileDrawer v-if="primary && auth.isLoggedIn" />
       <h1 v-if="isHome && !auth.isLoggedIn" class="md:sr-only shrink-0">
         <img src="../../assets/school.svg" alt="人大附中深圳学校" width="36" height="36" />
       </h1>

@@ -6,7 +6,7 @@ import AppSwitch from '../common/AppSwitch.vue'
 import Scenery from './Scenery.vue'
 const s=useSeason()
 const memory=ref('')
-const pick=ref(s.preview||s.today?.id||'L8/15')
+const pick=ref(s.preview||s.current?.id||'L8/15')
 const chosen=computed(()=>calendar.find(c=>c.id===pick.value)!)
 </script>
 <template>
@@ -15,7 +15,8 @@ const chosen=computed(()=>calendar.find(c=>c.id===pick.value)!)
     <label for="holiday-auto" class="text-sm font-semibold">自动切换节日主题</label>
     <AppSwitch id="holiday-auto" :model-value="s.auto" @update:model-value="s.auto=$event"/>
   </div>
-  <p class="text-xs text-ink-muted mt-2">{{s.auto ? (s.today ? '今天是'+s.today.name+'，按日历自动换装。' : '按北京时间，节日当天自动换装，次日恢复原主题。') : '节日当天保留当前主题。'}}</p>
+  <p class="text-xs text-ink-muted mt-2 leading-5">按北京时间，装扮从节日当天保留到本周日，周日的节日提前一天开启。期间都可以在首页盖章。</p>
+  <p v-if="s.auto && s.available.length" class="mt-2 text-sm">本周限定 · {{s.available.map(c=>c.name).join('、')}}</p>
   <details class="mt-3" :open="!!s.preview">
     <summary class="text-sm cursor-pointer"><span v-if="s.canPreview">节日试衣间 · {{calendar.length}} 个节日　</span><span v-else>我的印章　</span>已集 {{s.album.length}} 枚章</summary>
     <template v-if="s.canPreview">

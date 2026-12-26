@@ -25,7 +25,7 @@ const date=computed(()=>new Date(s.day*dayMs).toISOString().slice(5,10).replace(
       <Scenery :card="card"/>
       <span class="face-text" v-if="!back">
         <small v-if="card.id==='stage'">MACROSS　Δ × F</small>
-        <small v-else>{{s.preview?'试穿':date}}　/　{{card.name}}</small>
+        <small v-else>{{s.preview?'试穿':s.today?.id===card.id?date:'本周限定'}}　/　{{card.name}}</small>
         <strong>{{card.title}}</strong>
         <span v-if="card.id==='stage'" class="itinerary">
           <span>DATE<b>{{date}}</b></span><i></i><span>SEAT<b>A{{seat}}</b></span>
@@ -44,6 +44,12 @@ const date=computed(()=>new Date(s.day*dayMs).toISOString().slice(5,10).replace(
         <b>{{card.colors[4]}}</b>{{s.album.includes(card.id)?'已盖章':'盖章'}}
       </button>
     </div>
+  </div>
+  <div v-if="!s.compact && !s.preview && s.auto && s.available.length>1" class="flex items-center flex-wrap gap-2 py-2" role="group" aria-label="切换本周节日">
+    <span class="text-xs text-ink-muted">本周限定</span>
+    <button v-for="event in s.available" :key="event.id" type="button" :aria-pressed="event.id===card.id"
+      class="rounded-full px-3 py-2 text-xs font-medium" :class="event.id===card.id?'bg-ink text-canvas':'bg-hover'"
+      @click="s.selected=event.id">{{event.name}}<span v-if="s.album.includes(event.id)" aria-label="已盖章"> ✓</span></button>
   </div>
 </section>
 </template>

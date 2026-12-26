@@ -168,7 +168,7 @@ function easter(y:number){
   const n=h+l-7*Math.floor((a+11*h+22*l)/451)+114
   return Math.floor(n/31)+'/'+(n%31+1)
 }
-export function forDay(day:number) {
+function eventsOn(day:number) {
   const ms=day*dayMs, d=new Date(ms), m=d.getUTCMonth()+1, date=d.getUTCDate()
   const week=Math.ceil(date/7), wd=d.getUTCDay()
   const keys=['L'+lunar(ms),m+'/'+date]
@@ -179,5 +179,21 @@ export function forDay(day:number) {
     if(easter(d.getUTCFullYear())===keys[1])keys.push('easter')
   }
   if(wd===4&&m===11&&week===4)keys.push('thanks')
-  return calendar.find(c=>keys.includes(c.id))
+  return calendar.filter(c=>keys.includes(c.id))
+}
+
+// Keep exact dates separate from the days on which a decoration can be collected.
+export function forDay(day:number) {
+  return eventsOn(day)[0]
+}
+
+export function festivalWindow(day:number) {
+  const weekday=(new Date(day*dayMs).getUTCDay()+6)%7 // Monday = 0
+  const monday=day-weekday
+  const cards:Card[]=[]
+  // Today takes priority, followed by the most recent event this week.
+  for(let d=day;d>=monday;d--)cards.push(...eventsOn(d))
+  // A Sunday festival is also available on Saturday.
+  if(weekday===5)cards.push(...eventsOn(day+1))
+  return cards
 }

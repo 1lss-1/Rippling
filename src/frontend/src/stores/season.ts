@@ -1,6 +1,6 @@
 import {computed,ref,watch} from 'vue'
 import {defineStore} from 'pinia'
-import {calendar,chinaDay,dayMs,forDay,stage} from '../utils/seasons'
+import {calendar,chinaDay,dayMs,forDay,festivalWindow,stage} from '../utils/seasons'
 import {useThemeStore} from './theme'
 
 function read(key:string){
@@ -18,8 +18,11 @@ export const useSeason=defineStore('season',()=>{
   const album=ref((read('album')||'').split(',').filter(Boolean))
   const folded=ref(read('folded')||'')
   const today=computed(()=>forDay(day.value))
+  const available=computed(()=>festivalWindow(day.value))
+  const selected=ref('')
+  const current=computed(()=>available.value.find(c=>c.id===selected.value)??available.value[0])
   const active=computed(()=>(canPreview && calendar.find(c=>c.id===preview.value)) ||
-    (auto.value && today.value) || (theme.preset==='stellar'?stage:null))
+    (auto.value && current.value) || (theme.preset==='stellar'?stage:null))
   const serial=computed(()=>day.value+'-'+active.value?.id)
   const compact=computed(()=>folded.value===serial.value)
   function fold(){folded.value=compact.value?'':serial.value;save('folded',folded.value)}
@@ -30,7 +33,7 @@ export const useSeason=defineStore('season',()=>{
   }
   function refresh(){
     const next=chinaDay(Date.now())
-    if(next!==day.value)preview.value=''
+    if(next!==day.value){preview.value='';selected.value=''}
     day.value=next
   }
   function start(){
@@ -59,5 +62,5 @@ export const useSeason=defineStore('season',()=>{
     root.style.setProperty('--scene-bright',c?.colors[2]||'')
     root.style.setProperty('--scene-tint',c?.colors[3]||'')
   },{immediate:true})
-  return {canPreview,auto,preview,today,active,day,compact,fold,collect,album,start}
+  return {canPreview,auto,preview,today,available,current,selected,active,day,compact,fold,collect,album,start}
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgentPanel from "../components/admin/AgentPanel.vue";
 import { computed, onMounted, shallowRef } from "vue";
 import CampusView from "./CampusView.vue";
 import TicketListView from "./TicketListView.vue";
@@ -52,6 +53,7 @@ const TABS = [
   { key: "tickets", label: "工单处理", needViewDb:false },
   { key: "notice", label: "首页公告", needViewDb: false },
   { key: "users", label: "用户管理", needViewDb: false },
+  { key: "agents", label: "个人 Agent", needViewDb:false },
   { key: "summary", label: "统计", needViewDb:false },
   { key: "database", label: "数据库", needViewDb: true },
   { key: "archive", label: "归档查看", needViewDb: true },
@@ -61,7 +63,7 @@ type TabKey = (typeof TABS)[number]["key"];
 
 
 const tabOptions = computed<TabOption[]>(() =>
-  TABS.filter((tab) => (tab.key!=="reports"||canReview.value) && (tab.key!=="tickets"||canTicket.value) && (tab.key!=="notice" || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value || canReview.value)).map((tab) => ({
+  TABS.filter((tab) => (tab.key!=="agents"||canReview.value) && (tab.key!=="reports"||canReview.value) && (tab.key!=="tickets"||canTicket.value) && (tab.key!=="notice" || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value || canReview.value)).map((tab) => ({
     value: tab.key,
     label: tab.label,
     count:!workload.value?undefined:tab.key==="reports"?workload.value.posts+workload.value.other:
@@ -80,7 +82,7 @@ const PANELS: Record<TabKey, unknown> = {
   reports:CampusView, tickets:TicketListView,
   summary: AdminSummaryPanel,
   notice: Announcement,
-  users: Suspensions,
+  users: Suspensions, agents:AgentPanel,
   database: AdminDatabasePanel,
   archive: AdminArchivePanel,
 };

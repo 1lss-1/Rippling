@@ -8,7 +8,8 @@
  *   4. 验证失败或未登录，设置 user = null
  */
 
-import { agentOwner } from "../routes/agent";
+import { agentOwner,READ,POST,REPLY,publicItem,digest } from "../utils/agent";
+import { checkRateLimit } from "../utils/rate-limit";
 import { createMiddleware } from "hono/factory";
 import type { CloudflareEnv } from "../auth";
 import { createAuth } from "../auth";
@@ -48,16 +49,42 @@ export const authMiddleware = createMiddleware<{
 }>(async (c, next) => {
   const header=c.req.header("Authorization")||"";
   if(/^Bearer ly_/i.test(header)){
-    if(c.req.method!=="POST" || !["/api/post","/api/post/comment"].includes(c.req.path))
-      return c.json({success:false,error:{code:"SCOPE",message:"个人 Agent 只能发帖和回复"}},403);
-    const owner=await agentOwner(c.env.DB,header.slice(7));
-    if(!owner) return c.json({success:false,error:{code:"TOKEN",message:"授权无效或已到期"}},401);
-    const body=await c.req.json().catch(()=>null);
-    const allowed=c.req.path==="/api/post"?["title","content"]:["parentId","content"];
-    if(!body || typeof body.content!=="string" || !body.content.trim() ||
-      (allowed.includes("parentId") && typeof body.parentId!=="string") ||
-      Object.keys(body).some(k=>!allowed.includes(k)) || /!\[|<img/i.test(body.content))
-      return c.json({success:false,error:{code:"INVALID",message:"请使用实名文字发帖或回复"}},400);
+    c.header("Cache-Control","private, no-store");
+    const path=c.req.path;
+    const scope=c.req.method==="GET" && ["/api/campus/agent/item","/api/campus/agent/replies","/api/campus/agent/inbox"].includes(path)
+      ? READ : c.req.method!=="POST" ? 0 : path==="/api/post" ? POST : path==="/api/post/comment" ? REPLY : 0;
+    const forbidden={success:false,error:{code:"SCOPE",message:"未授权此操作"}};
+    if(!scope)return c.json(forbidden,403);
+    const key=header.slice(7);
+    const owner=await agentOwner(c.env.DB,key);
+    if(!owner)return c.json({success:false,error:{code:"TOKEN",message:"授权无效或已到期"}},401);
+    if(!(owner.scopes & scope))return c.json(forbidden,403);
+    if(checkRateLimit(owner.owner,"agent",60,30).limited)
+      return c.json({success:false,error:{code:"LIMIT",message:"请求过于频繁"}},429);
+    const db=c.env.DB;
+    const hash=await digest(key);
+    const counted=await db.prepare("UPDATE ly_agent SET calls=calls+1,lastCall=unixepoch() WHERE digest=? AND disabled=0").bind(hash).run();
+    if(!counted.meta.changes)return c.json(forbidden,403);
+    if(scope!==READ){
+      const body=await c.req.json().catch(()=>null);
+      const allowed=scope===POST?["title","content"]:["parentId","content"];
+      if(!body || typeof body.content!=="string" || !body.content.trim() || body.content.length>(scope===POST?1000:300)
+        || (scope===REPLY && (typeof body.parentId!=="string" || !body.parentId || body.parentId.length>128))
+        || (body.title!==undefined && (typeof body.title!=="string" || body.title.length>100))
+        || Object.keys(body).some(k=>!allowed.includes(k)) || /!\[|<img/i.test(body.content))
+        return c.json({success:false,error:{code:"INVALID",message:"请检查实名文字内容和长度"}},400);
+      if(scope===REPLY && !await publicItem(db,body.parentId,{id:owner.owner,permissions:BigInt(owner.permissions)}))
+        return c.json(forbidden,403);
+      if(owner.approval){
+        const id=crypto.randomUUID();
+        const result=await db.prepare(`INSERT INTO ly_agent_draft(id,owner,parentId,title,content)
+          SELECT ?,owner,?,?,? FROM ly_agent WHERE digest=? AND disabled=0 AND approval=1
+          AND (SELECT count(*) FROM ly_agent_draft WHERE owner=?)<20`)
+          .bind(id,body.parentId??null,body.title??null,body.content,hash,owner.owner).run();
+        if(!result.meta.changes)return c.json({success:false,error:{code:"FULL",message:"请先处理待确认草稿"}},409);
+        return c.json({success:true,data:{draftId:id,pending:true}},202);
+      }
+    }
     c.set("authSession",null);
     c.set("user",{id:owner.owner,permissions:BigInt(owner.permissions),isAgent:true});
     return next();
@@ -106,7 +133,8 @@ export const authMiddleware = createMiddleware<{
       (await c.req.json().catch(() => null))?.type === "appeal";
     const receipt=(c.req.path==="/api/notification/read-all" && c.req.method==="POST") ||
       (c.req.path==="/api/notification" && c.req.method==="DELETE");
-    if (!appeal && !receipt) return c.json({ success:false, error:{ code:"SUSPENDED",
+    const revoke=c.req.path==="/api/campus/agent" && c.req.method==="POST" && (await c.req.json().catch(()=>null))?.action==="revoke";
+    if (!appeal && !receipt && !revoke) return c.json({ success:false, error:{ code:"SUSPENDED",
       message:"账号已限时封禁，至北京时间 " + new Date(profile.suspendUntil*1000).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}) + "。可在反馈中心申诉。" } },403);
   }
   c.set("user", {

@@ -1,3 +1,4 @@
+import {notifyHook} from "../utils/agent";
 /**
  * 帖子 / 评论 API 路由
  *
@@ -388,6 +389,10 @@ postRoutes.post("/comment", requirePermission(PERM_COMMENT), async (c) => {
       targetId: parentId,
       content: `${username}${user.isAgent?" 的 AI 助手":""} 评论了你的${targetLabel}`,
     });
+    if(c.env.AGENT_HOOK_ORIGINS){
+      const task=notifyHook(c.env,parent.authorId,parentId,id).catch(()=>undefined);
+      try{c.executionCtx.waitUntil(task)}catch{await task}
+    }
   }
 
   return c.json({ success: true, data: { id } });

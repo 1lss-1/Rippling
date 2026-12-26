@@ -34,9 +34,10 @@ export function getConversation(
   peerId: string,
   limit = 50,
   offset = 0
-): Promise<PrivateMessageThread> {
-  return apiGet<PrivateMessageThread>("/api/private-message/conversation", {
-    params: { peerId, limit, offset },
+): Promise<Omit<PrivateMessageThread, "total">> {
+  return apiGet<Omit<PrivateMessageThread, "total">>("/api/private-message/conversation", {
+    params: { peerId, limit, offset, compact: 1 },
+    silentError: offset === 0,
   });
 }
 

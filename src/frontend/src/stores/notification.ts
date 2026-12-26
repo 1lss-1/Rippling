@@ -23,6 +23,9 @@ export const useNotificationStore = defineStore("notification", {
     /** 未读通知列表 */
     notifications: [] as NotificationInfo[],
     /** 轮询定时器 */
+    _session: 0,
+    _countVersion: 0,
+    _listVersion: 0,
     _timer: null as number | null,
   }),
 
@@ -38,9 +41,10 @@ export const useNotificationStore = defineStore("notification", {
         this.unreadCount = 0;
         return;
       }
+      const version = ++this._countVersion;
       try {
         const { count } = await getUnreadCount();
-        this.unreadCount = count;
+        if (version === this._countVersion) this.unreadCount = count;
       } catch {
         // 静默失败，等待下次轮询
       }
@@ -48,20 +52,33 @@ export const useNotificationStore = defineStore("notification", {
 
     /** 拉取未读通知列表 */
     async loadNotifications(): Promise<void> {
-      this.notifications = await listNotifications();
+      const version = ++this._listVersion;
+      const items = await listNotifications();
+      if (version !== this._listVersion) return;
+      this._countVersion++;
+      this.notifications = items;
       this.unreadCount = this.notifications.filter(n=>!n.isRead).length;
     },
 
     async markRead(id:string) {
       const item=this.notifications.find(n=>n.id===id);
       if(!item||item.isRead)return;
+      const session = this._session;
       await deleteNotification(id);
-      item.isRead=true;
+      if (session !== this._session) return;
+      this._countVersion++;
+      this._listVersion++;
+      const updated = this.notifications.find(n => n.id === id);
+      if (updated) updated.isRead = true;
       this.unreadCount=this.notifications.filter(n=>!n.isRead).length;
     },
 
     async markAllRead(){
+      const session = this._session;
       await markAllNotificationsRead();
+      if (session !== this._session) return;
+      this._countVersion++;
+      this._listVersion++;
       this.notifications.forEach(n=>n.isRead=true);
       this.unreadCount=0;
     },
@@ -77,6 +94,11 @@ export const useNotificationStore = defineStore("notification", {
     /** 停止轮询（登出 / 卸载时调用） */
     resume(){if(!document.hidden && navigator.onLine)void this.refreshUnread()},
     stopPolling(): void {
+      this._session++;
+      this._listVersion++;
+      this._countVersion++;
+      this.notifications = [];
+      this.unreadCount = 0;
       document.removeEventListener("visibilitychange",this.resume);
       if (this._timer !== null) {
         window.clearInterval(this._timer);

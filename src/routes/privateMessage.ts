@@ -211,8 +211,16 @@ privateMessageRoutes.get("/conversation", async (c) => {
 
   const { limit, offset } = parsePagination(c.req.query("limit"), c.req.query("offset"));
 
-  // 进入会话即把对方发给我的未读消息标记为已读
-  await markConversationRead(c.env.DB, user.id, peerId);
+  // 翻阅历史不应把此时刚收到的新消息也标为已读。
+  if (offset === 0) await markConversationRead(c.env.DB, user.id, peerId);
+
+  // 轮询只需要知道能否翻页，旧客户端仍返回准确的总数。
+  if (c.req.query("compact") === "1") {
+    const rows = await listConversationMessages(c.env.DB, user.id, peerId, limit + 1, offset);
+    return c.json({ success: true, data: {
+      peer, messages: rows.slice(-limit), hasMore: rows.length > limit,
+    } });
+  }
 
   const [messages, total] = await Promise.all([
     listConversationMessages(c.env.DB, user.id, peerId, limit, offset),

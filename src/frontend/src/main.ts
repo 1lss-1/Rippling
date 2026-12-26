@@ -8,7 +8,7 @@
  *   4. PWA：注册 Service Worker（仅生产环境）+ 离线监听
  */
 
-import { createApp } from "vue";
+import { createApp, watch } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
@@ -45,6 +45,11 @@ if (snapshot) {
   auth.applyBootstrap(snapshot);
   primePermissions(snapshot.permissions);
 }
+
+watch(() => auth.userId, (id) => {
+  notification.stopPolling();
+  if (id) notification.startPolling();
+}, { flush: "sync" });
 
 app.mount("#app");
 

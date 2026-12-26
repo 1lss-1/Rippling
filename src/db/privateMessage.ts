@@ -152,17 +152,16 @@ export async function markConversationRead(
   peerId: string
 ): Promise<number> {
   const now = nowISO();
-  const result = await db
-    .prepare(
+  const [result] = await db.batch([
+    db.prepare(
       `UPDATE private_message
        SET isRead = 1, readAt = ?
        WHERE receiverId = ? AND senderId = ? AND isRead = 0 AND isDeleted = 0`
     )
-    .bind(now, userId, peerId)
-    .run();
-
-  await db.prepare("UPDATE notification SET isRead=1 WHERE userId=? AND type='message' AND targetId=? AND isRead=0")
-    .bind(userId,peerId).run();
+    .bind(now, userId, peerId),
+    db.prepare("UPDATE notification SET isRead=1 WHERE userId=? AND type='message' AND targetId=? AND isRead=0")
+    .bind(userId,peerId),
+  ]);
   return result.meta.changes ?? 0;
 }
 

@@ -62,14 +62,18 @@ async function scrollToLatest(smooth = false): Promise<void> {
   await nextTick();
   messageEndEl.value?.scrollIntoView({
     block: "end",
-    behavior: smooth ? "smooth" : "auto",
+    behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
   });
 }
 
 /** 加载会话（首次进入 / 切换对方 / 重试） */
 let generation=0;
+let refreshing = false;
 async function load(): Promise<void> {
   const current=++generation;
+  refreshing = false;
+  sending.value = false;
+  loadingOlder.value = false;
   blocked.value=false;
   loading.value = true;
   error.value = false;
@@ -86,6 +90,7 @@ async function load(): Promise<void> {
     messages.value = thread.messages;
     hasMore.value = thread.hasMore;
     canSend.value = hasPermission(mask, PERM_SEND_PRIVATE_MESSAGE);
+    loading.value = false;
     await scrollToLatest();
   } catch {
     if(current===generation)error.value = true;
@@ -98,8 +103,8 @@ async function load(): Promise<void> {
 async function loadOlder(): Promise<void> {
   if (loadingOlder.value || !hasMore.value) return;
   loadingOlder.value = true;
+  const current=generation;
   try {
-    const current=generation;
     const thread = await getConversation(peerId.value, PAGE_SIZE, messages.value.length);
     if(current!==generation)return;
     const known = new Set(messages.value.map((m) => m.id));
@@ -109,32 +114,37 @@ async function loadOlder(): Promise<void> {
   } catch {
     // client.ts 已自动 Toast
   } finally {
-    loadingOlder.value = false;
+    if (current === generation) loadingOlder.value = false;
   }
 }
 
 /** 静默刷新最新消息（轮询 / 页面回到前台） */
 async function refreshSilently(): Promise<void> {
-  if (loading.value || error.value || typeof document === "undefined" || document.hidden) return;
+  if (refreshing || !navigator.onLine || loading.value || error.value || typeof document === "undefined" || document.hidden) return;
   const currentPeerId = peerId.value;
   if (!currentPeerId) return;
+  const current = generation;
+  refreshing = true;
   try {
     const thread = await getConversation(currentPeerId, PAGE_SIZE, 0);
-    if (currentPeerId !== peerId.value) return;
+    if (current !== generation || currentPeerId !== peerId.value) return;
 
     const known = new Set(messages.value.map((m) => m.id));
     const fresh = thread.messages.filter((m) => !known.has(m.id));
     if (fresh.length === 0) return;
 
+    const nearEnd = (messageEndEl.value?.getBoundingClientRect().bottom ?? 0) <= window.innerHeight + 64;
     const merged = messages.value.concat(fresh);
     merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     messages.value = merged;
     if (messages.value.length <= PAGE_SIZE) {
       hasMore.value = thread.hasMore;
     }
-    await scrollToLatest(true);
+    if (nearEnd) await scrollToLatest(true);
   } catch {
     // 静默失败：等待下一次轮询
+  } finally {
+    if (current === generation) refreshing = false;
   }
 }
 
@@ -154,23 +164,25 @@ async function handleSend(): Promise<void> {
     return;
   }
 
+  const current = generation;
+  const submitted = draft.value;
   sending.value = true;
   try {
     const recipient=peerId.value;
     const { message } = await sendPrivateMessage(recipient, content);
-    if(recipient!==peerId.value)return;
+    if(current !== generation || recipient!==peerId.value)return;
     if (!messages.value.some((m) => m.id === message.id)) {
       messages.value.push(message);
     }
-    draft.value = "";
+    if (draft.value === submitted) draft.value = "";
     await scrollToLatest(true);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 403) {
+    if (current === generation && err instanceof ApiError && err.status === 403) {
       canSend.value = false;
     }
     // 其他错误 client.ts 已自动 Toast
   } finally {
-    sending.value = false;
+    if (current === generation) sending.value = false;
   }
 }
 
@@ -218,13 +230,16 @@ watch(
   }
 );
 
-onMounted(async () => {
-  await load();
+onMounted(() => {
+  void load();
+  window.addEventListener("online", onVisibilityChange);
   startPolling();
   document.addEventListener("visibilitychange", onVisibilityChange);
 });
 
 onBeforeUnmount(() => {
+  generation++;
+  window.removeEventListener("online", onVisibilityChange);
   stopPolling();
   document.removeEventListener("visibilitychange", onVisibilityChange);
 });
@@ -324,7 +339,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div ref="messageEndEl" aria-hidden="true" />
+        <div ref="messageEndEl" class="scroll-mb-32" aria-hidden="true" />
       </section>
 
       <!-- 输入区（有发送私信权限） -->
@@ -342,7 +357,7 @@ onBeforeUnmount(() => {
             rows="2"
             name="content"
             :maxlength="CONTENT_MAX"
-            class="input-base max-h-36 min-h-[52px] flex-1 resize-none leading-relaxed"
+            class="input-base min-w-0 max-h-36 min-h-[52px] flex-1 resize-none leading-relaxed"
             placeholder="写一条私信…"
             @keydown="onKeydown"
           />

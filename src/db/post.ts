@@ -214,7 +214,7 @@ async function canWriteBlockPost(
   permBit: number
 ): Promise<boolean> {
   const block = await db
-    .prepare("SELECT isDeleted, isLocked FROM block WHERE id = ?")
+    .prepare("SELECT isDeleted, isLocked FROM block WHERE id = ? AND isArchived = 0")
     .bind(blockId)
     .first<{ isDeleted: number; isLocked: number }>();
   if (!block || block.isDeleted) return false;

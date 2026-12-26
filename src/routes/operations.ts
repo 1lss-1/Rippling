@@ -189,7 +189,7 @@ ops.get("/maintenance", async (c) => {
  (SELECT count(*) FROM ly_application WHERE state='pending') AS requests,
  (SELECT count(*) FROM ly_case WHERE state IN ('open','second','appeal')) AS waiting,
  count(*) AS photos,coalesce(sum(bytes),0) AS bytes,count(*)-count(bytes) AS unknown,
- count(CASE WHEN postId IS NULL AND created<datetime('now','-1 day') THEN 1 END) AS unattached FROM ly_photo`,
+ count(CASE WHEN postId IS NULL AND NOT EXISTS(SELECT 1 FROM block WHERE icon='/api/image?key='||replace(ly_photo.key,'/','%2F')) AND created<datetime('now','-1 day') THEN 1 END) AS unattached FROM ly_photo`,
     )
     .first();
   const weeks = await db

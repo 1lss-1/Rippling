@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     p = browser.new_page(viewport=dict(width=390, height=844),reduced_motion="reduce")
     p.set_default_timeout(20000)
     p.route("**/*",mock)
-    p.add_init_script("localStorage.setItem('rippling.onboarding.v1','done')")
+    p.add_init_script("localStorage.setItem('rippling.onboarding.v2.demo','done')")
     p.on("pageerror",lambda e:errors.append(str(e)))
     p.goto(origin)
     tabs = p.locator('[data-tour="tabbar"] a')

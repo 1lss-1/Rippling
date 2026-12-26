@@ -23,7 +23,7 @@ import { useThemeStore } from "../stores/theme";
 // 主布局页面（首屏依赖，直接静态导入）
 import HomeView from "../views/HomeView.vue";
 import BlocksView from "../views/BlocksView.vue";
-import AppsView from "../views/AppsView.vue";
+
 import UserProfileView from "../views/UserProfileView.vue";
 
 // 次级页面（懒加载，减小首屏体积）
@@ -117,8 +117,8 @@ const routes: RouteRecordRaw[] = [
       {
         path: "apps",
         name: "apps",
-        component: AppsView,
-        meta: { title: "校园应用" },
+        component: BlocksView,
+        meta: { title: "社区" },
       },
       {
         // 我的页面：无路由参数时 UserProfileView 取当前登录用户 ID

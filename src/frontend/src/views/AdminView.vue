@@ -11,6 +11,10 @@ import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import AdminSummaryPanel from "../components/admin/AdminSummaryPanel.vue";
 import ClubGrant from "../components/ClubGrant.vue";
+import {buildTourSteps,startTour} from "../utils/onboarding";
+async function replay(){startTour(await buildTourSteps())}
+import Announcement from "../components/admin/Announcement.vue";
+import Suspensions from "../components/admin/Suspensions.vue";
 import AdminUserPanel from "../components/admin/AdminUserPanel.vue";
 import AdminDatabasePanel from "../components/admin/AdminDatabasePanel.vue";
 import AdminArchivePanel from "../components/admin/AdminArchivePanel.vue";
@@ -37,6 +41,8 @@ const canEditDatabase = shallowRef(false);
 
 const TABS = [
   { key: "summary", label: "概览", needViewDb: false },
+  { key: "notice", label: "首页公告", needViewDb: false },
+  { key: "students", label: "限时封禁", needViewDb: false },
   { key: "users", label: "用户管理", needViewDb: false },
   { key: "database", label: "数据库", needViewDb: true },
   { key: "archive", label: "归档查看", needViewDb: true },
@@ -46,7 +52,7 @@ type TabKey = (typeof TABS)[number]["key"];
 const activeTab = shallowRef<TabKey>("summary");
 
 const tabOptions = computed<TabOption[]>(() =>
-  TABS.filter((tab) => (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value)).map((tab) => ({
+  TABS.filter((tab) => (!["students","notice"].includes(tab.key) || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value)).map((tab) => ({
     value: tab.key,
     label: tab.label,
   }))
@@ -60,6 +66,8 @@ function onTabChange(val: string): void {
 
 const PANELS: Record<TabKey, unknown> = {
   summary: AdminSummaryPanel,
+  notice: Announcement,
+  students: Suspensions,
   users: AdminUserPanel,
   database: AdminDatabasePanel,
   archive: AdminArchivePanel,
@@ -96,7 +104,8 @@ onMounted(async () => {
       </header>
       <nav class="flex flex-wrap gap-2 px-4 pb-3 text-sm font-bold">
         <RouterLink v-if="canReview" data-tour="review-entry" to="/review" class="rounded-full bg-[var(--text-primary)] px-4 py-2 text-[var(--bg-canvas)]">内容审核</RouterLink>
-        <RouterLink to="/tickets?queue=open" class="rounded-full bg-hover px-4 py-2">处理反馈</RouterLink>
+        <button v-if="canReview" class="rounded-full bg-hover px-4 py-2" @click="replay">使用引导</button>
+        <RouterLink data-tour="feedback-entry" to="/tickets?queue=open" class="rounded-full bg-hover px-4 py-2">处理反馈</RouterLink>
         <RouterLink v-if="canViewDatabase" data-tour="maintenance-entry" to="/maintenance" class="rounded-full bg-hover px-4 py-2">系统维护</RouterLink>
       </nav>
       <div data-tour="admin-tabs" class="bg-canvas">

@@ -1,8 +1,7 @@
 <!--
   通知中心（Elk 顶部类型筛选 AppTabs + 无边框紧凑分割行）
 
-  服务器只存未读通知；点击条目跳转对应内容并删除（已读），
-  也可单条删除或一键全部已读（后端无批量接口，循环删除）。
+  通知保留已读记录。私信按联系人显示最新对话。
 -->
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from "vue";
@@ -13,6 +12,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import ErrorState from "../components/common/ErrorState.vue";
 import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
+import MessagesView from "./MessagesView.vue";
 import NotificationItem from "../components/notification/NotificationItem.vue";
 import { useNotificationStore } from "../stores/notification";
 import { showToast } from "../utils/toast";
@@ -27,6 +27,8 @@ const loading = shallowRef(true);
 const error = shallowRef(false);
 const markingAll = shallowRef(false);
 const activeFilter = shallowRef<NotificationFilter>("all");
+const initial=router.currentRoute.value.query.tab;
+if(initial==="message"||initial==="follow"||initial==="comment"||initial==="system")activeFilter.value=initial;
 
 /** 按类型统计计数与前端筛选结果 */
 const commentItems = computed(() =>
@@ -63,27 +65,27 @@ const filterTabs = computed<TabOption[]>(() => [
   {
     value: "all",
     label: "全部",
-    count: notification.notifications.length || undefined,
+    count: notification.unreadCount || undefined,
   },
   {
     value: "comment",
     label: "回复",
-    count: commentItems.value.length || undefined,
+    count: commentItems.value.filter(n=>!n.isRead).length || undefined,
   },
   {
     value: "follow",
     label: "关注",
-    count: followItems.value.length || undefined,
+    count: followItems.value.filter(n=>!n.isRead).length || undefined,
   },
   {
     value: "message",
     label: "私信",
-    count: messageItems.value.length || undefined,
+    count: messageItems.value.filter(n=>!n.isRead).length || undefined,
   },
   {
     value: "system",
     label: "系统",
-    count: systemItems.value.length || undefined,
+    count: systemItems.value.filter(n=>!n.isRead).length || undefined,
   },
 ]);
 
@@ -98,7 +100,7 @@ const emptyHint = computed(() => {
     case "system":
       return "还没有系统通知";
     default:
-      return "没有未读消息";
+      return "暂无通知";
   }
 });
 
@@ -108,6 +110,7 @@ function onFilterChange(val: string): void {
   } else {
     activeFilter.value = "all";
   }
+  void router.replace({query:{...router.currentRoute.value.query,tab:activeFilter.value==="all"?undefined:activeFilter.value}});
 }
 
 /** 拉取未读通知列表 */
@@ -157,27 +160,27 @@ function resolveTarget(item: NotificationInfo): RouteLocationRaw | null {
   return null;
 }
 
-/** 点击通知：先跳转再删除（删除失败不阻塞跳转） */
+/** 点击通知：先跳转再标记已读 */
 async function handleOpen(item: NotificationInfo): Promise<void> {
   const target = resolveTarget(item);
   if (target) void router.push(target);
   try {
     await notification.markRead(item.id);
   } catch {
-    notification.removeLocal(item.id);
+    await notification.refreshUnread();
   }
 }
 
-/** 单条删除（不跳转） */
+/** 单条标记（不跳转） */
 async function handleDelete(item: NotificationInfo): Promise<void> {
   try {
     await notification.markRead(item.id);
   } catch {
-    notification.removeLocal(item.id);
+    await notification.refreshUnread();
   }
 }
 
-/** 全部已读（循环调用单条删除） */
+/** 全部已读 */
 async function handleMarkAll(): Promise<void> {
   if (markingAll.value || notification.notifications.length === 0) return;
   markingAll.value = true;
@@ -196,11 +199,6 @@ onMounted(() => {
 
 <template>
   <div>
-    <nav class="flex flex-wrap justify-around gap-3 border-b border-subtle p-4 text-sm text-primary">
-      <RouterLink to="/messages">私信</RouterLink>
-      <RouterLink to="/timeline">校园档案</RouterLink>
-      <RouterLink to="/tickets">反馈中心</RouterLink>
-    </nav>
     <!-- 顶部前端类型筛选 AppTabs -->
     <AppTabs
       :model-value="activeFilter"
@@ -223,12 +221,12 @@ onMounted(() => {
         class="flex items-center justify-between border-b border-subtle bg-canvas-soft px-4 py-2 sm:px-5"
       >
         <span class="text-xs tabular-nums text-ink-muted">
-          共 {{ notification.notifications.length }} 条未读
+          {{ notification.unreadCount ? notification.unreadCount+" 条未读通知" : "通知均已读" }}
         </span>
         <button
           type="button"
           class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-accent-soft pressable disabled:opacity-50"
-          :disabled="markingAll"
+          :disabled="markingAll||!notification.unreadCount"
           @click="handleMarkAll"
         >
           <AppSvgIcon name="check" :size="13" />
@@ -237,7 +235,8 @@ onMounted(() => {
       </div>
 
       <!-- 通知列表（Elk 紧凑分割行） -->
-      <ul v-if="filteredNotifications.length > 0" role="list" class="pb-6">
+      <MessagesView v-if="activeFilter==='message'" />
+      <ul v-else-if="filteredNotifications.length > 0" role="list" class="pb-6">
         <NotificationItem
           v-for="item in filteredNotifications"
           :key="item.id"

@@ -17,7 +17,7 @@ import type { HandleAction } from "../api/ticket";
 import { getUserProfile } from "../api/user";
 import { useAuthStore } from "../stores/auth";
 import { getMyPermissions } from "../utils/myPermissions";
-import { hasPermission, PERM_HANDLE_TICKET } from "../utils/permission";
+import { hasPermission, PERM_HANDLE_TICKET, PERM_EDIT_DATABASE } from "../utils/permission";
 import {
   ticketTypeLabel,
   ticketStatusLabel,
@@ -38,6 +38,7 @@ const error = shallowRef(false);
 const ticket = ref<TicketInfo | null>(null);
 
 const submitterName = shallowRef<string | null>(null);
+const superUser=shallowRef(false);
 const canHandle = shallowRef(false);
 const handling = shallowRef(false);
 const rejectReason = shallowRef("");
@@ -47,11 +48,11 @@ const isMine = computed(
 );
 
 const actions = computed<string[]>(() =>
-  ticket.value ? TICKET_ALLOWED_ACTIONS[ticket.value.type] ?? [] : []
+  ticket.value ? (TICKET_ALLOWED_ACTIONS[ticket.value.type] ?? []).filter(a=>a!=="ban"||superUser.value) : []
 );
 
 const showHandlePanel = computed(
-  () => canHandle.value && ticket.value?.status === "open" && actions.value.length > 0
+  () => !isMine.value && canHandle.value && ticket.value?.status === "open" && actions.value.length > 0
 );
 
 const extraEntries = computed<{ key: string; value: string }[]>(() => {
@@ -119,6 +120,7 @@ async function doHandle(action: HandleAction): Promise<void> {
 
 onMounted(async () => {
   const mask = await getMyPermissions();
+  superUser.value=hasPermission(mask,PERM_EDIT_DATABASE);
   canHandle.value = hasPermission(mask, PERM_HANDLE_TICKET);
   void load();
 });

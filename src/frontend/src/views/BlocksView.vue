@@ -7,7 +7,8 @@
 <script setup lang="ts">
 import Topics from "../components/Topics.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
-import { useRouter } from "vue-router";
+import AppsView from "./AppsView.vue";
+import { useRoute, useRouter } from "vue-router";
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
 import BlockCard from "../components/block/BlockCard.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -16,7 +17,10 @@ import { getBlockList, getMyBlocks, getMyPendingRequests, joinBlock } from "../a
 import { showToast } from "../utils/toast";
 import type { BlockInfo } from "../types";
 
-const topicsOpen = ref(false);
+const route=useRoute();
+const appsOpen=computed(()=>route.path==="/apps");
+const topicsOpen=computed({get:()=>route.path==="/blocks"&&route.query.tab==="topics",
+  set:(value:boolean)=>{void router.replace(value?"/blocks?tab=topics":"/blocks")}});
 const router = useRouter();
 
 const loading = shallowRef(true);
@@ -54,7 +58,7 @@ async function load(): Promise<void> {
     pendingBlockIds.value = new Set(pending);
 
     const joinedIds = new Set(mine.map((b) => b.id));
-    const candidates = all.filter((b) => !joinedIds.has(b.id) && !b.isLocked);
+    const candidates = all.filter((b) => !joinedIds.has(b.id));
     recommendBlocks.value = stableShuffle(candidates);
   } catch {
     error.value = true;
@@ -95,7 +99,8 @@ onMounted(load);
       <RouterLink class="text-sm font-bold" to="/clubs">创建社区</RouterLink>
     </div>
     <Topics v-model:open="topicsOpen" />
-    <template v-if="!topicsOpen">
+    <AppsView v-if="appsOpen" />
+    <template v-else-if="!topicsOpen">
     <!-- 网格骨架屏 -->
     <div v-if="loading" class="divide-y-0" aria-hidden="true">
       <div v-for="i in 4" :key="i" class="rounded-xl border border-subtle bg-surface p-4">

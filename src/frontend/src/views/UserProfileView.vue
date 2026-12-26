@@ -199,6 +199,7 @@ async function loadComments(reset: boolean): Promise<void> {
 function onTabChange(next: string): void {
   const tab = next === "media" || next === "tools" || next === "comments" ? next : "posts";
   activeTab.value = tab;
+  if (isSelf.value) void router.replace({query:{...route.query, section:tab==="tools"?"tools":undefined}});
   if (tab === "posts" && posts.value.length === 0) void loadPosts(true);
   if (tab === "comments" && !commentsLoadedOnce.value) void loadComments(true);
 }
@@ -230,7 +231,7 @@ async function handleSignOut(): Promise<void> {
 
 /** 加载全部（资料 + 当前 Tab 内容） */
 async function loadAll(): Promise<void> {
-  activeTab.value = "posts";
+  activeTab.value = isSelf.value && route.query.section==="tools" ? "tools" : "posts";
   posts.value = [];
   comments.value = [];
   canAdmin.value = false;

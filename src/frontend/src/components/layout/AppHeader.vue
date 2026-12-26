@@ -31,7 +31,7 @@ const notification = useNotificationStore();
 
 
 const isHome = computed(() => route.name === "home");
-const primary = computed(() => ["/", "/search", "/profile", "/blocks", "/notifications"].includes(route.path));
+const primary = computed(() => ["/", "/search", "/profile", "/blocks", "/apps", "/notifications"].includes(route.path));
 const isProfile = computed(() => route.name === "profile");
 
 const profilePage = computed(() => isProfile.value || route.name === "user-profile");
@@ -56,8 +56,12 @@ const headerBgStyle = computed(() => ({
 
 function goBack(): void {
   if (isProfile.value) { if(history.state?.back==="/") router.back(); else void router.replace("/"); return; }
-  if (route.name==="review" && (history.state?.back?.startsWith("/tickets") || history.state?.back==="/cases")) { router.back(); return; }
-  if (route.name==="review" || route.name==="maintenance") { if(history.state?.back==="/admin") router.back(); else void router.replace("/admin"); return; }
+  if (["/review","/tickets","/cases"].includes(route.path)) {
+    if (history.state?.back) router.back();
+    else void router.replace(route.path==="/review"?"/admin":"/profile");
+    return;
+  }
+  if (route.name==="maintenance" && history.state?.back!=="/admin") { void router.replace("/admin"); return; }
   if (window.history.state?.back || (isHome.value && window.history.length>1)) {
     router.back();
   } else {

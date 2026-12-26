@@ -104,7 +104,7 @@ watch([title,content,attachments,mode,selectedBlockId],()=>{
 const blockOptions = computed<SelectOptionItem[]>(() =>
   blocks.value.map((b) => ({
     value: b.id,
-    label: `${b.name}${b.isLocked ? "（已锁定）" : ""}`,
+    label: b.name,
   }))
 );
 

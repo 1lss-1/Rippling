@@ -146,6 +146,7 @@ export interface BlockInfo {
   name: string;
   description: string | null;
   ownerId: string;
+  icon?:string|null;
   isLocked: boolean;
   createdAt: string;
 }
@@ -202,7 +203,7 @@ async function hasBlockPermission(
   bitPosition: number
 ): Promise<boolean> {
   const member = await db
-    .prepare("SELECT permissions FROM block_member WHERE blockId = ? AND userId = ?")
+    .prepare("SELECT permissions FROM ly_membership WHERE blockId = ? AND userId = ?")
     .bind(blockId, userId)
     .first<{ permissions: number }>();
 
@@ -300,13 +301,14 @@ export async function getBlockById(
   archiveEnv?: ArchiveEnv
 ): Promise<BlockDetailInfo | null> {
   const row = await db
-    .prepare("SELECT id, name, description, ownerId, isLocked, isDeleted, isArchived, createdAt FROM block WHERE id = ?")
+    .prepare("SELECT id, name, description, icon, ownerId, isLocked, isDeleted, isArchived, createdAt FROM block WHERE id = ?")
     .bind(id)
     .first<{
       id: string;
       name: string;
       description: string | null;
       ownerId: string;
+      icon:string|null;
       isLocked: number;
       isDeleted: number;
       isArchived: number;
@@ -332,6 +334,7 @@ export async function getBlockById(
       id: row.id,
       name: row.name,
       description: row.description,
+      icon: row.icon,
       ownerId: row.ownerId,
       isLocked: !!row.isLocked,
       createdAt: row.createdAt,
@@ -406,7 +409,7 @@ async function getMyMembership(
   if (!user) return { isMember: false, myRole: null, myPermissions: null };
 
   const member = await db
-    .prepare("SELECT role, permissions FROM block_member WHERE blockId = ? AND userId = ?")
+    .prepare("SELECT role, permissions FROM ly_membership WHERE blockId = ? AND userId = ?")
     .bind(blockId, user.id)
     .first<{ role: string; permissions: number }>();
 
@@ -426,13 +429,14 @@ export async function listBlocks(
 ): Promise<BlockInfo[]> {
   const rows = await db
     .prepare(
-      "SELECT id, name, description, ownerId, isLocked, createdAt FROM block WHERE isDeleted = 0 ORDER BY createdAt DESC"
+      "SELECT id, name, description, icon, ownerId, isLocked, createdAt FROM block WHERE isDeleted = 0 ORDER BY createdAt DESC"
     )
     .all<{
       id: string;
       name: string;
       description: string | null;
       ownerId: string;
+      icon:string|null;
       isLocked: number;
       createdAt: string;
     }>();
@@ -441,6 +445,7 @@ export async function listBlocks(
     id: r.id,
     name: r.name,
     description: r.description,
+    icon:r.icon,
     ownerId: r.ownerId,
     isLocked: !!r.isLocked,
     createdAt: r.createdAt,
@@ -521,23 +526,41 @@ export async function approveJoin(
 
   if (!request) return false;
 
-  const now = nowISO();
+  return (await approveSelected(db,blockId,[request.id],user))===1;
+}
 
-  // 更新申请状态
-  await db
-    .prepare("UPDATE block_join_request SET status = 'approved', reviewedBy = ?, reviewedAt = ? WHERE id = ?")
-    .bind(user.id, now, request.id)
-    .run();
+/** Approve only the selected pending rows, atomically. Recheck roles at write time. */
+export async function approveSelected(db:D1Database,blockId:string,ids:string[],user:CurrentUser){
+  const now=nowISO();
+  const [insert]=await db.batch([
+    db.prepare(`INSERT INTO block_member(id,blockId,userId,role,permissions,joinedAt)
+      SELECT lower(hex(randomblob(16))),r.blockId,r.userId,'member',?,?
+      FROM block_join_request r JOIN user_profile p ON p.userId=r.userId
+      JOIN block b ON b.id=r.blockId AND b.isDeleted=0 AND b.isArchived=0
+      WHERE r.blockId=? AND r.id IN (SELECT value FROM json_each(?)) AND r.status='pending'
+        AND r.userId<>? AND p.isDeactivated=0 AND p.permissions>1 AND p.suspendUntil<=unixepoch()
+        AND NOT EXISTS(SELECT 1 FROM block_blacklist WHERE blockId=r.blockId AND userId=r.userId)
+        AND (? OR EXISTS(SELECT 1 FROM ly_membership WHERE blockId=r.blockId AND userId=?
+            AND (permissions & 512)<>0 AND (permissions & 4159)=4159))
+      ON CONFLICT(blockId,userId) DO NOTHING`)
+      .bind(BLOCK_DEFAULT_MEMBER_PERMISSIONS,now,blockId,JSON.stringify(ids),user.id,+can(user,PERM_MANAGE_BLOCK),user.id),
+    db.prepare(`UPDATE block_join_request SET status='approved',reviewedBy=?,reviewedAt=?
+      WHERE blockId=? AND id IN (SELECT value FROM json_each(?)) AND status='pending'
+      AND userId IN (SELECT userId FROM block_member WHERE blockId=? AND joinedAt=?)`)
+      .bind(user.id,now,blockId,JSON.stringify(ids),blockId,now)
+  ]);
+  return insert.meta.changes;
+}
 
-  // 插入成员（默认成员权限）
-  await db
-    .prepare(
-      "INSERT INTO block_member (id, blockId, userId, role, permissions, joinedAt) VALUES (?, ?, ?, 'member', ?, ?)"
-    )
-    .bind(generateUUID(), blockId, userId, BLOCK_DEFAULT_MEMBER_PERMISSIONS, now)
-    .run();
-
-  return true;
+async function canModerateMember(db:D1Database,blockId:string,userId:string,user:CurrentUser){
+  if(userId===user.id)return false;
+  const row=await db.prepare(`SELECT 1 FROM block b WHERE b.id=? AND b.ownerId<>? AND b.isDeleted=0
+    AND NOT EXISTS(SELECT 1 FROM user_profile WHERE userId=? AND (permissions & 65536)<>0)
+    AND (? OR EXISTS(SELECT 1 FROM ly_membership a WHERE a.blockId=b.id AND a.userId=?
+      AND (a.permissions & 1024)<>0 AND NOT EXISTS(SELECT 1 FROM ly_membership t
+      WHERE t.blockId=b.id AND t.userId=? AND (t.permissions & ~a.permissions)<>0)))`)
+    .bind(blockId,userId,userId,+can(user,PERM_MANAGE_BLOCK),user.id,userId).first();
+  return !!row;
 }
 
 /**
@@ -557,98 +580,18 @@ export async function updateMemberPermissions(
 ): Promise<boolean> {
   if (!user) return false;
 
-  const hasGlobalPerm = can(user, PERM_MANAGE_BLOCK);
-  const hasBlockPerm = hasGlobalPerm || (await hasBlockPermission(db, blockId, user.id, BLOCK_PERM_MANAGE_ROLE));
-
-  if (!hasBlockPerm) return false;
-
-  // 禁止修改 owner 的权限
-  const target = await db
-    .prepare("SELECT role FROM block_member WHERE blockId = ? AND userId = ?")
-    .bind(blockId, userId)
-    .first<{ role: string }>();
-
-  if (!target) return false;
-  if (target.role === "owner") return false;
-
-  await db
-    .prepare("UPDATE block_member SET permissions = ? WHERE blockId = ? AND userId = ?")
-    .bind(Number(permissions), blockId, userId)
-    .run();
-
-  return true;
+  if(user.id===userId || permissions<0n || (permissions & ~6143n)!==0n) return false;
+  const result=await db.prepare(`UPDATE block_member SET permissions=?
+    WHERE blockId=? AND userId=? AND role='member'
+      AND EXISTS (SELECT 1 FROM block WHERE id=? AND ownerId<>? AND isDeleted=0 AND isArchived=0)
+      AND NOT EXISTS(SELECT 1 FROM user_profile WHERE userId=? AND (permissions & 65536)<>0)
+      AND (? OR EXISTS (SELECT 1 FROM ly_membership a WHERE a.blockId=? AND a.userId=?
+        AND a.role='owner' AND (a.permissions & 2048)<>0
+        AND ((block_member.permissions | ?) & ~a.permissions)=0))`)
+    .bind(Number(permissions),blockId,userId,blockId,userId,userId,+can(user,PERM_MANAGE_BLOCK),blockId,user.id,Number(permissions)).run();
+  return result.meta.changes===1;
 }
 
-/**
- * 锁定板块
- *
- * 需要 manage_block 权限。设置 isLocked = 1。
- *
- * @returns false 表示无权限或板块不存在
- */
-export async function lockBlock(
-  db: D1Database,
-  id: string,
-  user: CurrentUser | null
-): Promise<boolean> {
-  if (!can(user, PERM_MANAGE_BLOCK)) return false;
-
-  const exists = await db
-    .prepare("SELECT id FROM block WHERE id = ? AND isDeleted = 0")
-    .bind(id)
-    .first();
-
-  if (!exists) return false;
-
-  await db
-    .prepare("UPDATE block SET isLocked = 1 WHERE id = ?")
-    .bind(id)
-    .run();
-
-  return true;
-}
-
-/**
- * 解锁板块
- *
- * 需要 manage_block 权限。设置 isLocked = 0。
- *
- * @returns false 表示无权限或板块不存在
- */
-export async function unlockBlock(
-  db: D1Database,
-  id: string,
-  user: CurrentUser | null
-): Promise<boolean> {
-  if (!can(user, PERM_MANAGE_BLOCK)) return false;
-
-  const exists = await db
-    .prepare("SELECT id FROM block WHERE id = ? AND isDeleted = 0")
-    .bind(id)
-    .first();
-
-  if (!exists) return false;
-
-  await db
-    .prepare("UPDATE block SET isLocked = 0 WHERE id = ?")
-    .bind(id)
-    .run();
-
-  return true;
-}
-
-/**
- * 删除板块（软删除）
- *
- * 需要 block_delete 板块权限或 manage_block 全站权限。
- * 操作：
- *   1. 软删除板块内的所有帖子（isDeleted = 1）+ 每个帖子记录 archive_operation delete
- *   2. 软删除板块本身（isDeleted = 1）+ 记录 archive_operation delete
- *
- * 板块数据不物理删除，归档保留用于追责。
- *
- * @returns false 表示无权限或板块不存在
- */
 export async function deleteBlock(
   db: D1Database,
   id: string,
@@ -764,6 +707,7 @@ export async function removeBlockMember(
 
   if (!hasBlockPerm) return false;
 
+  if(!await canModerateMember(db,blockId,userId,user))return false;
   // 禁止移除 owner
   const target = await db
     .prepare("SELECT role FROM block_member WHERE blockId = ? AND userId = ?")
@@ -803,6 +747,7 @@ export async function addToBlockBlacklist(
 
   if (!hasBlockPerm) return false;
 
+  if(!await canModerateMember(db,blockId,userId,user))return false;
   // 禁止拉黑 owner
   if (await isBlockOwner(db, blockId, userId)) return false;
 
@@ -881,6 +826,8 @@ export async function transferBlockOwnership(
   // 仅 owner 本人可转让
   if (!(await isBlockOwner(db, blockId, user.id))) return false;
 
+  if(!await hasBlockPermission(db,blockId,user.id,BLOCK_PERM_TRANSFER))return false;
+  if(!await db.prepare("SELECT 1 FROM block_member m JOIN user_profile p ON p.userId=m.userId WHERE m.blockId=? AND m.userId=? AND p.isDeactivated=0 AND p.permissions>1 AND p.suspendUntil<=unixepoch()").bind(blockId,newOwnerId).first())return false;
   // 不能转让给自己
   if (newOwnerId === user.id) return false;
 
@@ -891,43 +838,16 @@ export async function transferBlockOwnership(
     .first();
   if (!block) return false;
 
-  const now = nowISO();
-
-  // 检查新 owner 是否已是成员
-  const existingMember = await db
-    .prepare("SELECT id, role FROM block_member WHERE blockId = ? AND userId = ?")
-    .bind(blockId, newOwnerId)
-    .first<{ id: string; role: string }>();
-
-  if (existingMember) {
-    // 已是成员 → 提升为 owner
-    await db
-      .prepare("UPDATE block_member SET role = 'owner', permissions = ? WHERE blockId = ? AND userId = ?")
-      .bind(BLOCK_OWNER_PERMISSIONS, blockId, newOwnerId)
-      .run();
-  } else {
-    // 非成员 → 新增为 owner
-    await db
-      .prepare(
-        "INSERT INTO block_member (id, blockId, userId, role, permissions, joinedAt) VALUES (?, ?, ?, 'owner', ?, ?)"
-      )
-      .bind(generateUUID(), blockId, newOwnerId, BLOCK_OWNER_PERMISSIONS, now)
-      .run();
-  }
-
-  // 原 owner 降级为 member，权限重置为默认
-  await db
-    .prepare("UPDATE block_member SET role = 'member', permissions = ? WHERE blockId = ? AND userId = ?")
-    .bind(BLOCK_DEFAULT_MEMBER_PERMISSIONS, blockId, user.id)
-    .run();
-
-  // 更新板块 ownerId
-  await db
-    .prepare("UPDATE block SET ownerId = ? WHERE id = ?")
-    .bind(newOwnerId, blockId)
-    .run();
-
-  return true;
+  const [changed]=await db.batch([
+    db.prepare(`UPDATE block SET ownerId=? WHERE id=? AND ownerId=? AND isDeleted=0
+      AND isArchived=0 AND NOT EXISTS(SELECT 1 FROM ly_directory WHERE blockId=?)
+      AND EXISTS(SELECT 1 FROM block_member WHERE blockId=? AND userId=? AND role='member')`)
+      .bind(newOwnerId,blockId,user.id,blockId,blockId,newOwnerId),
+    db.prepare(`UPDATE block_member SET role=CASE WHEN userId=? THEN 'owner' ELSE 'member' END,
+      permissions=CASE WHEN userId=? THEN ? ELSE ? END WHERE blockId=? AND userId IN (?,?) AND changes()=1`)
+      .bind(newOwnerId,newOwnerId,BLOCK_OWNER_PERMISSIONS,BLOCK_DEFAULT_MEMBER_PERMISSIONS,blockId,user.id,newOwnerId)
+  ]);
+  return changed.meta.changes===1;
 }
 
 /**
@@ -1110,7 +1030,7 @@ export async function listMyBlocks(
 
   const rows = await db
     .prepare(
-      "SELECT b.id, b.name, b.description, b.ownerId, b.isLocked, b.createdAt " +
+      "SELECT b.id, b.name, b.description, b.icon, b.ownerId, b.isLocked, b.createdAt " +
         "FROM block_member m JOIN block b ON m.blockId = b.id " +
         "WHERE m.userId = ? AND b.isDeleted = 0 ORDER BY m.joinedAt DESC"
     )
@@ -1120,6 +1040,7 @@ export async function listMyBlocks(
       name: string;
       description: string | null;
       ownerId: string;
+      icon:string|null;
       isLocked: number;
       createdAt: string;
     }>();
@@ -1128,6 +1049,7 @@ export async function listMyBlocks(
     id: r.id,
     name: r.name,
     description: r.description,
+    icon:r.icon,
     ownerId: r.ownerId,
     isLocked: !!r.isLocked,
     createdAt: r.createdAt,

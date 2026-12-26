@@ -249,7 +249,7 @@ async function handleSubmit(): Promise<void> {
       if(body.length>500){showToast("举报原因最多 500 字","error");return;}
       await apiPost("/api/campus/post",{id:targetId,action:"report",detail:body,privacy:privacy.value,screenshot:screenshot.value});
       showToast("举报已提交","success");
-      void router.replace("/cases");
+      if (history.state?.back==="/cases") router.back(); else void router.replace("/cases");
       return;
     }
     await createTicket({
@@ -261,7 +261,7 @@ async function handleSubmit(): Promise<void> {
       extraData: screenshot.value ? {...extraData, screenshot:screenshot.value} : extraData,
     });
     showToast("已提交，可在反馈中心查看进度", "success");
-    void router.replace({ name: "ticket-list" });
+    if (history.state?.back==="/tickets") router.back(); else void router.replace({ name: "ticket-list" });
   } catch {
     // client.ts 已自动 Toast
   } finally {

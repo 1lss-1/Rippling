@@ -12,7 +12,7 @@ import {
   PERM_VIEW_DATABASE,
   PERM_EDIT_OTHERS_PERMISSION,
   DEFAULT_USER_PERMISSIONS,
-  MASK_VIEW_SITE,
+  MASK_VIEW_SITE, ROLE_SUPER_ADMIN, MASK_EDIT_DATABASE, MASK_EDIT_OTHERS_PERMISSION, MASK_VIEW_DATABASE,
 } from "../shared/permissions";
 import { generateUUID } from "../utils/uuid";
 import { nowISO } from "../utils/time";
@@ -479,32 +479,7 @@ export async function updatePermissions(
   newPermissions: bigint,
   user: CurrentUser | null
 ): Promise<boolean> {
-  if (!can(user, PERM_EDIT_OTHERS_PERMISSION)) return false;
-  if (!user) return false;
-
-  const now = nowISO();
-
-  await db
-    .prepare("UPDATE user_profile SET permissions = ?, updatedAt = ? WHERE userId = ?")
-    .bind(Number(newPermissions), now, targetUserId)
-    .run();
-
-  // 记录到 admin_log
-  await db
-    .prepare(
-      `INSERT INTO admin_log (id, adminId, action, targetType, targetId, detail, createdAt)
-       VALUES (?, ?, 'update_permissions', 'user', ?, ?, ?)`
-    )
-    .bind(
-      generateUUID(),
-      user.id,
-      targetUserId,
-      String(newPermissions),
-      now
-    )
-    .run();
-
-  return true;
+  return setUserPermissions(db,targetUserId,newPermissions,user);
 }
 
 // ============================================================
@@ -845,7 +820,10 @@ export async function setUserPermissions(
   adminUser: CurrentUser | null
 ): Promise<boolean> {
   if (!can(adminUser, PERM_EDIT_OTHERS_PERMISSION)) return false;
-  if (!adminUser) return false;
+  if (!adminUser || adminUser.id===userId) return false;
+  const restricted=MASK_EDIT_DATABASE|MASK_EDIT_OTHERS_PERMISSION|MASK_VIEW_DATABASE;
+  if(permissions<0n || permissions>ROLE_SUPER_ADMIN ||
+    (permissions!==ROLE_SUPER_ADMIN && (permissions & restricted)!==0n))return false;
 
   const now = nowISO();
 
@@ -880,7 +858,7 @@ export async function banUser(
   adminUser: CurrentUser | null
 ): Promise<boolean> {
   if (!can(adminUser, PERM_EDIT_OTHERS_PERMISSION)) return false;
-  if (!adminUser) return false;
+  if (!adminUser || adminUser.id===userId) return false;
 
   const now = nowISO();
 
@@ -915,7 +893,7 @@ export async function unbanUser(
   adminUser: CurrentUser | null
 ): Promise<boolean> {
   if (!can(adminUser, PERM_EDIT_OTHERS_PERMISSION)) return false;
-  if (!adminUser) return false;
+  if (!adminUser || adminUser.id===userId) return false;
 
   const now = nowISO();
 

@@ -150,8 +150,6 @@ export {
   joinRequest,
   approveJoin,
   updateMemberPermissions,
-  lockBlock,
-  unlockBlock,
   deleteBlock,
   listBlockMembers,
   removeBlockMember,

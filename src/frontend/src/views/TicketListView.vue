@@ -81,7 +81,7 @@ onMounted(async () => {
   <div>
     <FeedbackNav />
     <div v-if="queue" class="flex gap-5 border-b border-subtle px-4 py-3 text-sm">
-      <RouterLink v-for="[key,label] in [['open','待处理'],['all','全部记录']]" :key="key"
+      <RouterLink replace v-for="[key,label] in [['open','待处理'],['all','全部记录']]" :key="key"
         :to="{query:{queue:key}}" :class="route.query.queue === key ? 'font-bold text-primary' : 'text-ink-muted'">{{ label }}</RouterLink>
     </div>
     <section v-else-if="ready" class="border-b border-subtle p-4">

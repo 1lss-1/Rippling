@@ -63,6 +63,7 @@ import {
   PERM_CREATE_CONFESSION,
   PERM_CREATE_VOTE,
   PERM_SEND_PRIVATE_MESSAGE,
+  PERM_EDIT_DATABASE, PERM_ACCESS_ADMIN_PANEL, PERM_DELETE_OTHERS_POST,
   MASK_VIEW_SITE,
   MASK_SUBMIT_TIMELINE,
   MASK_SET_NAME_BADGE,
@@ -293,6 +294,10 @@ async function handleReport(
     throw new Error("举报目标不存在或已删除");
   }
 
+  const target=await getUserPermissions(db,authorId);
+  if(authorId===admin.id || !target || (target & 65536n) || !can(admin,PERM_DELETE_OTHERS_POST))
+    throw new Error("不能处理该账号");
+  if(action==="ban" && !can(admin,PERM_EDIT_DATABASE))throw new Error("请在管理工作台选择限时封禁");
   let detail = "";
 
   // 处罚：先软删除被举报内容
@@ -316,6 +321,9 @@ async function handleReport(
 
   // 警告 / 处罚：累加违规次数，达到阈值自动封禁
   const count = await incrementViolationCount(db, authorId);
+  if (count >= VIOLATION_BAN_THRESHOLD && !can(admin,PERM_EDIT_DATABASE)){
+    return `${detail}已记录违规，请在工作台评估是否限时封禁`;
+  }
   if (count >= VIOLATION_BAN_THRESHOLD) {
     await banUserFromReport(db, authorId);
     return `${detail}违规次数达 ${count} 次，已自动封禁`;
@@ -335,6 +343,9 @@ async function handleAppeal(
     return `已拒绝：${reason ?? ""}`;
   }
 
+  const lifted=await db.prepare("UPDATE user_profile SET suspendUntil=0 WHERE userId=? AND suspendUntil>unixepoch() AND permissions>1 AND (permissions & 65536)=0").bind(ticket.submittedBy).run();
+  if(lifted.meta.changes)return "已批准，已解除限时封禁";
+  if(await getUserPermissions(db,ticket.submittedBy)!==MASK_VIEW_SITE) return "已批准，无需恢复账号权限";
   await setUserPermissionsDirect(db, ticket.submittedBy, DEFAULT_USER_PERMISSIONS);
   // 顺带解除注销状态（若账号已被注销）
   await reactivateUser(db, ticket.submittedBy);
@@ -381,17 +392,10 @@ async function handleBlockCreate(
     return `已拒绝：${reason ?? ""}`;
   }
 
-  // 工单系统授权：handle_ticket 处理建板工单等价于 manage_block，
-  // 叠加掩码以满足 createBlock 的权限检查（DAL 不感知工单上下文）
-  const elevated: CurrentUser = {
-    ...admin,
-    permissions: admin.permissions | MASK_MANAGE_BLOCK,
-  };
-
   const blockId = await createBlock(
     db,
     { name: ticket.title, description: ticket.content, ownerId: ticket.submittedBy },
-    elevated
+    admin
   );
 
   if (!blockId) {
@@ -722,6 +726,19 @@ ticketRoutes.post("/handle", async (c) => {
 
   const admin = user as CurrentUser;
 
+  if(!can(admin,PERM_ACCESS_ADMIN_PANEL)||ticket.submittedBy===admin.id)
+    return errorResponse(c,VALIDATION_ERROR,"不能处理自己的工单或缺少管理权限");
+  if(action==="approve" && ticket.type!=="feedback"){
+    const target=await getUserPermissions(c.env.DB,ticket.submittedBy);
+    const bit=ticket.type==="permission_request"?resolveRequestedPermissionBit(ticket.title):null;
+    if(!target || (target & 65536n) || (bit!==null&&!can(admin,bit)) ||
+       (ticket.type==="verification" && (admin.permissions & (MASK_SET_NAME_BADGE|MASK_SUBMIT_TIMELINE))!==(MASK_SET_NAME_BADGE|MASK_SUBMIT_TIMELINE)) ||
+       (ticket.type==="block_create" && !(admin.permissions&MASK_MANAGE_BLOCK)) ||
+       (ticket.type!=="appeal" && target===MASK_VIEW_SITE))
+      return errorResponse(c,VALIDATION_ERROR,"不能向该账号授予权限");
+    if(ticket.type==="appeal" && target===MASK_VIEW_SITE && !can(admin,PERM_EDIT_DATABASE))
+      return errorResponse(c,VALIDATION_ERROR,"永久封禁申诉需超级管理员处理");
+  }
   // 按类型分发执行
   let resultText: string;
   try {

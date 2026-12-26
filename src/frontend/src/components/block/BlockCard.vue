@@ -36,10 +36,11 @@ function handleJoin(event: MouseEvent): void {
 <template>
   <article class="flex cursor-pointer items-center gap-3 border-b border-subtle px-4 py-4 hover:bg-hover"
     tabindex="0" @click="openDetail" @keydown.enter.self="openDetail">
-    <span class="grid size-14 shrink-0 place-items-center rounded-2xl text-xl font-black text-white"
+    <img v-if="block.icon" :src="block.icon" alt="" class="size-14 shrink-0 rounded-2xl object-cover">
+    <span v-else class="grid size-14 shrink-0 place-items-center rounded-2xl text-xl font-black text-white"
       :style="{background:'linear-gradient(135deg,hsl('+hue+' 62% 57%),hsl('+(hue+35)+' 70% 32%))'}">{{ block.name.slice(0,1) }}</span>
     <div class="min-w-0 flex-1">
-      <h3 class="flex items-center gap-1 font-bold"><span class="truncate">{{ block.name }}</span><AppSvgIcon v-if="block.isLocked" name="lock" :size="14"/></h3>
+      <h3 class="flex items-center gap-1 font-bold"><span class="truncate">{{ block.name }}</span></h3>
       <p v-if="block.memberCount != null" class="text-sm text-ink-muted">{{ block.memberCount }} 位成员</p>
       <p v-if="block.description" class="mt-1 line-clamp-2 text-sm">{{ block.description }}</p>
     </div>

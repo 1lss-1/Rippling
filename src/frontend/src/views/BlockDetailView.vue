@@ -23,6 +23,10 @@ import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import LoadingSpinner from "../components/common/LoadingSpinner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import ErrorState from "../components/common/ErrorState.vue";
+import {apiPost} from "../api/client";
+import {useAuthStore} from "../stores/auth";
+import {preparePostPhoto} from "../utils/compressImage";
+import {uploadImage} from "../api/upload";
 import UserAvatar from "../components/user/UserAvatar.vue";
 import {
   addToBlacklist,
@@ -36,12 +40,10 @@ import {
   getMyPendingRequests,
   joinBlock,
   leaveBlock,
-  lockBlock,
   rejectJoin,
   removeFromBlacklist,
   removeMember,
   transferOwnership,
-  unlockBlock,
   updateMemberPermissions,
 } from "../api/block";
 import type {
@@ -118,24 +120,54 @@ const manageBusy = shallowRef(false);
 const isOwner = computed(() => block.value?.myRole === "owner");
 const hasGlobalManage = computed(() => hasPermission(globalPerms.value, PERM_MANAGE_BLOCK));
 
-const canManage = computed(() => {
-  if (!block.value) return false;
-  return (
-    hasGlobalManage.value ||
-    (block.value.myPermissions !== null &&
-      hasPermission(block.value.myPermissions, BLOCK_PERM_MANAGE_MEMBER))
-  );
-});
-
+const auth=useAuthStore();
+const authority=computed(()=>hasGlobalManage.value?32767n:BigInt(block.value?.myPermissions||"0"));
+const canApprove=computed(()=>(authority.value&512n)!==0n);
+const canMembers=computed(()=>(authority.value&1024n)!==0n||isOwner.value);
+const canManage=computed(()=>canMembers.value||canApprove.value);
+const description=ref(""), icon=ref(""), selected=ref<string[]>([]);
+async function uploadIcon(e:Event){
+ const input=e.target as HTMLInputElement,file=input.files?.[0];
+ if(!file||manageBusy.value)return;
+ manageBusy.value=true;
+ try{
+   const photo=await preparePostPhoto(file,256*1024,true);
+   icon.value=(await uploadImage(photo,photo)).url;
+ }catch{showToast("图标上传失败，请重试","error")}finally{input.value="";manageBusy.value=false}
+}
+async function saveProfile(){
+ if(!block.value||manageBusy.value)return;
+ manageBusy.value=true;
+ try{
+  await apiPost("/api/block/profile",{blockId,description:description.value,icon:icon.value||undefined});
+  block.value.description=description.value;
+  if(icon.value)block.value.icon=icon.value;
+  icon.value="";
+  showToast("社团资料已更新","success");
+ }catch{/* API 提示 */}finally{manageBusy.value=false}
+}
+async function approveAll(){
+ if(!selected.value.length||manageBusy.value||!confirm("通过选中的 "+selected.value.length+" 份加入申请？"))return;
+ manageBusy.value=true;
+ try{
+  let count=0;
+  for(let i=0;i<selected.value.length;i+=500){
+   const result=await apiPost<{count:number}>("/api/block/approve-selected",{blockId,ids:selected.value.slice(i,i+500)});
+   count+=result.count;
+  }
+  showToast("已通过 "+count+" 份申请","success");
+ }catch{/* API 提示 */}finally{
+  await Promise.all([loadRequests(),canMembers.value?loadMembers():null]);
+  manageBusy.value=false;
+ }
+}
 const canCreatePost = computed(() => {
-  if (!block.value || !block.value.isMember || block.value.isLocked) return false;
+  if (!block.value || !block.value.isMember) return false;
   return (
     block.value.myPermissions !== null &&
     hasPermission(block.value.myPermissions, BLOCK_PERM_CREATE_POST)
   );
 });
-
-const canLock = computed(() => hasGlobalManage.value);
 
 const canDelete = computed(() => {
   if (!block.value) return false;
@@ -149,14 +181,6 @@ const canDelete = computed(() => {
 const blockMoreMenu = computed<DropdownItem[]>(() => {
   if (!block.value) return [];
   const items: DropdownItem[] = [];
-  if (canLock.value) {
-    items.push({
-      key: "lock",
-      label: block.value.isLocked ? "解锁社区" : "锁定社区",
-      icon: "lock",
-      disabled: actionBusy.value,
-    });
-  }
   if (block.value.isMember && !isOwner.value) {
     items.push({
       key: "leave",
@@ -183,8 +207,8 @@ const manageTabItems = computed<TabOption[]>(() => [
   { value: "members", label: "成员", count: members.value.length || undefined },
   { value: "requests", label: "申请", count: requests.value.length || undefined },
   { value: "blacklist", label: "黑名单", count: blacklist.value.length || undefined },
-  { value: "settings", label: "设置" },
-]);
+  { value: "settings", label: "资料" },
+].filter(t=>t.value==="settings"?isOwner.value:t.value==="requests"?canApprove.value:canMembers.value));
 
 const transferOptions = computed<SelectOptionItem[]>(() =>
   members.value
@@ -197,6 +221,7 @@ async function load(): Promise<void> {
   error.value = false;
   try {
     block.value = await getBlockDetail(blockId);
+    description.value=block.value.description||"";
     const [, pending] = await Promise.all([
       getMyPermissions().then((p) => {
         globalPerms.value = p;
@@ -283,7 +308,7 @@ async function handleJoin(): Promise<void> {
 async function handleLeave(): Promise<void> {
   const confirmed = await confirmAction({
     title: "确定退出该社区吗？",
-    description: "退出后将失去成员权限，锁定社区需重新申请才能进入。",
+    description: "退出后将失去成员权限，重新加入需要再次申请。",
     confirmText: "退出社区",
     variant: "danger",
   });
@@ -295,35 +320,6 @@ async function handleLeave(): Promise<void> {
     showToast("已退出社区", "success");
     await load();
     await loadPosts();
-  } catch {
-    // client.ts 已自动 Toast
-  } finally {
-    actionBusy.value = false;
-  }
-}
-
-async function handleToggleLock(): Promise<void> {
-  if (!block.value) return;
-  const willLock = !block.value.isLocked;
-  const confirmed = await confirmAction({
-    title: willLock ? "确定锁定该社区吗？" : "确定解锁该社区吗？",
-    description: willLock
-      ? "锁定后非成员不可见，且暂停发帖等写操作。"
-      : "解锁后将恢复社区正常访问与发帖。",
-    confirmText: willLock ? "锁定" : "解锁",
-  });
-  if (!confirmed) return;
-
-  actionBusy.value = true;
-  try {
-    if (willLock) {
-      await lockBlock(blockId);
-      showToast("社区已锁定", "success");
-    } else {
-      await unlockBlock(blockId);
-      showToast("社区已解锁", "success");
-    }
-    await load();
   } catch {
     // client.ts 已自动 Toast
   } finally {
@@ -351,23 +347,19 @@ async function handleDelete(): Promise<void> {
 }
 
 function onSelectBlockAction(key: string): void {
-  if (key === "lock") void handleToggleLock();
-  else if (key === "leave") void handleLeave();
+  if (key === "leave") void handleLeave();
   else if (key === "delete") void handleDelete();
 }
 
 function goCreatePost(): void {
-  if (block.value?.isLocked) {
-    showToast("社区已锁定，无法发帖", "error");
-    return;
-  }
   void router.push({ name: "post-create", query: { blockId } });
 }
 
 function enterManage(): void {
   viewMode.value = "manage";
-  void loadMembers();
-  void loadRequests();
+  manageTab.value=canMembers.value?"members":"requests";
+  if(canMembers.value)void loadMembers();
+  if(canApprove.value)void loadRequests();
 }
 
 function exitManage(): void {
@@ -388,6 +380,7 @@ async function loadMembers(): Promise<void> {
 async function loadRequests(): Promise<void> {
   requestsLoading.value = true;
   try {
+    selected.value=[];
     requests.value = await getJoinRequests(blockId);
   } catch {
     // client.ts 已自动 Toast
@@ -482,6 +475,7 @@ async function handleApprove(request: BlockJoinRequestInfo): Promise<void> {
   try {
     await approveJoin(blockId, request.userId);
     showToast("已批准加入", "success");
+    selected.value=selected.value.filter(id=>id!==request.id);
     requests.value = requests.value.filter((r) => r.id !== request.id);
   } catch {
     // client.ts 已自动 Toast
@@ -495,6 +489,7 @@ async function handleReject(request: BlockJoinRequestInfo): Promise<void> {
   try {
     await rejectJoin(blockId, request.userId);
     showToast("已拒绝申请", "success");
+    selected.value=selected.value.filter(id=>id!==request.id);
     requests.value = requests.value.filter((r) => r.id !== request.id);
   } catch {
     // client.ts 已自动 Toast
@@ -559,22 +554,16 @@ async function handleTransfer(): Promise<void> {
       <div class="h-28 bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-950" aria-hidden="true" />
       <header class="border-b border-subtle px-4 py-4 sm:px-6">
         <div class="flex items-start gap-3">
-          <span class="-mt-10 grid size-16 shrink-0 place-items-center rounded-2xl border-4 border-[var(--bg-canvas)] bg-primary text-2xl font-bold text-white">{{ block.name.slice(0,1) }}</span>
+          <img v-if="block.icon" :src="block.icon" alt="社团图标" class="-mt-10 size-16 shrink-0 rounded-2xl border-4 border-[var(--bg-canvas)] object-cover" />
+          <span v-else class="-mt-10 grid size-16 shrink-0 place-items-center rounded-2xl border-4 border-[var(--bg-canvas)] bg-primary text-2xl font-bold text-white">{{ block.name.slice(0,1) }}</span>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <h2 class="truncate text-xl font-bold leading-7 text-ink">
                 {{ block.name }}
               </h2>
-              <span v-if="block.isLocked" class="tag-pill">
-                <AppSvgIcon name="lock" :size="11" />
-                已锁定
-              </span>
             </div>
             <p v-if="block.description" class="mt-1 text-sm leading-relaxed text-ink-secondary">
               {{ block.description }}
-            </p>
-            <p v-if="block.isLocked" class="mt-1.5 text-xs text-ink-muted">
-              社区已锁定，发帖等写操作暂不可用
             </p>
           </div>
         </div>
@@ -586,7 +575,6 @@ async function handleTransfer(): Promise<void> {
             type="button"
             class="btn-primary !px-4 !py-2 text-sm"
             :disabled="!canCreatePost || actionBusy"
-            :title="!canCreatePost && block.isLocked ? '社区已锁定' : undefined"
             @click="goCreatePost"
           >
             <AppSvgIcon name="penLine" :size="15" />
@@ -679,6 +667,8 @@ async function handleTransfer(): Promise<void> {
               v-for="member in members"
               :key="member.userId"
               :member="member"
+              :editable="member.userId!==auth.userId && (BigInt(member.permissions)&~authority)===0n && (authority&2048n)!==0n"
+              :removable="member.userId!==auth.userId && (BigInt(member.permissions)&~authority)===0n && (authority&1024n)!==0n"
               @edit-permissions="openPermEditor(member)"
               @remove="handleRemoveMember(member)"
               @blacklist="handleBlacklistMember(member)"
@@ -691,14 +681,19 @@ async function handleTransfer(): Promise<void> {
         <section v-if="manageTab === 'requests'">
           <LoadingSpinner v-if="requestsLoading" />
           <div v-else-if="requests.length > 0">
-            <JoinRequestItem
-              v-for="request in requests"
-              :key="request.id"
+            <div class="flex justify-between items-center px-4 py-3">
+             <label><input type="checkbox" :disabled="manageBusy" :checked="selected.length===requests.length" @change="selected=selected.length===requests.length?[]:requests.map(r=>r.id)"> 全选</label>
+             <button class="btn-primary" :disabled="!selected.length||manageBusy" @click="approveAll">通过所选（{{selected.length}}）</button>
+            </div>
+            <div v-for="request in requests" :key="request.id" class="flex items-center pl-4">
+             <input type="checkbox" :disabled="manageBusy" :aria-label="'选择 '+request.username" v-model="selected" :value="request.id">
+             <JoinRequestItem class="flex-1 min-w-0"
               :request="request"
               :busy="manageBusy"
               @approve="handleApprove(request)"
               @reject="handleReject(request)"
             />
+            </div>
           </div>
           <EmptyState v-else icon="inbox" text="暂无待审核的申请" />
         </section>
@@ -736,6 +731,16 @@ async function handleTransfer(): Promise<void> {
 
         <!-- 设置：转让社区 -->
         <section v-if="manageTab === 'settings'" class="px-4 py-4 sm:px-6">
+          <form v-if="isOwner" class="space-y-4 mb-6" @submit.prevent="saveProfile">
+            <h3 class="font-bold">社团资料</h3>
+            <label class="flex gap-3 items-center cursor-pointer text-primary">
+              <img v-if="icon||block.icon" :src="icon||block.icon||undefined" class="size-16 object-cover rounded-2xl" alt="图标预览">
+              上传社团图标<input class="sr-only" type="file" accept="image/jpeg,image/webp,image/png" @change="uploadIcon" :disabled="manageBusy">
+            </label>
+            <p class="text-xs text-ink-muted">推荐使用方形图片。上传成功计入每周图片额度。</p>
+            <textarea class="input-base" placeholder="介绍社团和活动安排" v-model.trim="description" rows="4" maxlength="300"></textarea>
+            <button class="btn-primary" :disabled="manageBusy">保存资料</button>
+          </form>
           <div v-if="isOwner && hasPermission(block?.myPermissions || '0',BLOCK_PERM_TRANSFER)" class="card-base space-y-3">
             <div>
               <h3 class="text-sm font-semibold text-ink">转让社区</h3>
@@ -758,17 +763,12 @@ async function handleTransfer(): Promise<void> {
               确认转让
             </button>
           </div>
-          <EmptyState
-            v-else
-            icon="shield"
-            text="仅社区长可转让社区"
-            description="如需移交权限，请联系当前社区长操作。"
-          />
         </section>
       </template>
 
       <!-- 权限编辑弹窗（AppDialog + AppSwitch） -->
       <PermissionEditor
+        :allowed="String(authority & 6143n)"
         :visible="permEditorVisible"
         :username="permEditorTarget?.username ?? ''"
         :permissions="permEditorTarget?.permissions ?? '0'"

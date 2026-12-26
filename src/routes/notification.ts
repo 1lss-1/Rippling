@@ -2,13 +2,12 @@
  * 通知 API 路由
  *
  * 路由表（挂载前缀 /api/notification）：
- *   GET    /list         获取未读通知列表
+ *   GET    /list         获取通知历史
  *   GET    /unread-count 获取未读通知数量
- *   DELETE /             删除通知（读后即删）
+ *   DELETE /             标记单条已读（兼容旧客户端）
  *
  * 设计原则：
- *   - 服务器只存未读通知，用户点击后前端调用删除接口
- *   - 已读通知由前端本地存储，服务器不保留
+ *   - POST /read-all 一次标记当前用户的全部通知
  *   - 所有接口需要登录
  */
 
@@ -39,7 +38,7 @@ type E = { Bindings: CloudflareEnv; Variables: AppContextVars };
 const notificationRoutes = new Hono<E>();
 
 // ------------------------------------------------------------
-//  GET /list  — 获取未读通知列表
+//  GET /list  — 获取通知历史
 // ------------------------------------------------------------
 
 notificationRoutes.get("/list", async (c) => {
@@ -75,8 +74,15 @@ notificationRoutes.get("/unread-count", async (c) => {
 });
 
 // ------------------------------------------------------------
-//  DELETE /  — 删除通知（读后即删）
+//  DELETE /  — 标记单条已读（兼容旧客户端）
 // ------------------------------------------------------------
+
+notificationRoutes.post("/read-all",async c=>{
+  const user=c.get("user");
+  if(!user)return c.json({success:false},403);
+  await c.env.DB.prepare("UPDATE notification SET isRead=1 WHERE userId=? AND isRead=0").bind(user.id).run();
+  return c.json({success:true,data:true});
+});
 
 notificationRoutes.delete("/", async (c) => {
   const user = c.get("user");

@@ -17,7 +17,7 @@ const sections = computed(() => {
 </script>
 <template>
   <nav class="flex border-b border-subtle" aria-label="反馈中心">
-    <RouterLink v-for="[label, to] in sections" :key="to" :to="to"
+    <RouterLink replace v-for="[label, to] in sections" :key="to" :to="to"
       class="flex-1 py-3 text-center text-sm font-semibold hover:bg-hover"
       :class="(route.query.queue ? to.includes('?queue') : route.path === to)
         ? 'border-b-[3px] border-current text-ink' : 'text-ink-muted'">{{ label }}</RouterLink>

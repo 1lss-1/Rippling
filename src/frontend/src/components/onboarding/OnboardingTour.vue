@@ -8,6 +8,7 @@
     - Esc 退出；← → 上一步/下一步；设置页可以重看
 -->
 <script setup lang="ts">
+import LayoutPreview from "./LayoutPreview.vue";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
@@ -78,7 +79,7 @@ async function goTo(i: number,direction=1): Promise<void> {
   locating.value = true;
   try {
     if (current.route && route.path !== current.route) {
-      await router.push(current.route);
+      await router.replace(current.route);
       await sleep(120);
     }
     if (!current.target || !tourOpen.value) return;
@@ -116,7 +117,7 @@ function nextOrFinish(): void {
 }
 
 function prev(): void {
-  if(!locating.value) void goTo(tourIndex.value - 1,-1);
+  if(tourIndex.value>0 && !locating.value) void goTo(tourIndex.value - 1,-1);
 }
 
 function skip(): void {
@@ -125,7 +126,7 @@ function skip(): void {
 
 async function finish(): Promise<void> {
   endTour("done");
-  if (route.path !== "/") await router.push("/");
+  if (route.path !== "/") await router.replace("/");
 }
 
 watch(tourOpen, (open) => {
@@ -146,6 +147,7 @@ function onViewportChange(): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (!tourOpen.value) return;
+  if(event.key==="Enter" && event.target instanceof HTMLButtonElement)return;
   if (event.key === "Escape") {
     event.preventDefault();
     skip();
@@ -243,17 +245,12 @@ const tooltipStyle = computed(() => {
       </div>
 
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{{ step.body }}</p>
+      <LayoutPreview v-if="step.id==='layouts'" />
 
       <div class="sticky bottom-0 mt-4 flex items-center gap-2 bg-surface">
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1" aria-hidden="true">
-          <span
-            v-for="(s, i) in tourSteps"
-            :key="s.id"
-            class="h-1.5 rounded-full transition-colors"
-            :class="i === tourIndex ? 'w-4 bg-primary' : 'w-1.5 bg-strong'"
-          />
+        <div class="h-1 rounded-full bg-hover flex-1" aria-hidden="true">
+          <div class="h-full rounded-full bg-primary transition-all" :style="{width:((tourIndex+1)/total*100)+'%'}"></div>
         </div>
-
         <button
           v-if="isWelcome"
           type="button"

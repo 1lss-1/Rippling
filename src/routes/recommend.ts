@@ -45,7 +45,27 @@ type E = { Bindings: CloudflareEnv; Variables: AppContextVars };
 //  路由实例
 // ============================================================
 
+import { readScope } from "../db/readScope";
 const recommendRoutes = new Hono<E>();
+
+recommendRoutes.get("/trending",async c=>{
+  const scope=readScope(c.get("user"),false);
+  const rows=await c.env.DB.prepare(`WITH latest AS (
+    SELECT id,title,substr(content,1,120) preview,createdAt FROM post WHERE ${scope.sql}
+    AND parentId IS NULL AND isDeleted=0 AND isArchived=0 AND visibility='public'
+    AND createdAt>=? AND id NOT IN (SELECT postId FROM ly_announcement)
+    AND id NOT IN (SELECT postId FROM ly_distribution WHERE direction=-1 AND expires>unixepoch())
+    ORDER BY createdAt DESC LIMIT 150
+  ), counts AS MATERIALIZED (
+    SELECT latest.*, (SELECT count(*) FROM likes WHERE targetId=latest.id AND targetType='post') likes,
+      (SELECT count(*) FROM post WHERE parentId=latest.id AND isDeleted=0 AND isArchived=0 AND visibility='public') replies
+    FROM latest
+  ) SELECT * FROM counts WHERE likes+replies>0
+    ORDER BY (likes+2*replies)/(1.0+max(0,julianday('now')-julianday(createdAt))) DESC,createdAt DESC LIMIT 6`)
+    .bind(...scope.params,new Date(Date.now()-7*86400000).toISOString()).all();
+  c.header("Cache-Control","private, no-store");
+  return c.json({success:true,data:rows.results});
+});
 
 // ------------------------------------------------------------
 //  GET /  — 推荐流（游标分页）

@@ -13,6 +13,7 @@ import AppSwitch from "../common/AppSwitch.vue";
 import { BLOCK_PERMISSION_BITS, hasPermission } from "../../utils/permission";
 
 const props = defineProps<{
+  allowed:string;
   visible: boolean;
   username: string;
   permissions: string;
@@ -45,7 +46,7 @@ function setBit(bit: number, value: boolean): void {
 function handleSave(): void {
   let mask = 0n;
   for (const { bit } of BLOCK_PERMISSION_BITS) {
-    if (switches[bit]) mask |= 1n << BigInt(bit);
+    if (switches[bit] && hasPermission(props.allowed,bit)) mask |= 1n << BigInt(bit);
   }
   emit("save", mask.toString());
 }
@@ -55,14 +56,14 @@ function handleSave(): void {
   <AppDialog
     :open="visible"
     :title="`编辑权限 · ${username}`"
-    description="勾选授予该成员的板块内操作权限"
+    description="只能授予自己拥有的社区权限，成员不能再次授权。"
     size="md"
     :dismissible="!saving"
     @close="emit('close')"
   >
     <div class="divide-y divide-subtle">
       <div
-        v-for="item in BLOCK_PERMISSION_BITS"
+        v-for="item in BLOCK_PERMISSION_BITS.filter(p=>hasPermission(allowed,p.bit))"
         :key="item.bit"
         class="flex items-center justify-between gap-3 py-2.5"
       >

@@ -17,6 +17,7 @@ onMounted(async () => {
 <template>
   <div class="profile-links flex flex-col border-y border-subtle px-4">
     <RouterLink to="/saved">我的收藏</RouterLink>
+    <RouterLink to="/timeline">校园档案</RouterLink>
     <RouterLink to="/tickets">反馈中心</RouterLink>
     <RouterLink to="/clubs">社团认证与创建社区</RouterLink>
     <RouterLink

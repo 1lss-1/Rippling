@@ -53,7 +53,7 @@ const typeMeta = computed(() => {
 </script>
 
 <template>
-  <li
+  <li :class="notification.isRead?'opacity-70':'bg-accent-soft'"
     class="flex items-start gap-2 border-b border-subtle px-4 py-3.5 transition-colors hover:bg-hover sm:px-5"
   >
     <button
@@ -83,14 +83,13 @@ const typeMeta = computed(() => {
       </span>
     </button>
 
-    <!-- 删除（已读）按钮 -->
-    <button
+    <button v-if="!notification.isRead"
       type="button"
       class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-canvas-soft hover:text-ink pressable"
-      aria-label="标记已读并移除通知"
+      aria-label="标记为已读"
       @click="emit('delete')"
     >
-      <AppSvgIcon name="close" :size="15" />
+      <AppSvgIcon name="check" :size="15" />
     </button>
   </li>
 </template>

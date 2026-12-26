@@ -61,9 +61,9 @@ export const authMiddleware = createMiddleware<{
 
   // 从 user_profile 表读取权限掩码 + 注销状态
   const profile = await c.env.DB
-    .prepare("SELECT permissions, isDeactivated FROM user_profile WHERE userId = ?")
+    .prepare("SELECT permissions, suspendUntil, isDeactivated FROM user_profile WHERE userId = ?")
     .bind(sessionData.user.id)
-    .first<{ permissions: number; isDeactivated: number | null }>();
+    .first<{ permissions: number; suspendUntil:number; isDeactivated: number | null }>();
 
   if (!profile) {
     // 理论上不应发生（注册时已创建 profile），安全降级
@@ -82,9 +82,18 @@ export const authMiddleware = createMiddleware<{
     return;
   }
 
+  const suspended = profile.suspendUntil > Date.now()/1000 && !(profile.permissions & 65536);
+  if (suspended && !["GET","HEAD","OPTIONS"].includes(c.req.method)) {
+    const appeal = c.req.path === "/api/ticket" && c.req.method === "POST" &&
+      (await c.req.json().catch(() => null))?.type === "appeal";
+    const receipt=(c.req.path==="/api/notification/read-all" && c.req.method==="POST") ||
+      (c.req.path==="/api/notification" && c.req.method==="DELETE");
+    if (!appeal && !receipt) return c.json({ success:false, error:{ code:"SUSPENDED",
+      message:"账号已限时封禁，至北京时间 " + new Date(profile.suspendUntil*1000).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}) + "。可在反馈中心申诉。" } },403);
+  }
   c.set("user", {
     id: sessionData.user.id,
-    permissions: BigInt(profile.permissions),
+    permissions: suspended ? 1n : BigInt(profile.permissions),
   });
 
   await next();

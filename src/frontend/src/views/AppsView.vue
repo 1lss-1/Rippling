@@ -2,7 +2,6 @@
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
 const groups = [
   { title: "校园交流", links: [
-    ["社区与社团", "blocks", "/blocks"],
     ["校园投票", "chart", "/vote"],
     ["匿名留言", "heart", "/confession"],
     ["私信", "message", "/messages"],
@@ -16,7 +15,7 @@ const groups = [
 </script>
 
 <template>
-  <div data-tour="apps-list" class="pb-16">
+  <div data-tour="apps-list" class="campus-services pb-16">
     <section v-for="group in groups" :key="group.title">
       <h2 class="px-4 pb-2 pt-5 text-xl font-bold">{{ group.title }}</h2>
       <RouterLink v-for="[name,icon,to,note] in group.links" :key="to" :to="to"
@@ -28,3 +27,10 @@ const groups = [
     </section>
   </div>
 </template>
+
+<style scoped>
+@media(prefers-reduced-motion:no-preference){
+ .campus-services {animation: reveal .2s ease-out}
+ @keyframes reveal {from {opacity:.4;transform:translateX(12px)}}
+}
+</style>

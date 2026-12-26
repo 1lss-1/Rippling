@@ -37,6 +37,8 @@ const auth = useAuthStore();
 
 const PAGE_SIZE = 20;
 
+import { apiGet } from "../api/client";
+const trends=ref<{id:string;title:string|null;preview:string;likes:number;replies:number}[]>([]);
 const keyword = shallowRef((route.query.q as string) ?? "");
 const activeType = shallowRef<SearchType>(
   ((route.query.type as SearchType) ?? "all") as SearchType
@@ -181,6 +183,8 @@ async function onFollow(user: SearchUserResult): Promise<void> {
 }
 
 onMounted(() => {
+  void apiGet<typeof trends.value>("/api/recommend/trending",{silentError:true})
+    .then(rows=>{if(Array.isArray(rows))trends.value=rows}).catch(()=>{});
   if (keyword.value.trim()) {
     void doSearch(false);
   }
@@ -254,6 +258,14 @@ watch(
     <FeedSkeleton v-if="loading" variant="elk" :count="4" />
     <ErrorState v-else-if="error" @retry="onSubmit" />
 
+    <section v-else-if="!searched && trends.length" class="pt-3">
+      <header class="flex items-baseline justify-between px-4 py-2"><h2 class="text-xl font-bold">校园热点</h2><span class="text-sm text-ink-muted">近 7 天</span></header>
+      <RouterLink v-for="(t,i) in trends" :key="t.id" :to="'/post/'+t.id" class="flex gap-3 px-4 py-3 hover:bg-hover border-b border-subtle">
+        <span class="font-bold tabular-nums" :class="i<3?'text-primary':'text-ink-muted'">{{i+1}}</span>
+        <div class="min-w-0"><h3 class="font-bold line-clamp-2 break-words">{{t.title||previewText(t.preview)||'图片动态'}}</h3>
+        <p class="mt-1 text-sm text-ink-muted">{{t.replies}} 条回复 · {{t.likes}} 次赞</p></div>
+      </RouterLink>
+    </section>
     <EmptyState
       v-else-if="!searched"
       text="输入关键词开始搜索"
@@ -364,9 +376,6 @@ watch(
           <div class="flex items-center gap-2">
             <AppSvgIcon name="blocks" :size="15" class="shrink-0 text-primary" />
             <h4 class="truncate text-[15px] font-semibold text-ink">{{ block.name }}</h4>
-            <span v-if="block.isLocked" class="tag-pill !px-2 !py-0 text-[11px]">
-              已锁定
-            </span>
           </div>
           <p v-if="block.description" class="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-ink-secondary">
             {{ truncateText(block.description, 100) }}

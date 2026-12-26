@@ -87,7 +87,7 @@ export function useDiscoveryRail() {
 
       if (blockRes.status === "fulfilled" && Array.isArray(blockRes.value)) {
         cachedBlocks = blockRes.value
-          .filter((b) => !b.isLocked)
+
           .sort((a, b) => (b.memberCount ?? 0) - (a.memberCount ?? 0))
           .slice(0, 5);
       }

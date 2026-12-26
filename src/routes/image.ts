@@ -72,7 +72,9 @@ imageRoutes.get("/", async (c) => {
     if (row.postId) {
       const post = await getPostById(c.env.DB,row.postId,user);
       if (!post || !post.content.includes("/api/image?key="+encodeURIComponent(key))) return c.notFound();
-    } else if (row.owner !== user.id) return c.notFound();
+    } else if (row.owner !== user.id && !await c.env.DB.prepare(
+      "SELECT 1 FROM block WHERE icon=? AND isDeleted=0 AND isArchived=0"
+    ).bind("/api/image?key="+encodeURIComponent(key)).first()) return c.notFound();
     if (c.req.query("size")==="small") key=row.thumb;
   }
 

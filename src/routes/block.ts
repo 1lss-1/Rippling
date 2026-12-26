@@ -1,3 +1,4 @@
+import {approveSelected} from "../db/block";
 /**
  * 板块管理 API 路由
  *
@@ -16,8 +17,8 @@
  *   POST   /blacklist/remove  移出黑名单（block_manage_member）
  *   POST   /transfer          转让板块（仅 owner）
  *   POST   /leave             退出板块（成员）
- *   POST   /lock              锁定板块（manage_block）
- *   POST   /unlock            解锁板块（manage_block）
+ *   POST   /profile           社长编辑资料
+ *   POST   /approve-selected  批量审批加入申请
  *   DELETE /                  删除板块（block_delete 或 manage_block）
  *   GET    /posts             板块帖子流（板块可见性由 DAL 检查）
  *   GET    /blacklist         黑名单列表（block_manage_member）
@@ -52,8 +53,6 @@ import {
   listMyPendingJoinRequests,
   transferBlockOwnership,
   leaveBlock,
-  lockBlock,
-  unlockBlock,
   deleteBlock,
   listBlockPosts,
   enrichPosts,
@@ -87,10 +86,10 @@ async function resolveUsernames(
 ): Promise<Map<string, string>> {
   if (!userIds.length) return new Map();
 
-  const placeholders = userIds.map(() => "?").join(",");
+
   const rows = await db
-    .prepare(`SELECT userId, username FROM user_profile WHERE userId IN (${placeholders})`)
-    .bind(...userIds)
+    .prepare(`SELECT userId, username FROM user_profile WHERE userId IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(userIds))
     .all<{ userId: string; username: string }>();
 
   return new Map(rows.results.map((r) => [r.userId, r.username]));
@@ -475,52 +474,35 @@ blockRoutes.post("/leave", async (c) => {
 });
 
 // ------------------------------------------------------------
-//  POST /lock  — 锁定板块（manage_block）
-// ------------------------------------------------------------
-
-blockRoutes.post("/lock", requirePermission(PERM_MANAGE_BLOCK), async (c) => {
-  const user = c.get("user")!;
-
-  let body: Record<string, unknown>;
-  try {
-    body = await c.req.json() as Record<string, unknown>;
-  } catch {
-    return badRequest(c, "请求体格式错误");
-  }
-
-  const blockId = body.blockId as string;
-  if (!blockId) return badRequest(c, "缺少 blockId");
-
-  const ok = await lockBlock(c.env.DB, blockId, user);
-  if (!ok) return notFound(c);
-
-  return c.json({ success: true });
+blockRoutes.post("/approve-selected",async c=>{
+  const user=c.get("user");
+  if(!user)return notFound(c);
+  const {blockId,ids}=await c.req.json().catch(()=>null)||{};
+  if(typeof blockId!=="string" || !Array.isArray(ids)||!ids.length||ids.length>500||
+    !ids.every(i=>typeof i==="string"&&i.length<=100))return badRequest(c,"请选择有效申请");
+  const count=await approveSelected(c.env.DB,blockId,ids,user);
+  if(!count)return badRequest(c,"没有可通过的申请，请刷新并检查审批权限");
+  return c.json({success:true,data:{count}});
 });
 
-// ------------------------------------------------------------
-//  POST /unlock  — 解锁板块（manage_block）
-// ------------------------------------------------------------
-
-blockRoutes.post("/unlock", requirePermission(PERM_MANAGE_BLOCK), async (c) => {
-  const user = c.get("user")!;
-
-  let body: Record<string, unknown>;
-  try {
-    body = await c.req.json() as Record<string, unknown>;
-  } catch {
-    return badRequest(c, "请求体格式错误");
-  }
-
-  const blockId = body.blockId as string;
-  if (!blockId) return badRequest(c, "缺少 blockId");
-
-  const ok = await unlockBlock(c.env.DB, blockId, user);
-  if (!ok) return notFound(c);
-
-  return c.json({ success: true });
+blockRoutes.post("/profile",async c=>{
+  const user=c.get("user");
+  if(!user)return notFound(c);
+  const {blockId,description,icon}=await c.req.json().catch(()=>null)||{};
+  if(typeof blockId!=="string"||typeof description!=="string"||description.length>300||
+    (icon!=null && (typeof icon!=="string"||!icon.startsWith("/api/image?key=photos%2F"))))
+    return badRequest(c,"请检查图标和介绍");
+  const key=icon?new URL(icon,"https://local").searchParams.get("key"):null;
+  if(key && icon!=="/api/image?key="+encodeURIComponent(key))return badRequest(c,"图标无效");
+  const updated=await c.env.DB.prepare(`UPDATE block SET description=?,icon=coalesce(?,icon)
+    WHERE id=? AND ownerId=? AND EXISTS(SELECT 1 FROM ly_membership WHERE blockId=? AND userId=? AND role='owner')
+      AND (? IS NULL OR EXISTS(SELECT 1 FROM ly_photo WHERE key=? AND owner=? AND postId IS NULL
+          AND NOT EXISTS(SELECT 1 FROM block WHERE icon=? AND id<>?)))`)
+    .bind(description.trim(),icon??null,blockId,user.id,blockId,user.id,key,key,user.id,icon??null,blockId).run();
+  if(!updated.meta.changes)return notFound(c);
+  return c.json({success:true,data:true});
 });
 
-// ------------------------------------------------------------
 //  DELETE /  — 删除板块（block_delete 或 manage_block）
 // ------------------------------------------------------------
 

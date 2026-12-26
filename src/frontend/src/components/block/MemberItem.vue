@@ -11,7 +11,7 @@ import UserAvatar from "../user/UserAvatar.vue";
 import type { BlockMemberInfo } from "../../api/block";
 import { formatDateTime } from "../../utils/format";
 
-const props = defineProps<{ member: BlockMemberInfo }>();
+const props = defineProps<{ editable:boolean; removable:boolean; member: BlockMemberInfo }>();
 
 const emit = defineEmits<{
   "edit-permissions": [];
@@ -21,11 +21,11 @@ const emit = defineEmits<{
 
 const isOwner = computed(() => props.member.role === "owner");
 
-const menuItems: readonly DropdownItem[] = [
+const menuItems=computed<DropdownItem[]>(()=> ([
   { key: "edit-permissions", label: "修改权限", icon: "sliders" },
   { key: "remove", label: "移除成员", icon: "logout", separatorBefore: true },
   { key: "blacklist", label: "加入黑名单", icon: "shield", danger: true },
-];
+] as DropdownItem[]).filter(item=>item.key==="edit-permissions"?props.editable:props.removable));
 
 function onSelectAction(key: string): void {
   if (key === "edit-permissions") emit("edit-permissions");
@@ -47,7 +47,7 @@ function onSelectAction(key: string): void {
           :class="isOwner ? 'tag-pill-accent' : 'tag-pill'"
           class="!px-2 !py-0 text-[11px]"
         >
-          {{ isOwner ? "板块长" : "成员" }}
+          {{ isOwner ? "社长" : "成员" }}
         </span>
       </div>
       <p class="mt-0.5 text-xs tabular-nums text-ink-muted">
@@ -57,7 +57,7 @@ function onSelectAction(key: string): void {
 
     <!-- 操作菜单（板块长不可操作） -->
     <AppDropdown
-      v-if="!isOwner"
+      v-if="!isOwner&&menuItems.length"
       :items="menuItems"
       trigger-label="成员操作"
       @select="onSelectAction"

@@ -101,7 +101,7 @@ export interface AdminUserInfo {
 
 /** 用户公开资料（GET /api/user/profile，含头像与关注关系） */
 export interface UserPublicProfile {
-  verifiedRole?: "admin" | "leader" | null;
+  verifiedRole?: "super" | "admin" | "leader" | null;
   userId: string;
   username: string;
   nameColor: string | null;
@@ -141,7 +141,7 @@ export interface UserCommentsData {
 
 /** 帖子作者摘要 */
 export interface PostAuthor {
-  verifiedRole?: "admin" | "leader" | null;
+  verifiedRole?: "super" | "admin" | "leader" | null;
   id: string;
   username: string;
   nameColor: string | null;
@@ -180,6 +180,7 @@ export interface PostInfo {
 
 /** 推荐流中的帖子数据 */
 export interface RecommendPostData {
+  announcement?: boolean;
   id: string;
   title: string | null;
   content: string;
@@ -272,7 +273,7 @@ export interface SearchPostResult {
 
 /** 搜索结果中的用户（不含学号） */
 export interface SearchUserResult {
-  verifiedRole?: "admin" | "leader" | null;
+  verifiedRole?: "super" | "admin" | "leader" | null;
   userId: string;
   username: string;
   nameColor: string | null;
@@ -416,6 +417,7 @@ export interface VoteListItem {
 
 /** 板块 */
 export interface BlockInfo {
+  icon?:string|null;
   id: string;
   name: string;
   description: string | null;
@@ -475,6 +477,7 @@ export interface TicketInfo {
 
 /** 通知（服务器只存未读；不返回 userId） */
 export interface NotificationInfo {
+  isRead?:boolean;
   id: string;
   /** comment / follow / message / system */
   type: string;
@@ -495,7 +498,7 @@ export interface FollowStatus {
 
 /** 关注 / 粉丝列表项 */
 export interface FollowUserInfo {
-  verifiedRole?: "admin" | "leader" | null;
+  verifiedRole?: "super" | "admin" | "leader" | null;
   id: string;
   username: string;
   nameColor: string | null;
@@ -540,7 +543,7 @@ export interface PrivateMessageInfo {
 
 /** 私信对方（公开资料摘要，不含学号） */
 export interface MessagePeer {
-  verifiedRole?: "admin" | "leader" | null;
+  verifiedRole?: "super" | "admin" | "leader" | null;
   id: string;
   username: string;
   nameColor: string | null;

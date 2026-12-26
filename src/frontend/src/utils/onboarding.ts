@@ -18,7 +18,9 @@ import { getRecommendFeed } from "../api/recommend";
 
 export type TourStatus = "unseen" | "skipped" | "done";
 
-const STORAGE_KEY = "rippling.onboarding.v1";
+import { useAuthStore } from "../stores/auth";
+import { layoutEnabled } from "../composables/useFeedLayout";
+function tourKey(){return "rippling.onboarding.v2."+useAuthStore().userId}
 
 // ============================================================
 //  持久化
@@ -26,7 +28,7 @@ const STORAGE_KEY = "rippling.onboarding.v1";
 
 export function readTourStatus(): TourStatus {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(tourKey());
     if (raw === "done" || raw === "skipped") return raw;
     return "unseen";
   } catch {
@@ -37,7 +39,7 @@ export function readTourStatus(): TourStatus {
 
 export function writeTourStatus(status: TourStatus): void {
   try {
-    localStorage.setItem(STORAGE_KEY, status);
+    localStorage.setItem(tourKey(), status);
   } catch {
     // 写不进去就算了，不影响使用
   }
@@ -97,27 +99,8 @@ export async function buildTourSteps(): Promise<TourStep[]> {
 
   const steps: TourStep[] = [
     WELCOME_STEP,
-    {
-      id: "home-feed",
-      route: "/",
-      target: '[data-tour="home-feed"]',
-      title: "首页 · 推荐流",
-      body: "这里会推荐近期活跃的帖子。向下滑动可以查看更多。",
-    },
-    {
-      id: "home-pinned",
-      route: "/",
-      target: '[data-tour="home-pinned"]',
-      title: "首页 · 置顶区",
-      body: "置顶通知会显示在最上方，读过后会自动折叠。",
-    },
-    {
-      id: "header-search",
-      route: "/",
-      target: '[data-tour="header-search"]',
-      title: "搜索",
-      body: "搜索帖子、用户或社区，也可以按类型筛选结果。",
-    },
+    ...(layoutEnabled?[{id:"layouts",route:"/",title:"选择首页布局",body:"单列适合读长帖和讨论，双列适合看图片。点选下方预览，随时可用首页右上角的图标切换。"}]:[]),
+    {id:"home-feed",route:"/",title:"为你推荐和正在关注",body:"校园公告排在推荐页首条。切换到「正在关注」，只看你关注的人。"},
     {
       id: "home-fab",
       route: "/",
@@ -144,21 +127,21 @@ export async function buildTourSteps(): Promise<TourStep[]> {
       route: "/apps",
       target: '[data-tour="apps-list"]',
       title: "应用",
-      body: "在这里查看校园应用。反馈、举报和申诉统一在反馈中心处理。",
+      body: "在社区页切到「校园应用」，可查看校园档案，也可进入反馈中心提交申诉或查看处理进度。",
     },
     {
       id: "profile",
       route: "/profile",
       target: '[data-tour="profile-menu"]',
       title: "我的",
-      body: "点「编辑资料」更新个人信息，在「更多」中查看收藏、反馈和私信。",
+      body: "点「编辑资料」更新个人信息，在「更多」中查看收藏、校园档案和反馈中心。",
     },
     {
       id: "search",
       route: "/search",
       target: '[data-tour="search-tabs"]',
       title: "搜索页",
-      body: "选择上方的分类，快速找到想看的内容。",
+      body: "先看近 7 天校园热点，或输入关键词按分类查找。",
     },
   ];
 
@@ -180,9 +163,9 @@ export async function buildTourSteps(): Promise<TourStep[]> {
         {id:"backup",route:"/maintenance",target:'[data-tour="backup"]',title:"备份与恢复",body:"确认数据库、图片和代码恢复点。未核实的状态不视为备份成功。"}
       ]:me.review?[
         {id:"case-filter",route:"/review",target:'[data-tour="case-filter"]',title:"自选案件",body:"按类别选择案件，隐私风险优先。初审保留即可结案。复审需要另一位管理员。"},
-        {id:"choose-case",route:"/review",target:'[data-tour="choose-case"]',title:"推荐接单",body:"先查看材料与原帖，公开理由不要包含举报人的信息。"}
-      ]:[{id:"club-terms",route:"/clubs",title:"社团任期",body:"任职认证通过后可申请建吧或接管。换届后旧授权自动失效。"}];
-      steps.splice(1,0,{
+        {id:"choose-case",route:"/review",target:'[data-tour="choose-case"]',title:"推荐接单",body:"先核对原帖和举报材料。可直接选用常用判定语，或点击「添加常用判定语」保存自己的模板。"}
+      ]:[{id:"club-terms",route:"/clubs",title:"社团任期",body:"点开社团的「管理社区」，在「资料」上传图标、编辑介绍，在「申请」全选并批准加入。"}];
+      steps.splice(layoutEnabled?2:1,0,{
         id:"my-home",route:"/",target:innerWidth<768?'[data-tour="my-home"]':'[data-tour="desktop-home"]',
         title:"我的主页",body:"从个人主页进入管理工作台或查看更多个人功能。"
       },{
@@ -190,7 +173,12 @@ export async function buildTourSteps(): Promise<TourStep[]> {
         target:me.maintenance?'[data-tour="maintenance-entry"]':me.review?'[data-tour="review-entry"]':'[data-tour="club-entry"]',
         title:me.maintenance?"维护中心":me.review?"开始审核":"管理我的社团",
         body:me.maintenance?"管理站点与社团任期。":me.review?"保留可以直接结案，建议撤下需交另一人复审。":"仅在任职社团内补充有来源的批注，不能投删帖票。"
-      },...path);
+      },...(me.review?[
+        {id:"limits",route:"/admin",target:'[data-tour="admin-tabs"]',title:"限时封禁",body:"核对昵称和用户 ID，选择时长并说明原因。学生仍可申诉。到期自动解封，也可以提前解除。"},
+        {id:"notices",route:"/admin",target:'[data-tour="admin-tabs"]',title:"首页公告",body:"打开「首页公告」，核对标题和正文后发布。新公告会替换首条，旧公告保留为普通帖子。"},
+        {id:"feedback",route:"/admin",target:'[data-tour="feedback-entry"]',title:"处理反馈",body:"在待处理列表查看工单和附件。回复前核对申请内容，不要公开个人信息。"}
+      ]:[]),...path);
+      if(me.maintenance)steps.push({id:"distribution",title:"推荐管理",body:"打开公开帖详情，展开「推荐管理」。填写原因后可推流、限流或提前恢复正常。"});
     }
   } catch { /* 没有确认权限时不引导进入管理页 */ }
   steps.push(FINISH_STEP);

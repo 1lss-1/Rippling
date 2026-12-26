@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReviewReasons from "../components/ReviewReasons.vue";
 import EvidenceImage from "../components/EvidenceImage.vue";
 import FeedbackNav from "../components/FeedbackNav.vue";
 import WeeklyReview from "../components/WeeklyReview.vue";
@@ -222,6 +223,7 @@ async function decide(item: Row, action: string) {
           :disabled="sending"
           class="space-y-3"
         >
+          <ReviewReasons v-if="queue" v-model="messages[row.id]" />
           <textarea
             :aria-label="queue ? '处理理由' : '申诉说明'"
             v-model="messages[row.id]"

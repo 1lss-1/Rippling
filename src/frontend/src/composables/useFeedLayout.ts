@@ -3,8 +3,8 @@ import { ref } from "vue";
 const key = "lianyi.home.layout";
 export const layoutEnabled = import.meta.env.VITE_LIANYI_PILOT !== "0";
 
+const discovery = ref(false);
 export function useFeedLayout() {
-  const discovery = ref(false);
   try {
     discovery.value = layoutEnabled && localStorage.getItem(key) === "grid";
   } catch { /* 浏览器不允许保存偏好时仍可切换 */ }

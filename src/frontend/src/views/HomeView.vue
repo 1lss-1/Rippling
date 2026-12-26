@@ -48,6 +48,7 @@ const VIEWED_PINNED_KEY = "rippling.viewedPinned";
 const loading = shallowRef(true);
 const error = shallowRef(false);
 
+const announcement = ref<RecommendItem>();
 const pinned = ref<PinnedItemInfo[]>([]);
 const items = ref<RecommendItem[]>([]);
 const nextCursor = ref<{ lastScore: number; lastId: string } | null>(null);
@@ -89,7 +90,9 @@ async function loadFeed(silent = false): Promise<void> {
   try {
     const feed = await getRecommendFeed(undefined, undefined, channel.value);
     pinned.value = channel.value === "posts" ? (feed.pinned ?? []).filter(p => p.targetType === "post") : [];
-    items.value = (feed.items ?? []).filter(visible);
+    announcement.value=channel.value==="posts"?feed.items.find(i=>i.type==="post"&&i.data.announcement):undefined;
+    pinned.value=pinned.value.filter(i=>i.targetId!==announcement.value?.id);
+    items.value = (feed.items ?? []).filter(i=>visible(i)&&i.id!==announcement.value?.id);
     nextCursor.value = feed.nextCursor;
     if (!layoutEnabled && channel.value === "posts") writeFeedSnapshot(auth.userId ?? null, {
       pinned: pinned.value,
@@ -119,7 +122,8 @@ async function loadMore(): Promise<void> {
   loadMoreError.value = false;
   try {
     const feed = await getRecommendFeed(nextCursor.value.lastScore, nextCursor.value.lastId, channel.value);
-    items.value.push(...feed.items.filter(visible));
+    const seen=new Set(items.value.map(i=>i.id));
+    items.value.push(...feed.items.filter(i=>visible(i)&&i.id!==announcement.value?.id&&!seen.has(i.id)));
     nextCursor.value = feed.nextCursor;
     // 旧站返回混合页时，过滤后可能没有新增卡片，允许手动继续。
   } catch {
@@ -225,6 +229,10 @@ function goCreatePost(): void {
     <ErrorState v-else-if="error" @retry="loadFeed" />
 
     <template v-else>
+      <section v-if="announcement" aria-label="校园公告">
+        <div class="px-4 pt-3 text-sm font-bold text-primary">校园公告</div>
+        <FeedItem :item="announcement" />
+      </section>
       <!-- 置顶区（可折叠，保留 Collapse .disclosure 供 check-layout.mjs 验证） -->
       <section v-if="pinned.length > 0" data-tour="home-pinned">
         <button
@@ -260,7 +268,7 @@ function goCreatePost(): void {
 
       <!-- 空状态 -->
       <EmptyState
-        v-if="pinned.length === 0 && items.length === 0"
+        v-if="!announcement && pinned.length === 0 && items.length === 0"
         :text="channel === 'following' ? '关注的人还没有发布新动态' : '还没有帖子'"
         :description="channel === 'following' ? '关注同学后，可以在这里查看他们的公开动态。' : '来分享第一篇帖子吧。'"
       >

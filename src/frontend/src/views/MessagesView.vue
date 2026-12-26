@@ -41,7 +41,8 @@ async function load(): Promise<void> {
   error.value = false;
   try {
     const [data, mask] = await Promise.all([getConversations(), getMyPermissions()]);
-    conversations.value = data.conversations;
+    conversations.value = data.conversations.sort((a,b)=>Number(!!b.unreadCount)-Number(!!a.unreadCount)
+      || Date.parse(b.lastMessageAt)-Date.parse(a.lastMessageAt));
     unreadTotal.value = data.unreadCount;
     canSend.value = hasPermission(mask, PERM_SEND_PRIVATE_MESSAGE);
   } catch {

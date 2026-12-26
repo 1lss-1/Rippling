@@ -27,7 +27,7 @@ const TABS: ReadonlyArray<{
 const route = useRoute();
 const notification = useNotificationStore();
 
-const activeTab = computed<NavTabName | null>(() => resolveActiveNav(route.path));
+const activeTab = computed<NavTabName | null>(() => route.path==="/apps"?"blocks":resolveActiveNav(route.path));
 
 </script>
 

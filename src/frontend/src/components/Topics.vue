@@ -27,9 +27,9 @@ onMounted(() => {
 <template>
   <nav class="flex border-b border-subtle text-[15px] text-ink-muted">
     <button
-      :aria-pressed="!open"
-      class="flex-1 py-3" :class="!open ? 'font-bold text-ink border-b-[3px] border-current' : ''"
-      @click="open = false"
+      :aria-pressed="!open && $route.path!=='/apps'"
+      class="flex-1 py-3" :class="!open && $route.path!=='/apps' ? 'font-bold text-ink border-b-[3px] border-current' : ''"
+      @click="$router.replace('/blocks')"
     >
       社区
     </button>
@@ -40,7 +40,7 @@ onMounted(() => {
     >
       话题
     </button>
-    <RouterLink class="flex-1 py-3 text-center" to="/apps">校园应用</RouterLink>
+    <RouterLink replace :class="$route.path==='/apps'?'font-bold text-ink border-b-[3px] border-current':''" class="flex-1 py-3 text-center" to="/apps">校园应用</RouterLink>
   </nav>
   <section
     v-if="open"

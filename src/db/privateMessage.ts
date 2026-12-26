@@ -161,6 +161,8 @@ export async function markConversationRead(
     .bind(now, userId, peerId)
     .run();
 
+  await db.prepare("UPDATE notification SET isRead=1 WHERE userId=? AND type='message' AND targetId=? AND isRead=0")
+    .bind(userId,peerId).run();
   return result.meta.changes ?? 0;
 }
 

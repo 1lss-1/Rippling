@@ -3,7 +3,7 @@
 
   行为（保持对外 props / emits 完全兼容）：
     - 由 reka-ui Dialog 托管 Portal、焦点陷阱、ESC 关闭与滚动锁定
-    - 点图片在「适应屏幕 ↔ 原始尺寸」之间切换（原始尺寸时容器可拖动/滚动）
+    - 点图片在「适应屏幕 ↔ 放大查看」之间切换（放大查看时容器可拖动/滚动）
     - 多图支持左右箭头按钮 + 键盘 ← → 切换 + 页码计数
 -->
 <script setup lang="ts">
@@ -44,16 +44,65 @@ const emit = defineEmits<{
   (e: "update:index", value: number): void;
 }>();
 
-/** 是否放大到原始尺寸 */
-const zoomed = shallowRef(false);
-
+const scale=shallowRef(1), x=shallowRef(0), y=shallowRef(0);
+const zoomed=computed(()=>scale.value>1);
+const frame=shallowRef<HTMLElement>(), photo=shallowRef<HTMLImageElement>();
+const points=new Map<number,{x:number;y:number}>();
+let origin={x:0,y:0}, moved=false,pinching=false;
+function reset(){
+  x.value=y.value=0;
+  scale.value=1;
+  points.clear();
+}
+watch(()=>props.index, reset);
+function transform(next:number,cx:number,cy:number,dx=0,dy=0){
+ const el=frame.value,img=photo.value;
+ if(!el||!img?.naturalWidth)return;
+ const rect=el.getBoundingClientRect();
+ const fit=Math.min(rect.width/img.naturalWidth,rect.height/img.naturalHeight);
+ const z=Math.max(1,Math.min(5,next)), ratio=z/scale.value;
+ function clamp(n:number,max:number){return Math.sign(n)*Math.min(Math.abs(n),Math.max(0,max/2))}
+ x.value=clamp((x.value+dx)*ratio+(cx-rect.left-rect.width/2)*(1-ratio),img.naturalWidth*fit*z-rect.width);
+ y.value=clamp((y.value+dy)*ratio+(cy-rect.top-rect.height/2)*(1-ratio),img.naturalHeight*fit*z-rect.height);
+ scale.value=z;
+}
+function toggleZoom(){
+ const r=frame.value?.getBoundingClientRect();
+ if(r)transform(zoomed.value?1:2.5,r.left+r.width/2,r.top+r.height/2);
+}
+function down(e:PointerEvent){
+ if(e.button!==0||points.size>=2)return;
+ frame.value?.setPointerCapture(e.pointerId);
+ if(!points.size){origin={x:e.clientX,y:e.clientY};moved=pinching=false}
+ else moved=pinching=true;
+ points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+}
+function move(e:PointerEvent){
+ const last=points.get(e.pointerId);
+ if(!last)return;
+ const next={x:e.clientX,y:e.clientY};
+ const other=[...points.values()].find(p=>p!==last);
+ if(other){
+  const d=Math.hypot(last.x-other.x,last.y-other.y);
+  if(d>0)transform(scale.value*Math.hypot(next.x-other.x,next.y-other.y)/d,
+    (next.x+other.x)/2,(next.y+other.y)/2,(next.x-last.x)/2,(next.y-last.y)/2);
+ }else if(zoomed.value)transform(scale.value,next.x,next.y,next.x-last.x,next.y-last.y);
+ if(Math.hypot(next.x-origin.x,next.y-origin.y)>6)moved=true;
+ points.set(e.pointerId,next);
+}
+function up(e:PointerEvent){
+ if(!points.delete(e.pointerId)||points.size)return;
+ const dx=e.clientX-origin.x,dy=e.clientY-origin.y;
+ if(!moved)transform(zoomed.value?1:2.5,e.clientX,e.clientY);
+ else if(!zoomed.value&&!pinching&&Math.abs(dx)>Math.max(48,Math.abs(dy)))go(dx<0?1:-1);
+}
 const current = computed(() => props.urls[props.index] ?? null);
 const isVisible = computed(() => props.open && Boolean(current.value));
 const hasPrev = computed(() => props.index > 0);
 const hasNext = computed(() => props.index < props.urls.length - 1);
 
 function close(): void {
-  zoomed.value = false;
+  reset();
   emit("close");
 }
 
@@ -64,19 +113,8 @@ function onOpenChange(next: boolean): void {
 function go(delta: number): void {
   const next = props.index + delta;
   if (next < 0 || next >= props.urls.length) return;
-  zoomed.value = false;
+  reset();
   emit("update:index", next);
-}
-
-let start: Touch | undefined;
-function swipe(e: TouchEvent) {
-  const end = e.changedTouches[0];
-  if (!start || !end || zoomed.value) return;
-  const dx = end.clientX - start.clientX;
-  if (Math.abs(dx) > Math.max(48, Math.abs(end.clientY - start.clientY))) go(dx < 0 ? 1 : -1);
-}
-function toggleZoom(): void {
-  zoomed.value = !zoomed.value;
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -97,7 +135,7 @@ watch(
       window.addEventListener("keydown", onKeydown);
     } else {
       window.removeEventListener("keydown", onKeydown);
-      zoomed.value = false;
+      reset();
     }
   },
   { immediate: true }
@@ -129,16 +167,18 @@ onBeforeUnmount(() => {
           <span class="text-sm tabular-nums" aria-live="polite">{{ index + 1 }} / {{ urls.length }}</span>
           <button class="glass" @click="toggleZoom">{{ zoomed ? '适应屏幕' : '放大' }}</button>
         </div>
-        <div class="flex h-full w-full overflow-auto overscroll-contain" @click.self="close"
-          @touchstart.passive="start = $event.touches[0]" @touchend.passive="swipe">
-          <img v-if="current" :src="current" :alt="`图片 ${index+1}`" draggable="false"
-            class="m-auto select-none object-contain"
-            :class="zoomed ? 'w-[180%] max-w-none shrink-0 cursor-zoom-out' : 'h-full w-full cursor-zoom-in'"
-            @click.stop="toggleZoom" />
+        <div ref="frame" class="h-full w-full overflow-hidden touch-none"
+          @pointerdown="down" @pointermove="move" @pointerup="up"
+          @pointercancel="points.clear()" @lostpointercapture="points.delete($event.pointerId)"
+          @wheel.prevent="transform(scale*Math.exp(-$event.deltaY*.002),$event.clientX,$event.clientY)">
+          <img v-if="current" ref="photo" :src="current" :alt="`图片 ${index+1}`" draggable="false"
+            class="select-none object-contain h-full w-full"
+            :class="zoomed?'cursor-grab active:cursor-grabbing':'cursor-zoom-in'"
+            :style="{transform:`translate3d(${x}px,${y}px,0) scale(${scale})`}" />
         </div>
-        <div v-if="!zoomed" class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/65 to-transparent px-3 pt-10 text-white"
+        <div v-if="!zoomed" class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/65 to-transparent px-3 pt-10 text-white"
           style="padding-bottom:max(.75rem,env(safe-area-inset-bottom))">
-          <div class="mx-auto max-w-xl">
+          <div class="pointer-events-auto mx-auto max-w-xl">
             <div v-if="urls.length > 1" class="flex justify-center gap-1 py-3">
               <button v-for="(url,i) in urls" :key="i" class="min-w-0 overflow-hidden rounded-md border-2"
                 :class="i === index ? 'border-white' : 'border-transparent opacity-60'"

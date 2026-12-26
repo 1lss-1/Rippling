@@ -1,15 +1,14 @@
 /**
  * 通知状态管理
  *
- * 服务器只存未读通知；登录后轮询未读数驱动红点，
- * 进入通知页时拉取列表，删除即已读。
+ * 登录后轮询未读数，进入通知页加载通知历史。
  */
 
 import { defineStore } from "pinia";
 import {
   getUnreadCount,
   listNotifications,
-  deleteNotification,
+  deleteNotification, markAllNotificationsRead,
 } from "../api/notification";
 import { useAuthStore } from "./auth";
 import type { NotificationInfo } from "../types";
@@ -50,27 +49,21 @@ export const useNotificationStore = defineStore("notification", {
     /** 拉取未读通知列表 */
     async loadNotifications(): Promise<void> {
       this.notifications = await listNotifications();
-      this.unreadCount = this.notifications.length;
+      this.unreadCount = this.notifications.filter(n=>!n.isRead).length;
     },
 
-    /** 仅从本地列表移除（删除请求失败时兜底） */
-    removeLocal(id: string): void {
-      this.notifications = this.notifications.filter((n) => n.id !== id);
-      this.unreadCount = this.notifications.length;
-    },
-
-    /** 删除单条通知（已读） */
-    async markRead(id: string): Promise<void> {
+    async markRead(id:string) {
+      const item=this.notifications.find(n=>n.id===id);
+      if(!item||item.isRead)return;
       await deleteNotification(id);
-      this.removeLocal(id);
+      item.isRead=true;
+      this.unreadCount=this.notifications.filter(n=>!n.isRead).length;
     },
 
-    /** 清空全部通知（后端无批量接口，循环调用单条删除） */
-    async markAllRead(): Promise<void> {
-      const ids = this.notifications.map((n) => n.id);
-      await Promise.allSettled(ids.map((id) => deleteNotification(id)));
-      this.notifications = [];
-      this.unreadCount = 0;
+    async markAllRead(){
+      await markAllNotificationsRead();
+      this.notifications.forEach(n=>n.isRead=true);
+      this.unreadCount=0;
     },
 
     /** 启动未读数轮询（登录后可用） */

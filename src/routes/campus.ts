@@ -33,6 +33,90 @@ api.use("*", async (c, next) => {
 });
 
 api.route("/", operations);
+
+// Only public identifiers and the time limit. Never return account records.
+const studentScope = "isDeactivated=0 AND (permissions & 65536)=0 AND permissions>1 AND userId<>?";
+api.get("/students", async c => {
+  const u=c.get("user")!;
+  if(!reviewer(u)) return c.json(denied,403);
+  const term=(c.req.query("search")||"").trim().slice(0,80);
+  const rows=await c.env.DB.prepare(`SELECT userId,username,suspendUntil FROM user_profile
+    WHERE ${studentScope} AND (instr(username,?)>0 OR userId=?)
+    ORDER BY suspendUntil DESC,username LIMIT 40`).bind(u.id,term,term).all();
+  return c.json({success:true,data:rows.results});
+});
+api.post("/suspension", async c=>{
+  const u=c.get("user")!, db=c.env.DB;
+  if(!reviewer(u)) return c.json(denied,403);
+  const {userId,hours,reason}=await c.req.json().catch(()=>null)||{};
+  if(typeof userId!=="string" || ![0,1,24,72,168,720].includes(hours) ||
+     typeof reason!=="string" || !reason.trim() || reason.length>200) return c.json(denied,400);
+  const until=hours ? Math.floor(Date.now()/1000)+hours*3600 : 0;
+  const [result]=await db.batch([
+    db.prepare(`UPDATE user_profile SET suspendUntil=? WHERE userId=? AND ${studentScope}
+      AND (? > 0 OR suspendUntil>unixepoch())`).bind(until,userId,u.id,hours),
+    db.prepare(`INSERT INTO admin_log(id,adminId,action,targetType,targetId,detail,createdAt)
+      SELECT ?,?,?,'user',?,?,? WHERE changes()=1`).bind(crypto.randomUUID(),u.id,
+       hours?"限时封禁":"解除封禁",userId,JSON.stringify({hours,until,reason:reason.trim()}),new Date().toISOString())
+  ]);
+  if(!result.meta.changes) return c.json(stale,409);
+  return c.json({success:true,data:true});
+});
+const livePost = "visibility='public' AND parentId IS NULL AND isDeleted=0 AND isArchived=0";
+api.get("/announcement",async c=>{
+  if (!reviewer(c.get("user")!)) return c.json(denied,403);
+  const data=await c.env.DB.prepare(`SELECT id,title,content FROM post
+    WHERE id=(SELECT postId FROM ly_announcement) AND blockId IS NULL AND ${livePost}`).first();
+  return c.json({success:true,data});
+});
+
+api.post("/announcement", async c=>{
+  const u=c.get("user")!,db=c.env.DB;
+  if (!reviewer(u)) return c.json(denied,403);
+  const {title,content,remove}=await c.req.json().catch(()=>null)||{};
+  const now=new Date().toISOString();
+  const audit=db.prepare(`INSERT INTO admin_log(id,adminId,action,targetType,targetId,detail,createdAt)
+    SELECT ?,?,?,'post',?,NULL,? WHERE changes()=1`);
+  if(typeof remove==='string'){
+    const [r]=await db.batch([
+      db.prepare("DELETE FROM ly_announcement WHERE postId=?").bind(remove),
+      audit.bind(crypto.randomUUID(),u.id,"取消首页公告",remove,now)
+    ]);
+    if(!r.meta.changes) return c.json(stale,409);
+    return c.json({success:true,data:true});
+  }
+  if(typeof title!=="string" || !title.trim() || title.length>60 || typeof content!=="string" ||
+     !content.trim() || content.length>500 || /!\[|<|\/api\/image/i.test(content)) return c.json(denied,400);
+  const id=crypto.randomUUID();
+  await db.batch([
+    db.prepare("INSERT INTO post(id,authorId,title,content,createdAt,updatedAt) VALUES(?,?,?,?,?,?)")
+      .bind(id,u.id,title.trim(),content.trim(),now,now),
+    db.prepare("INSERT OR REPLACE INTO ly_announcement(slot,postId) VALUES(1,?)").bind(id),
+    audit.bind(crypto.randomUUID(),u.id,"发布首页公告",id,now)
+  ]);
+  return c.json({success:true,data:{id}});
+});
+
+api.post("/distribution",async c=>{
+  const u=c.get("user")!,db=c.env.DB;
+  if(!can(u,PERM_EDIT_DATABASE)) return c.json(denied,403);
+  const {id,direction,hours,reason}=await c.req.json().catch(()=>null)||{};
+  if(typeof id!=="string" || ![-1,0,1].includes(direction) || ![6,24,72].includes(hours) ||
+     typeof reason!=="string" || !reason.trim() || reason.length>200) return c.json(denied,400);
+  if(!await getPostById(db,id,u))return c.json(denied,404);
+  const [r]=await db.batch([
+    direction ? db.prepare(`INSERT OR REPLACE INTO ly_distribution(postId,direction,expires)
+      SELECT id,?,unixepoch()+? FROM post WHERE id=? AND ${livePost}
+        AND id NOT IN (SELECT postId FROM ly_announcement)`).bind(direction,hours*3600,id)
+      : db.prepare("DELETE FROM ly_distribution WHERE postId=?").bind(id),
+    db.prepare(`INSERT INTO admin_log(id,adminId,action,targetType,targetId,detail,createdAt)
+      SELECT ?,?,?,'post',?,?,? WHERE changes()=1`).bind(crypto.randomUUID(),u.id,
+       ["限流","恢复推荐","推流"][direction+1],id,JSON.stringify({hours:direction?hours:0,reason}),new Date().toISOString())
+  ]);
+  if(!r.meta.changes)return c.json(stale,409);
+  return c.json({success:true,data:true});
+});
+
 api.get("/me", async (c) => {
   const u = c.get("user")!;
   const clubs = await c.env.DB.prepare(
@@ -76,7 +160,11 @@ api.get("/post", async (c) => {
     .prepare("SELECT detail FROM ly_dispute WHERE postId=?")
     .bind(id)
     .first();
-  return c.json({ success: true, data: { saved, note, annotate, dispute } });
+  const distribution=can(u,PERM_EDIT_DATABASE) ? await db.prepare(`SELECT
+    COALESCE(d.direction,0) direction,d.expires FROM post LEFT JOIN ly_distribution d
+    ON d.postId=post.id AND d.expires>unixepoch()
+    WHERE post.id=? AND ${livePost} AND post.id NOT IN (SELECT postId FROM ly_announcement)`).bind(id).first() : null;
+  return c.json({ success: true, data: { saved, note, annotate, dispute, distribution } });
 });
 
 api.get("/saved", async (c) => {
@@ -203,11 +291,11 @@ api.get("/cases", async (c) => {
     (SELECT group_concat(screenshot,',') FROM (SELECT screenshot FROM ly_report WHERE caseId=k.id AND screenshot IS NOT NULL LIMIT 10)) AS screenshots,
     (SELECT group_concat(detail,char(10)) FROM (SELECT detail FROM ly_report WHERE caseId=k.id LIMIT 10)) AS detail
     FROM ly_case k JOIN post p ON p.id=k.postId
-    WHERE k.state IN ('open','second','appeal') AND (k.state<>'second' OR k.firstBy<>?)
+    WHERE p.authorId<>? AND k.state IN ('open','second','appeal') AND (k.state<>'second' OR k.firstBy<>?)
     AND (?='' OR k.state=? OR (?='privacy' AND k.risk=1))
     ORDER BY k.risk DESC,k.created,k.rowid LIMIT 30 OFFSET ?`,
         )
-        .bind(u.id, filter, filter, filter, offset)
+        .bind(u.id,u.id, filter, filter, filter, offset)
         .all()
     : await db
         .prepare(
@@ -251,9 +339,9 @@ api.post("/decision", async (c) => {
     if (state === "appeal" && (action === "restore" || action === "uphold")) {
       stmt = db
         .prepare(
-          "UPDATE ly_case SET state=?,reply=?,changed=CURRENT_TIMESTAMP WHERE id=? AND state='appeal'",
+          "UPDATE ly_case SET state=?,reply=?,changed=CURRENT_TIMESTAMP WHERE id=? AND state='appeal' AND EXISTS(SELECT 1 FROM post WHERE id=ly_case.postId AND authorId<>?)",
         )
-        .bind(action === "restore" ? "restored" : "upheld", detail, id);
+        .bind(action === "restore" ? "restored" : "upheld", detail, id,u.id);
     } else if (
       (state === "open" || state === "second") &&
       (action === "keep" || action === "remove")
@@ -263,9 +351,10 @@ api.post("/decision", async (c) => {
       stmt = db
         .prepare(
           `UPDATE ly_case SET state=?,reason=?,firstBy=coalesce(firstBy,?),decidedBy=?,changed=CURRENT_TIMESTAMP
-        WHERE id=? AND state=? AND (firstBy IS NULL OR firstBy<>?)`,
+        WHERE id=? AND state=? AND (firstBy IS NULL OR firstBy<>?)
+          AND EXISTS(SELECT 1 FROM post WHERE id=ly_case.postId AND authorId<>?)`,
         )
-        .bind(next, detail, u.id, u.id, id, state, u.id);
+        .bind(next, detail, u.id, u.id, id, state, u.id,u.id);
     } else return c.json(stale, 400);
   }
   const result = await stmt.run();

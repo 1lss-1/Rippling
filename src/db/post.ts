@@ -233,7 +233,7 @@ async function canWriteBlockPost(
   if (block.isLocked) return false;
 
   const member = await db
-    .prepare("SELECT permissions FROM block_member WHERE blockId = ? AND userId = ?")
+    .prepare("SELECT permissions FROM ly_membership WHERE blockId = ? AND userId = ?")
     .bind(blockId, user.id)
     .first<{ permissions: number }>();
   if (!member) return false;

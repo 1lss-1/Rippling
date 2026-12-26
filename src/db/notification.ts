@@ -1,8 +1,7 @@
 /**
  * 通知数据访问层
  *
- * 设计原则：服务器只存未读通知，用户点击后前端调用删除接口。
- * 已读通知由前端本地存储，服务器不保留。
+ * 通知内容与已读状态分别保存。兼容旧客户端的 DELETE 请求只更新已读标记。
  *
  * 通知类型：
  *   - comment: 评论/回复通知
@@ -20,6 +19,7 @@ import { nowISO } from "../utils/time";
 
 /** 通知信息 */
 export interface NotificationInfo {
+  isRead:boolean;
   id: string;
   type: string;
   targetType: string | null;
@@ -77,7 +77,7 @@ export async function createNotification(
 // ============================================================
 
 /**
- * 列出用户的所有未读通知（按时间倒序）
+ * 列出全部未读和最近 500 条已读通知
  */
 export async function listUserNotifications(
   db: D1Database,
@@ -85,13 +85,16 @@ export async function listUserNotifications(
 ): Promise<NotificationInfo[]> {
   const rows = await db
     .prepare(
-      `SELECT id, type, targetType, targetId, content, createdAt
+      `SELECT id, isRead, type, targetType, targetId, content, createdAt
        FROM notification
        WHERE userId = ?
-       ORDER BY createdAt DESC`
+       AND (isRead=0 OR id IN (SELECT id FROM notification WHERE userId=? AND isRead=1
+         ORDER BY createdAt DESC LIMIT 500))
+       ORDER BY isRead,createdAt DESC`
     )
-    .bind(userId)
+    .bind(userId,userId)
     .all<{
+      isRead:number;
       id: string;
       type: string;
       targetType: string | null;
@@ -102,6 +105,7 @@ export async function listUserNotifications(
 
   return rows.results.map((r) => ({
     id: r.id,
+    isRead: !!r.isRead,
     type: r.type,
     targetType: r.targetType,
     targetId: r.targetId,
@@ -118,7 +122,7 @@ export async function getUnreadCount(
   userId: string
 ): Promise<number> {
   const row = await db
-    .prepare("SELECT COUNT(*) as count FROM notification WHERE userId = ?")
+    .prepare("SELECT COUNT(*) as count FROM notification WHERE userId = ? AND isRead=0")
     .bind(userId)
     .first<{ count: number }>();
 
@@ -126,13 +130,13 @@ export async function getUnreadCount(
 }
 
 // ============================================================
-//  删除函数
+//  标记已读
 // ============================================================
 
 /**
- * 删除通知（读后即删）
+ * 标记单条通知已读
  *
- * 验证通知属于该 userId，防止越权删除。
+ * 验证通知属于该 userId，防止越权修改。
  *
  * @returns false 表示通知不存在或不属于该用户
  */
@@ -142,7 +146,7 @@ export async function deleteNotification(
   userId: string
 ): Promise<boolean> {
   const result = await db
-    .prepare("DELETE FROM notification WHERE id = ? AND userId = ?")
+    .prepare("UPDATE notification SET isRead=1 WHERE id = ? AND userId = ?")
     .bind(id, userId)
     .run();
 

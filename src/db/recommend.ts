@@ -203,21 +203,32 @@ export async function listRecommendations(
   const scope = readScope(user,false);
   const following = channel === "following";
   const viewer = channel !== "mixed" && user?.id;
+  // Keep manual promotions in the candidate pool without sorting the entire table.
+  const priority = channel==="posts" ? `UNION SELECT postId FROM ly_announcement
+    UNION SELECT postId FROM (SELECT postId FROM ly_distribution
+      WHERE direction=1 AND expires>unixepoch() ORDER BY expires DESC LIMIT 30)` : "";
   const [posts, confessions, timelines, votes, siteConfig] = await Promise.all([
     // 顶级帖子（未删除、未归档）
     db
       .prepare(
-        `SELECT id, parentId, authorId, authorVisible, title, content, visibility, blockId, isPinned, createdAt
+        `WITH recent AS (SELECT id FROM post
+          WHERE parentId IS NULL AND isDeleted=0 AND isArchived=0 AND ${scope.sql}
+          ${following ? "AND authorVisible=1 AND authorId IN (SELECT followingId FROM follow WHERE followerId=?)" : ""}
+          ORDER BY createdAt DESC LIMIT ?)
+         SELECT id, parentId, authorId, authorVisible, title, content, visibility, blockId, isPinned, createdAt
+         ${channel==="posts" ? `, EXISTS(SELECT 1 FROM ly_announcement WHERE postId=post.id AND post.blockId IS NULL) AS notice,
+           (SELECT direction FROM ly_distribution WHERE postId=post.id AND expires>unixepoch()) AS direction` : ""}
          ${viewer ? `, EXISTS(SELECT 1 FROM likes WHERE targetType='post' AND targetId=post.id AND userId=?) AS liked,
            EXISTS(SELECT 1 FROM ly_saved WHERE postId=post.id AND userId=?) AS saved` : ""}
          FROM post
-         WHERE parentId IS NULL AND isDeleted = 0 AND isArchived = 0 AND ${scope.sql}
-         ${following ? "AND authorVisible=1 AND authorId IN (SELECT followingId FROM follow WHERE followerId=?)" : ""}
-         ORDER BY createdAt DESC LIMIT ?`
+         WHERE id IN (SELECT id FROM recent ${priority}) AND parentId IS NULL AND isDeleted=0 AND isArchived=0
+          AND ${scope.sql}`
       )
-      .bind(...(viewer ? [viewer, viewer] : []), ...scope.params, ...(following ? [user?.id ?? null] : []), FETCH_LIMIT)
+      .bind(...scope.params, ...(following ? [user?.id ?? null] : []), FETCH_LIMIT, ...(viewer ? [viewer, viewer] : []), ...scope.params)
       .all<{
         id: string;
+        direction?: number;
+        notice?: number;
         liked?: number;
         saved?: number;
         parentId: string | null;
@@ -332,14 +343,18 @@ export async function listRecommendations(
     const followBonus = user && followSet.has(post.authorId) ? 1 : 0;
     const blockBonus = post.blockId && userBlocks.has(post.blockId) ? 1 : 0;
 
-    const score =
-      likeCount * weights.like +
-      commentCount * weights.comment +
+    const freshness=timeDecay(post.createdAt);
+    const notice=!!post.notice && post.visibility==="public";
+    const direction=post.visibility==="public" ? post.direction : 0;
+    const engagement=likeCount*weights.like+commentCount*weights.comment;
+    const base = (channel==="posts" ? 4*Math.log1p(Math.max(0,engagement))*freshness : engagement) +
       followBonus * weights.follow +
       blockBonus * weights.block +
-      timeDecay(post.createdAt) * weights.time +
+      freshness * weights.time +
       stableRandom(post.id) * weights.random +
       typeBonus.post;
+    const score = notice ? Number.MAX_SAFE_INTEGER :
+      direction===1 ? base+12 : direction===-1 ? base*0.1-8 : base;
 
     // 匿名规则：authorVisible=0 且无匿名查看权限 → 不返回作者信息
     const showAuthor = post.authorVisible === 1 || can(user, PERM_VIEW_ANONYMOUS_IDENTITY);
@@ -350,6 +365,7 @@ export async function listRecommendations(
       score,
       data: {
         id: post.id,
+        announcement: notice,
         title: post.title,
         content: post.content,
         authorId: showAuthor ? post.authorId : null,
@@ -450,14 +466,14 @@ export async function listRecommendations(
   // 剔除已置顶的内容（它们在上面单独展示）
   let visible = items;
   if (exclude && exclude.size > 0) {
-    visible = items.filter((item) => !exclude.has(`${item.type}:${item.id}`));
+    visible = items.filter((item) => item.data.announcement || !exclude.has(`${item.type}:${item.id}`));
   }
 
   // 应用游标过滤
   let filtered = visible;
   if (lastScore !== undefined && lastId) {
     filtered = visible.filter(
-      (item) => item.score < lastScore || (item.score === lastScore && item.id > lastId)
+      (item) => item.score < lastScore || (item.score === lastScore && item.id.localeCompare(lastId)>0)
     );
   }
 

@@ -3,7 +3,6 @@
  *
  * 与后端 src/routes/block.ts 契约一一对应：
  *   - approve / reject 以 (blockId, userId) 定位申请（后端 reject 不支持 reason）
- *   - lock / unlock 为两个独立端点
  *   - DELETE / 使用 query 参数 blockId
  */
 
@@ -150,16 +149,6 @@ export function transferOwnership(blockId: string, newOwnerId: string): Promise<
 /** 退出板块（owner 不可退出） */
 export function leaveBlock(blockId: string): Promise<void> {
   return apiPost<void>("/api/block/leave", { blockId });
-}
-
-/** 锁定板块（manage_block 权限） */
-export function lockBlock(blockId: string): Promise<void> {
-  return apiPost<void>("/api/block/lock", { blockId });
-}
-
-/** 解锁板块（manage_block 权限） */
-export function unlockBlock(blockId: string): Promise<void> {
-  return apiPost<void>("/api/block/unlock", { blockId });
 }
 
 /** 删除板块（block_delete 板块权限或 manage_block） */

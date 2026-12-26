@@ -5,7 +5,7 @@
   注册成功后 Better Auth 自动登录，刷新会话跳回来源页。
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { nextTick, onBeforeUnmount, computed, onMounted, ref, shallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   getRegisterQuestions,
@@ -34,11 +34,33 @@ const questions = ref<RegisterQuestionItem[]>([]);
 const answers = ref(["", ""]);
 const needQuestions = computed(() => questions.value.length >= 2);
 
+const connectAgent=ref(false);
+const humanToken=ref("");
+const widget=ref<HTMLElement>();
+const problem=ref("正在加载人机验证…");
+let widgetId:string|undefined;
+type Verification={render:(el:HTMLElement,options:Record<string,unknown>)=>string;reset:(id:string)=>void;remove:(id:string)=>void};
+const verifier=()=> (window as Window & {turnstile?:Verification}).turnstile;
+onBeforeUnmount(()=>{if(widgetId) verifier()?.remove(widgetId)});
 onMounted(async () => {
   try {
-    questions.value = await getRegisterQuestions();
+    const {questions:list,siteKey}=await getRegisterQuestions();
+    questions.value=list;
+    if(!siteKey){problem.value="注册验证尚未配置，请联系管理员。";return}
+    if(!verifier()) await new Promise<void>((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.onload=()=>resolve(); script.onerror=reject; document.head.appendChild(script);
+    });
+    await nextTick();
+    if(!widget.value)return;
+    widgetId=verifier()!.render(widget.value,{sitekey:siteKey,action:"register",size:"flexible",
+      callback:(token:string)=>{humanToken.value=token;problem.value=""},
+      "expired-callback":()=>{humanToken.value=""},
+      "error-callback":()=>{humanToken.value="";problem.value="验证失败，请检查网络后重试。"}});
+    problem.value="";
   } catch {
-    questions.value = [];
+    problem.value="验证加载失败，请刷新重试。";
   }
 });
 
@@ -96,17 +118,19 @@ async function handleSubmit(): Promise<void> {
 
   submitting.value = true;
   try {
-    await signUp(payload);
+    await signUp({...payload,humanToken:humanToken.value});
     await auth.fetchSession();
     showToast("注册成功", "success");
 
     const redirect = route.query.redirect as string | undefined;
-    void router.replace(redirect && redirect.startsWith("/") ? redirect : "/");
+    void router.replace(connectAgent.value ? "/settings#agent" : redirect && redirect.startsWith("/") ? redirect : "/");
   } catch (err) {
     const message = err instanceof Error ? err.message : "注册失败";
     errorMsg.value = message;
     showToast(message, "error");
   } finally {
+    humanToken.value="";
+    if(widgetId) verifier()?.reset(widgetId);
     submitting.value = false;
   }
 }
@@ -221,7 +245,10 @@ async function handleSubmit(): Promise<void> {
         {{ errorMsg }}
       </p>
 
-      <button type="submit" class="btn-primary w-full !py-2.5" :disabled="submitting">
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="connectAgent">注册后接入个人 Agent（可选）</label>
+      <div ref="widget"></div>
+      <p v-if="problem" class="text-sm text-ink-muted" role="status">{{ problem }}</p>
+      <button type="submit" class="btn-primary w-full !py-2.5" :disabled="submitting || !humanToken">
         {{ submitting ? "注册中…" : "完成注册" }}
       </button>
     </form>

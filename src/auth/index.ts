@@ -19,6 +19,8 @@ export interface CloudflareEnv {
   ADMIN_PASSWORD?: string;
   ADMIN_STUDENT_ID?: string;
   TRUSTED_ORIGINS?: string;
+  TURNSTILE_SITE_KEY?:string;
+  TURNSTILE_SECRET_KEY?:string;
   REGISTER_QUESTIONS?: string;
   ENCRYPTION_KEY?: string;
   /** Backblaze B2（S3 兼容）配置 */

@@ -73,6 +73,10 @@ const blocks = ref<BlockInfo[]>([]);
 const blocksLoading = shallowRef(false);
 const selectedBlockId = shallowRef("");
 
+import {getMyPermissions} from "../utils/myPermissions";
+import {ALL_SITE_PERMISSION_MASK} from "../utils/permission";
+const unlimited=ref(false);
+onMounted(async()=>{unlimited.value=(await getMyPermissions())===String(ALL_SITE_PERMISSION_MASK)});
 const auth = useAuthStore();
 const draftKey = "ly.draft."+auth.userId+"."+String(route.query.blockId||"");
 const draftStatus = ref("");
@@ -380,7 +384,7 @@ onMounted(async () => {
         mode==="private" ? "仅自己可见" : "全校广场 · 公开"}}
       <span class="mt-1 block text-xs text-ink-muted">在正文中输入 # 添加话题，最多 3 个</span>
     </p>
-    <p class="text-xs text-ink-muted">每周可上传 6 张图片，周一零点重置。反馈截图不占用此额度。</p>
+    <p v-if="!unlimited" class="text-xs text-ink-muted">每周可上传 6 张图片，周一零点重置。反馈截图不占用此额度。</p>
     <!-- 校验提示 -->
     <p
       v-if="validationError && postBody"

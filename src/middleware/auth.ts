@@ -8,12 +8,14 @@
  *   4. 验证失败或未登录，设置 user = null
  */
 
+import { agentOwner } from "../routes/agent";
 import { createMiddleware } from "hono/factory";
 import type { CloudflareEnv } from "../auth";
 import { createAuth } from "../auth";
 
 /** 认证用户信息（挂载到 context 上） */
 export interface AuthUser {
+  isAgent?: boolean;
   /** 用户 ID（Better Auth user.id） */
   id: string;
   /** 权限掩码（从 user_profile.permissions 读取） */
@@ -44,6 +46,22 @@ export const authMiddleware = createMiddleware<{
   Variables: AppContextVars;
   Bindings: CloudflareEnv;
 }>(async (c, next) => {
+  const header=c.req.header("Authorization")||"";
+  if(/^Bearer ly_/i.test(header)){
+    if(c.req.method!=="POST" || !["/api/post","/api/post/comment"].includes(c.req.path))
+      return c.json({success:false,error:{code:"SCOPE",message:"个人 Agent 只能发帖和回复"}},403);
+    const owner=await agentOwner(c.env.DB,header.slice(7));
+    if(!owner) return c.json({success:false,error:{code:"TOKEN",message:"授权无效或已到期"}},401);
+    const body=await c.req.json().catch(()=>null);
+    const allowed=c.req.path==="/api/post"?["title","content"]:["parentId","content"];
+    if(!body || typeof body.content!=="string" || !body.content.trim() ||
+      (allowed.includes("parentId") && typeof body.parentId!=="string") ||
+      Object.keys(body).some(k=>!allowed.includes(k)) || /!\[|<img/i.test(body.content))
+      return c.json({success:false,error:{code:"INVALID",message:"请使用实名文字发帖或回复"}},400);
+    c.set("authSession",null);
+    c.set("user",{id:owner.owner,permissions:BigInt(owner.permissions),isAgent:true});
+    return next();
+  }
   const auth = createAuth(c.env);
 
   // 调用 Better Auth 验证 session（自动从 Cookie 读取 token）

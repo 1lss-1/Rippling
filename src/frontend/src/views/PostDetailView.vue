@@ -432,7 +432,8 @@ onMounted(load);
                   置顶
                 </span>
               </div>
-              <div v-if="post.author" class="truncate text-sm text-ink-muted">@{{ authorName }}</div>
+              <span v-if="post.isAgent" class="text-xs font-semibold text-primary">AI 助手</span>
+      <div v-if="post.author" class="truncate text-sm text-ink-muted">@{{ authorName }}</div>
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <FollowButton

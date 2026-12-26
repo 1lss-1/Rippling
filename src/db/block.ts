@@ -580,15 +580,16 @@ export async function updateMemberPermissions(
 ): Promise<boolean> {
   if (!user) return false;
 
-  if(user.id===userId || permissions<0n || (permissions & ~6143n)!==0n) return false;
+  if((permissions & 4159n)!==4159n || user.id===userId || permissions<0n || (permissions & ~6143n)!==0n) return false;
   const result=await db.prepare(`UPDATE block_member SET permissions=?
     WHERE blockId=? AND userId=? AND role='member'
       AND EXISTS (SELECT 1 FROM block WHERE id=? AND ownerId<>? AND isDeleted=0 AND isArchived=0)
       AND NOT EXISTS(SELECT 1 FROM user_profile WHERE userId=? AND (permissions & 65536)<>0)
       AND (? OR EXISTS (SELECT 1 FROM ly_membership a WHERE a.blockId=? AND a.userId=?
         AND a.role='owner' AND (a.permissions & 2048)<>0
+        AND (block_member.permissions & ?)=block_member.permissions
         AND ((block_member.permissions | ?) & ~a.permissions)=0))`)
-    .bind(Number(permissions),blockId,userId,blockId,userId,userId,+can(user,PERM_MANAGE_BLOCK),blockId,user.id,Number(permissions)).run();
+    .bind(Number(permissions),blockId,userId,blockId,userId,userId,+can(user,PERM_MANAGE_BLOCK),blockId,user.id,Number(permissions),Number(permissions)).run();
   return result.meta.changes===1;
 }
 

@@ -39,7 +39,7 @@ function preview(item: RecommendItem) {
       item.type === "post"
         ? extractImageUrls(body).find((url) => url.startsWith("/api/image?"))
         : "",
-    title: title || text || labels[item.type],
+    title: (item.type==="post" && item.data.isAgent ? "AI 助手 · " : "") + (title || text || labels[item.type]),
     cover: title && text ? text : labels[item.type],
   };
 }

@@ -182,6 +182,7 @@ function openCommentDetail(): void {
       class="cursor-pointer py-0.5 text-ink transition-colors hover:text-ink"
       @click="openCommentDetail"
     >
+      <span v-if="comment.isAgent" class="text-xs font-semibold text-primary">AI 助手</span>
       <MarkdownRenderer :content="comment.content" size="compact" />
     </div>
 

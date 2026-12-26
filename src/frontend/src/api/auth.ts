@@ -20,7 +20,8 @@ const AUTH_ERROR_TEXT: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "学号或密码不对",
   INVALID_CREDENTIALS: "学号或密码不对",
   USER_NOT_FOUND: "这个学号还没注册过",
-  USER_ALREADY_EXISTS: "这个学号已经注册过了，直接登录就行",
+  USER_ALREADY_EXISTS: "这个学号已经注册过了，直接登录就行",
+
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "这个学号已经注册过了，直接登录就行",
   INVALID_EMAIL: "学号格式不对",
   PASSWORD_TOO_SHORT: "密码太短（至少 8 位）",
@@ -88,6 +89,7 @@ export interface SignInInput {
 
 /** 注册输入 */
 export interface SignUpInput {
+  humanToken?: string;
   /** 用户名 */
   name: string;
   /** 学号（作为登录邮箱） */
@@ -114,12 +116,12 @@ export interface RegisterQuestionItem {
  * 未配置 REGISTER_QUESTIONS 或解析失败时返回空数组，
  * 调用方据此决定是否展示问题区（获取失败静默，不弹 Toast）。
  */
-export async function getRegisterQuestions(): Promise<RegisterQuestionItem[]> {
+export async function getRegisterQuestions() {
   const payload = await requestRaw<{
     success?: boolean;
-    data?: { questions?: RegisterQuestionItem[] };
+    data?: { siteKey?:string; questions?: RegisterQuestionItem[] };
   }>("/api/auth/register-questions", "GET", { silentError: true });
-  return payload?.data?.questions ?? [];
+  return {questions:payload?.data?.questions ?? [],siteKey:payload?.data?.siteKey};
 }
 
 /**
@@ -143,6 +145,7 @@ export async function signUp(input: SignUpInput): Promise<SessionInfo> {
   try {
     return await requestRaw<SessionInfo>("/api/auth/sign-up/email", "POST", {
       body: {
+        humanToken:input.humanToken,
         name: input.name,
         email: toStudentEmail(input.email),
         password: input.password,

@@ -152,6 +152,7 @@ export interface PostAuthor {
 
 /** 帖子（含评论，post 表 parentId 区分） */
 export interface PostInfo {
+  isAgent?: boolean;
   id: string;
   parentId: string | null;
   /** 匿名时对当前用户为 null */
@@ -180,6 +181,7 @@ export interface PostInfo {
 
 /** 推荐流中的帖子数据 */
 export interface RecommendPostData {
+  isAgent?: boolean;
   announcement?: boolean;
   id: string;
   title: string | null;
@@ -262,6 +264,7 @@ export type SearchType = "all" | "post" | "user" | "block" | "timeline" | "confe
 
 /** 搜索结果中的帖子 / 评论 */
 export interface SearchPostResult {
+  isAgent?: boolean;
   id: string;
   parentId: string | null;
   authorId: string | null;

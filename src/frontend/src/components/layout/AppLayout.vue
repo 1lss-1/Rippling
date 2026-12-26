@@ -97,7 +97,7 @@ watch(
         :data-surface="surfaceMode"
         class="flex min-w-0 flex-1 flex-col transition-colors md:border-l md:border-subtle lg:max-w-feed lg:border-r"
       >
-        <AppHeader :surface="surfaceMode" />
+        <AppHeader v-if="route.name!=='search'" :surface="surfaceMode" />
 
         <main
           id="main-content"

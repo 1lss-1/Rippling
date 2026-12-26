@@ -20,7 +20,7 @@ import { Hono } from "hono";
 import type { CloudflareEnv } from "../auth";
 import type { AppContextVars } from "../middleware/auth";
 import { requirePermission } from "../middleware/permission";
-import { PERM_UPLOAD_IMAGE } from "../shared/permissions";
+import { ROLE_SUPER_ADMIN, PERM_UPLOAD_IMAGE } from "../shared/permissions";
 import { VALIDATION_ERROR, RATE_LIMITED, INTERNAL_ERROR } from "../utils/errors";
 import { checkRateLimit } from "../utils/rate-limit";
 import { uploadImageToB2, ALLOWED_IMAGE_TYPES } from "../utils/b2";
@@ -130,7 +130,7 @@ uploadRoutes.post("/:kind{image|evidence}", requirePermission(PERM_UPLOAD_IMAGE)
     }
   }
 
-  const reservation = await reserveUpload(c.env.DB, user.id, evidence);
+  const reservation = await reserveUpload(c.env.DB, user.id, evidence, user.permissions===ROLE_SUPER_ADMIN);
   if (!reservation) return c.json({success:false,error:{code:"WEEKLY_LIMIT",
     message: evidence ? "本周已上传 3 张反馈截图，周一零点恢复额度" : "本周已上传 6 张图片，周一零点恢复额度"}},429);
   // 上传到 B2

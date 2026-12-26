@@ -768,6 +768,7 @@ async function handleTransfer(): Promise<void> {
 
       <!-- 权限编辑弹窗（AppDialog + AppSwitch） -->
       <PermissionEditor
+        :additive="!hasGlobalManage"
         :allowed="String(authority & 6143n)"
         :visible="permEditorVisible"
         :username="permEditorTarget?.username ?? ''"

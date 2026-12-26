@@ -155,6 +155,7 @@ postRoutes.post("/", requirePermission(PERM_CREATE_POST), async (c) => {
   const data = {
     requestId: typeof body.requestId==="string" && /^[a-z0-9-]{36}$/i.test(body.requestId) ? body.requestId : undefined,
     authorId: user.id,
+    isAgent: user.isAgent,
     title,
     content,
     visibility: (body.visibility as string) ?? undefined,
@@ -347,6 +348,7 @@ postRoutes.post("/comment", requirePermission(PERM_COMMENT), async (c) => {
   const id = await createPost(c.env.DB, {
     parentId,
     authorId: user.id,
+    isAgent: user.isAgent,
     content,
     authorVisible: (body.authorVisible as boolean) ?? true,
   }, user as CurrentUser);
@@ -365,7 +367,8 @@ postRoutes.post("/comment", requirePermission(PERM_COMMENT), async (c) => {
     .bind(parentId)
     .first<{ authorId: string; parentId: string | null }>();
 
-  if (parent && parent.authorId !== user.id) {
+  if (parent && parent.authorId !== user.id && !(user.isAgent && await c.env.DB.prepare(
+    "SELECT 1 FROM ly_agent WHERE owner=? AND hideReplies=1").bind(parent.authorId).first())) {
     // 获取当前用户 username
     const profile = await c.env.DB
       .prepare("SELECT username FROM user_profile WHERE userId = ?")
@@ -383,7 +386,7 @@ postRoutes.post("/comment", requirePermission(PERM_COMMENT), async (c) => {
       type: "comment",
       targetType,
       targetId: parentId,
-      content: `${username} 评论了你的${targetLabel}`,
+      content: `${username}${user.isAgent?" 的 AI 助手":""} 评论了你的${targetLabel}`,
     });
   }
 

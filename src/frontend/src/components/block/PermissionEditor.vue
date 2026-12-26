@@ -13,6 +13,7 @@ import AppSwitch from "../common/AppSwitch.vue";
 import { BLOCK_PERMISSION_BITS, hasPermission } from "../../utils/permission";
 
 const props = defineProps<{
+  additive:boolean;
   allowed:string;
   visible: boolean;
   username: string;
@@ -44,7 +45,7 @@ function setBit(bit: number, value: boolean): void {
 }
 
 function handleSave(): void {
-  let mask = 0n;
+  let mask = 4159n;
   for (const { bit } of BLOCK_PERMISSION_BITS) {
     if (switches[bit] && hasPermission(props.allowed,bit)) mask |= 1n << BigInt(bit);
   }
@@ -56,14 +57,14 @@ function handleSave(): void {
   <AppDialog
     :open="visible"
     :title="`编辑权限 · ${username}`"
-    description="只能授予自己拥有的社区权限，成员不能再次授权。"
+    description="成员基础权限固定。社长只能追加自己拥有的管理权限。"
     size="md"
     :dismissible="!saving"
     @close="emit('close')"
   >
     <div class="divide-y divide-subtle">
       <div
-        v-for="item in BLOCK_PERMISSION_BITS.filter(p=>hasPermission(allowed,p.bit))"
+        v-for="item in BLOCK_PERMISSION_BITS.filter(p=>![0,1,2,3,4,5,12].includes(p.bit)&&hasPermission(allowed,p.bit))"
         :key="item.bit"
         class="flex items-center justify-between gap-3 py-2.5"
       >
@@ -76,7 +77,7 @@ function handleSave(): void {
         <AppSwitch
           :id="`block-perm-${item.bit}`"
           :model-value="Boolean(switches[item.bit])"
-          :disabled="saving"
+          :disabled="saving||(additive&&hasPermission(permissions,item.bit))"
           :aria-label="item.label"
           @update:model-value="setBit(item.bit, $event)"
         />

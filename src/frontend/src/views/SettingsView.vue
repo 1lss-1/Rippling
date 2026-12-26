@@ -6,6 +6,7 @@
   - 3 个手写底部弹层替换为 AppDialog，原生复选框替换为 AppSwitch，设备解绑接入 ConfirmDialog
 -->
 <script setup lang="ts">
+import AgentSettings from "../components/AgentSettings.vue";
 import { layoutEnabled, useFeedLayout } from "../composables/useFeedLayout";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
@@ -448,6 +449,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
 
 <template>
   <div class="divide-y divide-[var(--border-subtle)] pb-10">
+    <AgentSettings v-if="auth.isLoggedIn" />
     <section v-if="layoutEnabled" class="p-5">
       <h2 class="mb-3 text-lg font-bold">首页布局</h2>
       <div class="flex rounded-full bg-canvas-soft p-1" role="group" aria-label="首页布局">

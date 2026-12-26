@@ -1,3 +1,4 @@
+import agent from "./agent";
 import operations from "./operations";
 import { ownsEvidence } from "../db/uploadLimit";
 import { Hono } from "hono";
@@ -32,6 +33,7 @@ api.use("*", async (c, next) => {
   await next();
 });
 
+api.route("/agent", agent);
 api.route("/", operations);
 
 // Only public identifiers and the time limit. Never return account records.
@@ -73,7 +75,7 @@ api.get("/announcement",async c=>{
 api.post("/announcement", async c=>{
   const u=c.get("user")!,db=c.env.DB;
   if (!reviewer(u)) return c.json(denied,403);
-  const {title,content,remove}=await c.req.json().catch(()=>null)||{};
+  const {title,content,remove,images=[]}=await c.req.json().catch(()=>null)||{};
   const now=new Date().toISOString();
   const audit=db.prepare(`INSERT INTO admin_log(id,adminId,action,targetType,targetId,detail,createdAt)
     SELECT ?,?,?,'post',?,NULL,? WHERE changes()=1`);
@@ -87,33 +89,41 @@ api.post("/announcement", async c=>{
   }
   if(typeof title!=="string" || !title.trim() || title.length>60 || typeof content!=="string" ||
      !content.trim() || content.length>500 || /!\[|<|\/api\/image/i.test(content)) return c.json(denied,400);
+  if(!Array.isArray(images)||images.length>6||new Set(images).size!==images.length||
+    !images.every(url=>typeof url==="string"&&/^\/api\/image\?key=photos%2F[\w%.-]+$/.test(url)))return c.json(denied,400);
+  const keys=images.map(url=>new URL(url,"https://local").searchParams.get("key")!);
+  const body=[content.trim(),...images.map(url=>"![公告配图]("+url+")")].join("\n");
   const id=crypto.randomUUID();
-  await db.batch([
-    db.prepare("INSERT INTO post(id,authorId,title,content,createdAt,updatedAt) VALUES(?,?,?,?,?,?)")
-      .bind(id,u.id,title.trim(),content.trim(),now,now),
+  try{await db.batch([
+    db.prepare(`INSERT INTO post(id,authorId,title,content,createdAt,updatedAt)
+      SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM ly_photo WHERE owner=? AND postId IS NULL
+      AND key IN (SELECT value FROM json_each(?)))=?`)
+      .bind(id,u.id,title.trim(),body,now,now,u.id,JSON.stringify(keys),keys.length),
+    db.prepare("UPDATE ly_photo SET postId=? WHERE owner=? AND postId IS NULL AND key IN (SELECT value FROM json_each(?))")
+      .bind(id,u.id,JSON.stringify(keys)),
     db.prepare("INSERT OR REPLACE INTO ly_announcement(slot,postId) VALUES(1,?)").bind(id),
     audit.bind(crypto.randomUUID(),u.id,"发布首页公告",id,now)
-  ]);
+  ]);}catch(e){
+    if(String(e).includes("FOREIGN KEY"))return c.json(stale,409);
+    throw e;
+  }
   return c.json({success:true,data:{id}});
 });
 
 api.post("/distribution",async c=>{
   const u=c.get("user")!,db=c.env.DB;
   if(!can(u,PERM_EDIT_DATABASE)) return c.json(denied,403);
-  const {id,direction,hours,reason}=await c.req.json().catch(()=>null)||{};
-  if(typeof id!=="string" || ![-1,0,1].includes(direction) || ![6,24,72].includes(hours) ||
-     typeof reason!=="string" || !reason.trim() || reason.length>200) return c.json(denied,400);
+  const {id,direction,hours}=await c.req.json().catch(()=>null)||{};
+  if(typeof id!=="string" || ![-1,0,1].includes(direction) || ![6,24,72].includes(hours)) return c.json(denied,400);
   if(!await getPostById(db,id,u))return c.json(denied,404);
   const [r]=await db.batch([
     direction ? db.prepare(`INSERT OR REPLACE INTO ly_distribution(postId,direction,expires)
       SELECT id,?,unixepoch()+? FROM post WHERE id=? AND ${livePost}
         AND id NOT IN (SELECT postId FROM ly_announcement)`).bind(direction,hours*3600,id)
       : db.prepare("DELETE FROM ly_distribution WHERE postId=?").bind(id),
-    db.prepare(`INSERT INTO admin_log(id,adminId,action,targetType,targetId,detail,createdAt)
-      SELECT ?,?,?,'post',?,?,? WHERE changes()=1`).bind(crypto.randomUUID(),u.id,
-       ["限流","恢复推荐","推流"][direction+1],id,JSON.stringify({hours:direction?hours:0,reason}),new Date().toISOString())
   ]);
   if(!r.meta.changes)return c.json(stale,409);
+  await db.prepare("DELETE FROM ly_distribution WHERE expires<=unixepoch()").run();
   return c.json({success:true,data:true});
 });
 

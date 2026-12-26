@@ -19,6 +19,7 @@ import type { PostAuthor } from "../../types";
 
 /** 卡片所需的帖子数据结构（PostInfo / RecommendPostData 均兼容） */
 interface PostCardData {
+  isAgent?: boolean;
   id: string;
   title: string | null;
   content: string;
@@ -142,6 +143,7 @@ async function react(action: "like" | "save") {
               ? router.push({path:'/ticket/create',query:{type:'report',targetType:'post',targetId:post.id}}) : copyShareLink()" />
         </div>
       </div>
+      <span v-if="post.isAgent" class="text-xs font-semibold text-primary">AI 助手</span>
       <h3 v-if="post.title && post.title !== preview" class="font-semibold">{{ post.title }}</h3>
       <p v-if="hasText" class="whitespace-pre-wrap" :class="{'line-clamp-6': long}">{{ preview.slice(0, 500) }}</p>
       <span v-if="long" class="text-primary">显示更多</span>

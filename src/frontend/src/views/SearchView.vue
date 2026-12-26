@@ -14,10 +14,10 @@ import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import ErrorState from "../components/common/ErrorState.vue";
-import PostImageStrip from "../components/post/PostImageStrip.vue";
+import PostCard from "../components/post/PostCard.vue";
 import UserAvatar from "../components/user/UserAvatar.vue";
 import { search } from "../api/search";
-import { extractImageUrls, stripImages } from "../utils/markdownImages";
+import { stripImages } from "../utils/markdownImages";
 import { followUser } from "../api/follow";
 import { formatRelativeTime, truncateText } from "../utils/format";
 import { showToast } from "../utils/toast";
@@ -38,9 +38,11 @@ const auth = useAuthStore();
 const PAGE_SIZE = 20;
 
 import { apiGet } from "../api/client";
-const trends=ref<{id:string;title:string|null;preview:string;likes:number;replies:number}[]>([]);
+const extra=ref(false);
+const categories=[["all","热门"],["post","最新"],["user","用户"],["media","媒体"],["block","社区"]] as const;
+function back(){if(history.state?.back)router.back();else void router.replace("/")}
 const keyword = shallowRef((route.query.q as string) ?? "");
-const activeType = shallowRef<SearchType>(
+const activeType = shallowRef<SearchType|"media">(
   ((route.query.type as SearchType) ?? "all") as SearchType
 );
 
@@ -61,10 +63,7 @@ const hasMore = shallowRef(false);
 const followedIds = ref<Set<string>>(new Set());
 
 const TYPE_TABS: readonly TabOption[] = [
-  { value: "all", label: "全部" },
-  { value: "post", label: "帖子" },
-  { value: "user", label: "用户" },
-  { value: "block", label: "社区" },
+
   { value: "timeline", label: "校园档案" },
   { value: "confession", label: "匿名留言" },
   { value: "comment", label: "评论" },
@@ -90,13 +89,12 @@ function dedupeAppend<T>(
   return [...existing, ...incoming.filter((item) => !keys.has(keyOf(item)))];
 }
 
+let generation=0;
 async function doSearch(append = false): Promise<void> {
-  const q = keyword.value.trim();
-  if (!q) {
-    showToast("请输入搜索关键词", "error");
-    return;
-  }
-
+  const q=keyword.value.trim(),type=activeType.value,token=++generation;
+  searched.value=false;
+  if (append)searched.value=true;
+  loadingMore.value=false;
   if (append) {
     loadingMore.value = true;
   } else {
@@ -112,7 +110,18 @@ async function doSearch(append = false): Promise<void> {
   }
 
   try {
-    const data = await search(q, activeType.value, PAGE_SIZE, offset.value);
+    if(type==="all"||type==="post"||type==="media"){
+      const rows=await apiGet<SearchPostResult[]>("/api/recommend/trending",{params:{mode:type==="all"?"hot":type,q,offset:offset.value}});
+      if(token!==generation)return;
+      posts.value=dedupeAppend(posts.value,Array.isArray(rows)?rows:[]);
+      offset.value+=PAGE_SIZE;
+      hasMore.value=rows?.length===PAGE_SIZE;
+      searched.value=true;
+      return;
+    }
+    if(!q)return;
+    const data=await search(q,type,PAGE_SIZE,offset.value);
+    if(token!==generation)return;
     const r = data.results;
     posts.value = dedupeAppend(posts.value, r.posts ?? []);
     comments.value = dedupeAppend(comments.value, r.comments ?? []);
@@ -129,30 +138,25 @@ async function doSearch(append = false): Promise<void> {
     hasMore.value = returnedCount >= PAGE_SIZE;
     searched.value = true;
   } catch {
-    if (!append) error.value = true;
+    if (token===generation&&!append) error.value = true;
   } finally {
+    if(token!==generation)return;
     loading.value = false;
     loadingMore.value = false;
   }
 }
 
-function onSubmit(): void {
-  void doSearch(false);
+function onSubmit(){
+ void router.replace({query:{q:keyword.value.trim()||undefined,type:activeType.value}});
+ void doSearch();
 }
-
-function selectType(type: string): void {
-  const next = type as SearchType;
-  if (activeType.value === next) return;
-  activeType.value = next;
-  if (searched.value || keyword.value.trim()) void doSearch(false);
+function selectType(type:string){
+ activeType.value=type as SearchType|"media";
+ extra.value=false;
+ onSubmit();
 }
-
 function previewText(content: string): string {
   return truncateText(stripImages(content), 140);
-}
-
-function openPost(post: SearchPostResult): void {
-  void router.push({ name: "post-detail", params: { id: post.id } });
 }
 
 function openComment(comment: SearchPostResult): void {
@@ -182,90 +186,37 @@ async function onFollow(user: SearchUserResult): Promise<void> {
   }
 }
 
-onMounted(() => {
-  void apiGet<typeof trends.value>("/api/recommend/trending",{silentError:true})
-    .then(rows=>{if(Array.isArray(rows))trends.value=rows}).catch(()=>{});
-  if (keyword.value.trim()) {
-    void doSearch(false);
-  }
+onMounted(()=>void doSearch());
+watch(()=>route.query.q,(q)=>{
+ if(typeof q==="string"&&q!==keyword.value){keyword.value=q;void doSearch()}
 });
-
-watch(
-  () => [route.query.q, route.query.type] as const,
-  ([nextQ, nextType]) => {
-    const qStr = typeof nextQ === "string" ? nextQ : "";
-    const tStr = (typeof nextType === "string" ? nextType : "all") as SearchType;
-    let changed = false;
-    if (qStr && qStr !== keyword.value) {
-      keyword.value = qStr;
-      changed = true;
-    }
-    if (tStr !== activeType.value) {
-      activeType.value = tStr;
-      changed = true;
-    }
-    if (changed && keyword.value.trim()) {
-      void doSearch(false);
-    }
-  }
-);
 </script>
 
 <template>
-  <div class="overflow-x-hidden pb-6">
-    <!-- 搜索框与类型筛选 -->
-    <div class="border-b border-subtle px-4 pb-3 pt-3.5 sm:px-5">
-      <form class="flex items-center gap-2" @submit.prevent="onSubmit">
-        <div
-          class="flex flex-1 items-center gap-2 rounded-full border border-strong bg-surface px-3.5 py-2 transition-colors focus-within:border-primary"
-        >
-          <AppSvgIcon name="search" :size="16" class="shrink-0 text-ink-muted" />
-          <input
-            v-model="keyword"
-            type="search"
-            class="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
-            placeholder="搜索帖子、用户或社区"
-            enterkeyhint="search"
-          />
-          <button
-            v-if="keyword"
-            type="button"
-            class="shrink-0 text-ink-muted hover:text-ink"
-            aria-label="清空"
-            @click="keyword = ''"
-          >
-            <AppSvgIcon name="close" :size="14" />
-          </button>
+  <div class="pb-6">
+    <div class="sticky top-0 z-30 bg-canvas border-b border-subtle" style="padding-top:env(safe-area-inset-top)">
+      <form class="flex items-center gap-2 px-2 py-2" @submit.prevent="onSubmit">
+        <button type="button" aria-label="返回" class="grid size-10 place-items-center" @click="back"><AppSvgIcon name="back" :size="21"/></button>
+        <div class="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-hover px-3.5 h-10 focus-within:ring-1 focus-within:ring-primary">
+          <button type="submit" aria-label="搜索"><AppSvgIcon name="search" :size="18" class="text-ink-muted"/></button>
+          <input v-model="keyword" type="text" class="min-w-0 flex-1 bg-transparent text-base outline-none" placeholder="搜索校园" enterkeyhint="search">
+          <button type="button" v-if="keyword" aria-label="清空" @click="keyword='';onSubmit()"><AppSvgIcon name="close" :size="16"/></button>
         </div>
-        <button type="submit" class="btn-primary shrink-0 !rounded-full !px-4 !py-2 text-sm">
-          搜索
-        </button>
+        <button class="grid size-10 place-items-center" type="button" aria-label="更多分类" :aria-expanded="extra" @click="extra=!extra"><AppSvgIcon name="sliders" :size="21"/></button>
       </form>
-
-      <!-- 分类筛选（reka-ui AppTabs，保留 data-tour="search-tabs"） -->
-      <div data-tour="search-tabs" class="mt-3">
-        <AppTabs
-          :model-value="activeType"
-          :items="TYPE_TABS"
-          variant="pills"
-          aria-label="搜索结果分类"
-          @update:model-value="selectType"
-        />
-      </div>
+      <nav class="flex text-sm" data-tour="search-tabs" aria-label="搜索结果分类">
+        <button v-for="[id,label] in categories" :key="id" class="h-11 flex-1 border-b-[2px] font-semibold hover:bg-hover" :aria-pressed="activeType===id"
+         :class="activeType===id?'border-current text-ink':'border-transparent text-ink-muted'" @click="selectType(id)">
+          <svg v-if="id==='all'" class="inline mr-1" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 1Q10 10 1 10Q10 10 10 19Q10 10 19 10Q10 10 10 1Z"/></svg>{{label}}
+        </button>
+      </nav>
+      <AppTabs v-if="extra || ['timeline','confession','comment'].includes(activeType)" :items="TYPE_TABS" :model-value="activeType" variant="underline" stretch @update:model-value="selectType"/>
     </div>
 
     <!-- 结果区 -->
     <FeedSkeleton v-if="loading" variant="elk" :count="4" />
     <ErrorState v-else-if="error" @retry="onSubmit" />
 
-    <section v-else-if="!searched && trends.length" class="pt-3">
-      <header class="flex items-baseline justify-between px-4 py-2"><h2 class="text-xl font-bold">校园热点</h2><span class="text-sm text-ink-muted">近 7 天</span></header>
-      <RouterLink v-for="(t,i) in trends" :key="t.id" :to="'/post/'+t.id" class="flex gap-3 px-4 py-3 hover:bg-hover border-b border-subtle">
-        <span class="font-bold tabular-nums" :class="i<3?'text-primary':'text-ink-muted'">{{i+1}}</span>
-        <div class="min-w-0"><h3 class="font-bold line-clamp-2 break-words">{{t.title||previewText(t.preview)||'图片动态'}}</h3>
-        <p class="mt-1 text-sm text-ink-muted">{{t.replies}} 条回复 · {{t.likes}} 次赞</p></div>
-      </RouterLink>
-    </section>
     <EmptyState
       v-else-if="!searched"
       text="输入关键词开始搜索"
@@ -281,31 +232,8 @@ watch(
     />
 
     <template v-else>
-      <!-- 帖子 -->
-      <section v-if="posts.length > 0">
-        <h3 class="border-b border-subtle bg-canvas-soft px-4 py-1.5 text-xs font-semibold text-ink-secondary sm:px-5">
-          帖子
-        </h3>
-        <article
-          v-for="post in posts"
-          :key="post.id"
-          class="feed-row-interactive"
-          role="button"
-          tabindex="0"
-          @click="openPost(post)"
-          @keydown.enter="openPost(post)"
-        >
-          <h4 v-if="post.title" class="mb-1 line-clamp-2 text-[15px] font-semibold leading-[22px] text-ink">
-            {{ post.title }}
-          </h4>
-          <p v-if="previewText(post.content)" class="line-clamp-3 break-words text-sm leading-6 text-ink-secondary">
-            {{ previewText(post.content) }}
-          </p>
-          <PostImageStrip :urls="extractImageUrls(post.content)" @open="openPost(post)" />
-          <time class="mt-2 block text-xs tabular-nums text-ink-muted" :datetime="post.createdAt">
-            {{ formatRelativeTime(post.createdAt) }}
-          </time>
-        </article>
+      <section v-if="posts.length" aria-label="校园热点">
+        <PostCard v-for="post in posts" :post="post" :key="post.id"/>
       </section>
 
       <!-- 用户 -->

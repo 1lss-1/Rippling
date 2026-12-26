@@ -1,5 +1,5 @@
-import { can, type CurrentUser } from "../utils/permission";
-import { PERM_MANAGE_BLOCK } from "../shared/permissions";
+import { type CurrentUser } from "../utils/permission";
+
 
 /** Apply before LIMIT. Outer table must be named post. */
 export function readScope(
@@ -14,8 +14,8 @@ export function readScope(
         SELECT 1 FROM post_visibility v WHERE v.postId=post.id AND v.userId=?))))
       AND (post.blockId IS NULL OR EXISTS (
         SELECT 1 FROM block b WHERE b.id=post.blockId AND b.isDeleted=0
-        AND (?=1 OR EXISTS (SELECT 1 FROM block_member m WHERE m.blockId=b.id AND m.userId=?))
+        AND b.isArchived=0
       ))`,
-    params: [+includeOwnPrivate, id, id, id, +can(user, PERM_MANAGE_BLOCK), id],
+    params: [+includeOwnPrivate, id, id, id],
   };
 }

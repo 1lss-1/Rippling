@@ -40,13 +40,13 @@ async function send(action: string) {
     busy.value = false;
   }
 }
-const hours=ref(24), reason=ref("");
+const hours=ref(24);
 async function adjust(direction:number){
-  if(busy.value || !reason.value.trim())return;
+  if(busy.value)return;
   busy.value=true;
   try {
-    await apiPost("/api/campus/distribution",{id:props.id,direction,hours:hours.value,reason:reason.value});
-    reason.value="";
+    await apiPost("/api/campus/distribution",{id:props.id,direction,hours:hours.value});
+
     await load();
     showToast("推荐设置已更新","success");
   } catch { /* API 提示 */ } finally {busy.value=false}
@@ -62,9 +62,8 @@ defineExpose({info,toggleSave});
     <p v-if="info.distribution.expires" class="mt-2">到期时间 {{new Date(info.distribution.expires*1000).toLocaleString("zh-CN")}}</p>
     <p class="my-2 text-ink-muted">仅调整推荐排序。限流期间不进入热点榜，原帖和关注页仍可访问。</p>
     <select v-model="hours" class="input-base" aria-label="调整时长"><option v-for="n in [6,24,72]" :key="n" :value="n">{{n}} 小时</option></select>
-    <input class="input-base my-2" v-model.trim="reason" maxlength="200" placeholder="填写调整原因（必填）">
     <div class="flex gap-3">
-      <button v-for="n in [1,-1,0]" :key="n" :disabled="busy||!reason||(!n&&!info.distribution.direction)" class="text-primary font-bold disabled:opacity-40" @click="adjust(n)">{{["限流","恢复正常","推流"][n+1]}}</button>
+      <button v-for="n in [1,-1,0]" :key="n" :disabled="busy||(!n&&!info.distribution.direction)" class="text-primary font-bold disabled:opacity-40" @click="adjust(n)">{{["限流","恢复正常","推流"][n+1]}}</button>
     </div>
   </details>
   <section v-if="info && (info.annotate || info.note || info.dispute)" class="mt-4 space-y-3 text-sm">

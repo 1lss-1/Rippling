@@ -215,7 +215,7 @@ export async function listRecommendations(
           WHERE parentId IS NULL AND isDeleted=0 AND isArchived=0 AND ${scope.sql}
           ${following ? "AND authorVisible=1 AND authorId IN (SELECT followingId FROM follow WHERE followerId=?)" : ""}
           ORDER BY createdAt DESC LIMIT ?)
-         SELECT id, parentId, authorId, authorVisible, title, content, visibility, blockId, isPinned, createdAt
+         SELECT id, isAgent, parentId, authorId, authorVisible, title, content, visibility, blockId, isPinned, createdAt
          ${channel==="posts" ? `, EXISTS(SELECT 1 FROM ly_announcement WHERE postId=post.id AND post.blockId IS NULL) AS notice,
            (SELECT direction FROM ly_distribution WHERE postId=post.id AND expires>unixepoch()) AS direction` : ""}
          ${viewer ? `, EXISTS(SELECT 1 FROM likes WHERE targetType='post' AND targetId=post.id AND userId=?) AS liked,
@@ -233,6 +233,7 @@ export async function listRecommendations(
         saved?: number;
         parentId: string | null;
         authorId: string;
+        isAgent:number;
         authorVisible: number;
         title: string | null;
         content: string;
@@ -368,6 +369,7 @@ export async function listRecommendations(
         announcement: notice,
         title: post.title,
         content: post.content,
+        isAgent: !!post.isAgent,
         authorId: showAuthor ? post.authorId : null,
         author: showAuthor ? authors.get(post.authorId) ?? null : null,
         authorVisible: post.authorVisible === 1,

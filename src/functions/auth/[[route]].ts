@@ -188,12 +188,16 @@ function parseRegisterQuestions(raw?: string): RegisterQuestion[] {
 //  认证请求核心处理（/auth 与 /api/auth 两个入口共用）
 // ============================================================
 
+import { verifiedRegistration } from "../../auth/human";
+
 export async function handleAuthRequest(
   request: Request,
   env: CloudflareEnv
 ): Promise<Response> {
   const url = new URL(request.url);
-  const path = url.pathname;
+  const path = url.pathname.replace(/\/+$/, "");
+  // Only canonical auth paths may reach Better Auth.
+  if (/[%\\]|\/\//.test(path)) return new Response(null,{status:400});
 
   // 前端注册/登录走 email 通道（学号拼进占位邮箱），username 通道保留兼容
   const isSignUp =
@@ -221,7 +225,7 @@ export async function handleAuthRequest(
       .map((i) => ({ index: i, question: registerQuestions[i].question }));
 
     return new Response(
-      JSON.stringify({ success: true, data: { questions } }),
+      JSON.stringify({ success: true, data: { questions,siteKey:env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null } }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
   }
@@ -232,6 +236,9 @@ export async function handleAuthRequest(
   const signupBody = isSignUp ? await request.clone().json().catch(()=>null) as Record<string,unknown>|null : null;
   if (isSignUp) {
     const body = signupBody;
+    if (request.method!=="POST" || !await verifiedRegistration(env,url.hostname,body?.humanToken)) {
+      return Response.json({success:false,error:{code:"HUMAN_CHECK",message:"人机验证未通过，请重新验证。"}},{status:403});
+    }
 
     if (body) {
       // email 通道时学号存放在邮箱前缀（学号@rippling.local）

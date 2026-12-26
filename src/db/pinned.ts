@@ -497,13 +497,5 @@ async function checkBlockAccess(
   blockId: string,
   user: CurrentUser | null
 ): Promise<boolean> {
-  if (!user) return false;
-  if (can(user, PERM_MANAGE_BLOCK)) return true;
-
-  const member = await db
-    .prepare("SELECT id FROM block_member WHERE blockId = ? AND userId = ?")
-    .bind(blockId, user.id)
-    .first();
-
-  return !!member;
+  return !!await db.prepare("SELECT 1 FROM block WHERE id=? AND isDeleted=0 AND isArchived=0").bind(blockId).first();
 }

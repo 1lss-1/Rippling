@@ -79,6 +79,10 @@ with sync_playwright() as pw:
     for i in [1,2,3,4,0]:
         tabs.nth(i).click()
         p.wait_for_url(origin+["/","/search","/profile","/blocks","/notifications"][i])
+        if i==1:
+            p.get_by_placeholder("搜索校园").wait_for()
+            p.get_by_text("热门",exact=True).first.wait_for()
+            continue
         p.get_by_role("button",name="个人菜单").wait_for()
         assert p.get_by_role("button",name="个人菜单").bounding_box()["x"]==12
     p.get_by_role("button",name="正在关注").click()
@@ -125,7 +129,7 @@ with sync_playwright() as pw:
     p.reload()
     p.locator('[data-tour="admin-entry"]').click()
     p.get_by_text("内容分布",exact=True).wait_for()
-    for restricted in ("数据库", "归档查看", "用户管理", "站点配置"):
+    for restricted in ("数据库", "归档查看", "账号与全站权限", "站点配置"):
         assert not p.get_by_text(restricted, exact=True).count()
     p.locator('[data-tour="review-entry"]').click()
     p.get_by_text("练习帖子").wait_for()

@@ -48,23 +48,34 @@ type E = { Bindings: CloudflareEnv; Variables: AppContextVars };
 import { readScope } from "../db/readScope";
 const recommendRoutes = new Hono<E>();
 
+import { enrichPosts } from "../db/enrichment";
+import type { PostInfo } from "../db/post";
 recommendRoutes.get("/trending",async c=>{
-  const scope=readScope(c.get("user"),false);
+  const viewer=c.get("user"), scope=readScope(viewer,false);
+  const q=(c.req.query("q")||"").trim().slice(0,100);
+  const mode=c.req.query("mode")||"hot",hot=mode==="hot";
+  const offset=Math.max(0,Number.parseInt(c.req.query("offset")||"0")||0);
   const rows=await c.env.DB.prepare(`WITH latest AS (
-    SELECT id,title,substr(content,1,120) preview,createdAt FROM post WHERE ${scope.sql}
+    SELECT id,createdAt FROM post WHERE ${scope.sql}
     AND parentId IS NULL AND isDeleted=0 AND isArchived=0 AND visibility='public'
-    AND createdAt>=? AND id NOT IN (SELECT postId FROM ly_announcement)
-    AND id NOT IN (SELECT postId FROM ly_distribution WHERE direction=-1 AND expires>unixepoch())
-    ORDER BY createdAt DESC LIMIT 150
-  ), counts AS MATERIALIZED (
-    SELECT latest.*, (SELECT count(*) FROM likes WHERE targetId=latest.id AND targetType='post') likes,
-      (SELECT count(*) FROM post WHERE parentId=latest.id AND isDeleted=0 AND isArchived=0 AND visibility='public') replies
-    FROM latest
-  ) SELECT * FROM counts WHERE likes+replies>0
-    ORDER BY (likes+2*replies)/(1.0+max(0,julianday('now')-julianday(createdAt))) DESC,createdAt DESC LIMIT 6`)
-    .bind(...scope.params,new Date(Date.now()-7*86400000).toISOString()).all();
+    AND (?='' OR instr(lower(coalesce(title,'')||' '||content),lower(?))>0)
+    ${mode==="media"?"AND instr(content,'![')>0":""}
+    ${hot?"AND createdAt>=? AND id NOT IN (SELECT postId FROM ly_announcement) AND id NOT IN (SELECT postId FROM ly_distribution WHERE direction=-1 AND expires>unixepoch())":""}
+    ORDER BY createdAt DESC,id LIMIT 150
+  ), ranked AS (
+    SELECT latest.*, ${hot?`((SELECT count(*) FROM likes WHERE targetId=latest.id AND targetType='post')+
+      2*(SELECT count(*) FROM post WHERE parentId=latest.id AND isDeleted=0 AND isArchived=0 AND visibility='public'))
+      /(1.0+max(0,julianday('now')-julianday(createdAt)))`:"0"} score FROM latest
+  )
+  SELECT p.id,p.isAgent,p.title,p.content,p.parentId,p.blockId,p.visibility,p.createdAt,p.updatedAt,p.isArchived,p.isPinned,
+    CASE WHEN p.authorVisible=1 THEN p.authorId END authorId,
+    EXISTS(SELECT 1 FROM ly_saved WHERE userId=? AND postId=p.id) saved
+    FROM ranked r JOIN post p ON p.id=r.id ORDER BY r.score DESC,r.createdAt DESC,p.id LIMIT 20 OFFSET ?`)
+    .bind(...scope.params,q,q,...(hot?[q?"":new Date(Date.now()-7*86400000).toISOString()]:[]),viewer?.id??null,offset)
+    .all<PostInfo & {saved:number}>();
+  const data=await enrichPosts(c.env.DB,rows.results.map(p=>({...p,isPinned:!!p.isPinned,saved:!!p.saved})),viewer);
   c.header("Cache-Control","private, no-store");
-  return c.json({success:true,data:rows.results});
+  return c.json({success:true,data});
 });
 
 // ------------------------------------------------------------

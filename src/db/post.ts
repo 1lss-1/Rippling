@@ -146,6 +146,7 @@ async function applyHotOperations(
 
 /** 过滤后的帖子对象（authorId 根据权限条件返回） */
 export interface PostInfo {
+  isAgent?: boolean;
   id: string;
   parentId: string | null;
   /** 仅当 authorVisible=1 或 currentUser 有权查看时存在 */
@@ -187,20 +188,12 @@ async function canAccessBlock(
 
   // 板块必须存在且未删除（删除后所有数据不可访问）
   const block = await db
-    .prepare("SELECT isDeleted FROM block WHERE id = ?")
+    .prepare("SELECT isDeleted FROM block WHERE id = ? AND isArchived=0")
     .bind(blockId)
     .first<{ isDeleted: number }>();
   if (!block || block.isDeleted) return false;
 
-  if (can(user, PERM_MANAGE_BLOCK)) return true;
-  if (!user) return false;
-
-  const member = await db
-    .prepare("SELECT id FROM block_member WHERE blockId = ? AND userId = ?")
-    .bind(blockId, user.id)
-    .first();
-
-  return !!member;
+  return true;
 }
 
 /**
@@ -226,7 +219,11 @@ async function canWriteBlockPost(
     .first<{ isDeleted: number; isLocked: number }>();
   if (!block || block.isDeleted) return false;
 
-  // manage_block 超级权限：绕过锁定和成员权限检查
+  // 公开讨论对非成员开放，社团主帖始终需要成员身份。
+  if(permBit===BLOCK_PERM_COMMENT)return true;
+  if(permBit===BLOCK_PERM_CREATE_POST)return !!await db.prepare(
+    "SELECT 1 FROM ly_membership WHERE blockId=? AND userId=?").bind(blockId,user.id).first();
+
   if (can(user, PERM_MANAGE_BLOCK)) return true;
 
   // 锁定板块禁止写操作
@@ -253,6 +250,7 @@ function filterPostFields(
     id: string;
     parentId: string | null;
     authorId: string;
+    isAgent?: number;
     authorVisible: number;
     title: string | null;
     content: string;
@@ -273,6 +271,7 @@ function filterPostFields(
 
   return {
     id: row.id,
+    isAgent: !!row.isAgent,
     parentId: row.parentId,
     authorId: showAuthor ? row.authorId : null,
     title: row.title,
@@ -342,7 +341,8 @@ export async function getPostById(
       id: string;
       parentId: string | null;
       authorId: string;
-      authorVisible: number;
+      isAgent?: number;
+    authorVisible: number;
       title: string | null;
       content: string;
       visibility: string;
@@ -356,6 +356,8 @@ export async function getPostById(
 
   // D1 中已软删除 → 直接返回 null（不走归档回退）
   if (row?.isDeleted) return null;
+  if (row?.parentId && row.isAgent && user && await db.prepare(
+    "SELECT 1 FROM ly_agent WHERE owner=? AND hideReplies=1").bind(user.id).first()) return null;
 
   // D1 中存在且未归档 → 正常路径
   if (row && !row.isArchived) {
@@ -409,6 +411,7 @@ export async function getPostById(
     id: string;
     parentId: string | null;
     authorId: string;
+    isAgent?: number;
     authorVisible: number;
     title: string | null;
     content: string;
@@ -446,14 +449,15 @@ export async function listPostsByParent(
 ): Promise<PostInfo[]> {
   const rows = await db
     .prepare(
-      "SELECT * FROM post WHERE parentId = ? AND isDeleted = 0 ORDER BY createdAt ASC LIMIT ? OFFSET ?"
+      "SELECT * FROM post WHERE parentId = ? AND (isAgent=0 OR NOT EXISTS(SELECT 1 FROM ly_agent WHERE owner=? AND hideReplies=1)) AND isDeleted = 0 ORDER BY createdAt ASC LIMIT ? OFFSET ?"
     )
-    .bind(parentId, limit, offset)
+    .bind(parentId, user?.id??null, limit, offset)
     .all<{
       id: string;
       parentId: string | null;
       authorId: string;
-      authorVisible: number;
+      isAgent?: number;
+    authorVisible: number;
       title: string | null;
       content: string;
       visibility: string;
@@ -498,7 +502,8 @@ export async function listUserPosts(
       id: string;
       parentId: string | null;
       authorId: string;
-      authorVisible: number;
+      isAgent?: number;
+    authorVisible: number;
       title: string | null;
       content: string;
       visibility: string;
@@ -537,14 +542,15 @@ export async function listUserComments(
 ): Promise<PostInfo[]> {
   const rows = await db
     .prepare(
-      "SELECT * FROM post WHERE authorId = ? AND parentId IS NOT NULL AND isDeleted = 0 ORDER BY createdAt DESC LIMIT ? OFFSET ?"
+      "SELECT * FROM post WHERE authorId = ? AND parentId IS NOT NULL AND (isAgent=0 OR NOT EXISTS(SELECT 1 FROM ly_agent WHERE owner=? AND hideReplies=1)) AND isDeleted = 0 ORDER BY createdAt DESC LIMIT ? OFFSET ?"
     )
-    .bind(userId, limit, offset)
+    .bind(userId, user?.id??null, limit, offset)
     .all<{
       id: string;
       parentId: string | null;
       authorId: string;
-      authorVisible: number;
+      isAgent?: number;
+    authorVisible: number;
       title: string | null;
       content: string;
       visibility: string;
@@ -594,7 +600,8 @@ export async function listBlockPosts(
       id: string;
       parentId: string | null;
       authorId: string;
-      authorVisible: number;
+      isAgent?: number;
+    authorVisible: number;
       title: string | null;
       content: string;
       visibility: string;
@@ -619,6 +626,7 @@ export async function listBlockPosts(
 
 /** 创建帖子/评论的数据参数 */
 export interface CreatePostData {
+  isAgent?: boolean;
   requestId?: string;
   visibleUserIds?: string[];
   parentId?: string | null;
@@ -676,8 +684,8 @@ export async function createPost(
 
   const insert = db
     .prepare(
-      `INSERT INTO post (id, parentId, authorId, authorVisible, title, content, visibility, blockId, createdAt, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO post (id, parentId, authorId, authorVisible, title, content, visibility, blockId, createdAt, updatedAt,isAgent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -689,7 +697,8 @@ export async function createPost(
       visibility,
       blockId,
       now,
-      now
+      now,
+      data.isAgent?1:0
     );
   const writes = [insert];
   if (data.requestId) {

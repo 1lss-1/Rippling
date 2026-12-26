@@ -42,7 +42,6 @@ const canEditDatabase = shallowRef(false);
 const TABS = [
   { key: "summary", label: "概览", needViewDb: false },
   { key: "notice", label: "首页公告", needViewDb: false },
-  { key: "students", label: "限时封禁", needViewDb: false },
   { key: "users", label: "用户管理", needViewDb: false },
   { key: "database", label: "数据库", needViewDb: true },
   { key: "archive", label: "归档查看", needViewDb: true },
@@ -52,7 +51,7 @@ type TabKey = (typeof TABS)[number]["key"];
 const activeTab = shallowRef<TabKey>("summary");
 
 const tabOptions = computed<TabOption[]>(() =>
-  TABS.filter((tab) => (!["students","notice"].includes(tab.key) || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value)).map((tab) => ({
+  TABS.filter((tab) => (tab.key!=="notice" || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value || canReview.value)).map((tab) => ({
     value: tab.key,
     label: tab.label,
   }))
@@ -67,8 +66,7 @@ function onTabChange(val: string): void {
 const PANELS: Record<TabKey, unknown> = {
   summary: AdminSummaryPanel,
   notice: Announcement,
-  students: Suspensions,
-  users: AdminUserPanel,
+  users: Suspensions,
   database: AdminDatabasePanel,
   archive: AdminArchivePanel,
 };
@@ -121,11 +119,7 @@ onMounted(async () => {
       <!-- 子面板（KeepAlive 缓存已加载数据） -->
       <div class="pb-10">
         <KeepAlive>
-          <component
-            :is="PANELS[activeTab]"
-            v-if="activeTab === 'users'"
-            :can-manage="canManageUsers"
-          />
+          <component :is="PANELS.users" v-if="activeTab==='users'" />
           <component
             :is="PANELS[activeTab]"
             v-else-if="activeTab === 'database'"
@@ -133,7 +127,7 @@ onMounted(async () => {
           />
           <component :is="PANELS[activeTab]" v-else :key="activeTab" />
         </KeepAlive>
-        <div v-if="canManageUsers && activeTab==='users'" class="p-4"><ClubGrant /></div>
+        <div v-if="canManageUsers && activeTab==='users'" class="p-4"><details><summary class="font-bold cursor-pointer mb-3">账号与全站权限</summary><AdminUserPanel :can-manage="true" /><ClubGrant /></details></div>
       </div>
     </template>
   </div>

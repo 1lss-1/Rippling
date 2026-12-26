@@ -31,6 +31,7 @@ import { computeNameColor, loadNameColors } from "../utils/userLevel";
 
 /** 搜索结果中的帖子 */
 export interface SearchPostResult {
+  isAgent?:boolean;
   id: string;
   parentId: string | null;
   authorId: string | null;
@@ -124,7 +125,7 @@ export async function searchPosts(
 
   const rows = await db
     .prepare(
-      `SELECT id, parentId, authorId, authorVisible, title, content, visibility, blockId, createdAt,
+      `SELECT id, isAgent, parentId, authorId, authorVisible, title, content, visibility, blockId, createdAt,
          CASE
            WHEN title = ? THEN 0
            WHEN title LIKE ? ESCAPE '\\' THEN 1
@@ -143,6 +144,7 @@ export async function searchPosts(
       id: string;
       parentId: string | null;
       authorId: string;
+      isAgent:number;
       authorVisible: number;
       title: string | null;
       content: string;
@@ -160,6 +162,7 @@ export async function searchPosts(
       id: row.id,
       parentId: row.parentId,
       // 匿名帖不返回真实作者 id（与推荐流的处理保持一致）
+      isAgent:!!row.isAgent,
       authorId: row.authorVisible === 1 || hasAnonView(user) ? row.authorId : null,
       title: row.title,
       content: row.content,
@@ -199,19 +202,20 @@ export async function searchComments(
 
   const rows = await db
     .prepare(
-      `SELECT c.id, c.parentId, c.authorId, c.authorVisible, c.content, c.blockId, c.createdAt
+      `SELECT c.id, c.isAgent, c.parentId, c.authorId, c.authorVisible, c.content, c.blockId, c.createdAt
        FROM post c
        WHERE c.content LIKE ? ESCAPE '\\'
-         AND c.parentId IS NOT NULL
+         AND c.parentId IS NOT NULL AND (c.isAgent=0 OR NOT EXISTS(SELECT 1 FROM ly_agent WHERE owner=? AND hideReplies=1))
          AND c.isDeleted = 0 AND c.isArchived = 0
        ORDER BY c.createdAt DESC
        LIMIT ?`
     )
-    .bind(likeContains, SCAN_LIMIT)
+    .bind(likeContains, user?.id??null, SCAN_LIMIT)
     .all<{
       id: string;
       parentId: string | null;
       authorId: string;
+      isAgent:number;
       authorVisible: number;
       content: string;
       blockId: string | null;
@@ -227,6 +231,7 @@ export async function searchComments(
     visible.push({
       id: row.id,
       parentId: row.parentId,
+      isAgent:!!row.isAgent,
       authorId: row.authorVisible === 1 || hasAnonView(user) ? row.authorId : null,
       // 评论没有标题
       title: null,

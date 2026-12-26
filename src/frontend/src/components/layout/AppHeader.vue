@@ -44,7 +44,8 @@ watch(profilePage, (active, _, cleanup) => {
   cleanup(() => window.removeEventListener("scroll", update));
 }, { immediate: true });
 
-const title = computed(() => (route.meta.title as string) ?? theme.siteName);
+import {settingsPage} from '../../utils/settings'
+const title = computed(() => (route.name==='settings'?settingsPage(route.hash)?.title:undefined) ?? (route.meta.title as string) ?? theme.siteName);
 
 /** 半透明毛玻璃顶栏背景：跟随主画布（Elk）或柔和画布（Memos） */
 const headerBgStyle = computed(() => ({
@@ -55,6 +56,7 @@ const headerBgStyle = computed(() => ({
 }));
 
 function goBack(): void {
+  if(route.name==="settings" && route.hash && !history.state?.back){void router.replace("/settings");return}
   if (isProfile.value) { if(history.state?.back==="/") router.back(); else void router.replace("/"); return; }
   if (["/review","/tickets","/cases"].includes(route.path)) {
     if (history.state?.back) router.back();

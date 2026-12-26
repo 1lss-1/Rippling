@@ -637,7 +637,7 @@ onMounted(load);
 </template>
 
 <style scoped>
-.post-body :deep(.markdown-body) { font-size:17px; line-height:1.52; }
+.post-body :deep(.markdown-body) { font-size:calc(var(--reading-size, 15px) + 2px); line-height:1.52; }
 .post-body :deep(img:not(button img)) {
   display: block;
   max-width: 100%;

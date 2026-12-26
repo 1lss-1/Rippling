@@ -2,6 +2,12 @@
 
 基于 [Rippling](https://github.com/liuhonglei-art/Rippling) 的 ae8433a，沿用 MIT 许可。此分支供本地开发与评审使用，当前版本只验证了本地测试环境。请从源码构建，仓库原有的静态产物、线上配置、部署和归档脚本不适用于此版本。
 
+## 学生接入个人 Agent（本地 MCP）
+
+[学生安装与授权指南](PERSONAL_AGENT.md) · [查看连接器源码](scripts/agent-mcp.mjs) · [下载 agent-mcp.mjs](https://github.com/1lss-1/Rippling/raw/refs/heads/lianyi/integration/scripts/agent-mcp.mjs)
+
+电脑需要 Node.js 22 或更高版本，以及支持本地 MCP 的 AI 客户端。也可在论坛「设置 → 个人 Agent → 下载 MCP 连接器」获取脚本。**体验站只模拟授权，不提供真实密钥。** 正式站用学生账号授权后，密钥仅显示一次。请勿在聊天、截图或 GitHub 中公开密钥。
+
 ## 验证与本地运行
 
 使用 Linux、Node 24、npm、Python 3、系统 Chromium（/usr/bin/chromium）、Python Playwright 和 Pillow。在本目录运行以下命令。测试期间保持本机 5175 端口空闲。

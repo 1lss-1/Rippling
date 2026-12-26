@@ -279,7 +279,7 @@ onMounted(() => {
       <UserCard @cover="profile.coverUrl=$event" :profile="profile" :is-self="isSelf" @follow-change="onFollowChange">
         <template v-if="isSelf" #actions>
           <RouterLink
-            to="/settings"
+            to="/settings#profile"
             class="gap-1.5 border border-strong hover:bg-hover"
           >
             <AppSvgIcon name="settings" :size="14" />

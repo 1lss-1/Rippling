@@ -6,6 +6,7 @@
   登录 / 注册 / 初始化 / 404 页不套主布局。
 -->
 <script setup lang="ts">
+import './stores/reading'
 import {onUnmounted} from 'vue'
 import {useSeason} from './stores/season'
 import './styles/season.css'

@@ -7,6 +7,7 @@
   - 打开对话即把对方发给我的未读消息标为已读；15 秒静默轮询新消息
 -->
 <script setup lang="ts">
+import {reading} from '../stores/reading'
 import VerifiedMark from "../components/user/VerifiedMark.vue";
 import PrivacyToggle from "../components/PrivacyToggle.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
@@ -175,7 +176,7 @@ async function handleSend(): Promise<void> {
 
 /** Enter 发送，Shift+Enter 换行（输入法组字期间不拦截） */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+  if (reading.enterSend && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     void handleSend();
   }
@@ -355,7 +356,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div class="mt-1.5 flex items-center justify-between text-[11px] text-ink-muted">
-          <span>Enter 发送，Shift+Enter 换行</span>
+          <span>{{reading.enterSend?'Enter 发送，Shift+Enter 换行':'Enter 换行，点击按钮发送'}}</span>
           <span class="tabular-nums">{{ draft.length }}/{{ CONTENT_MAX }}</span>
         </div>
       </form>

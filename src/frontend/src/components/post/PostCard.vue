@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {reading} from '../../stores/reading'
+const revealed=ref('')
 import ImageLightbox from "../common/ImageLightbox.vue";
 import FollowButton from "../user/FollowButton.vue";
 import { getFollowStatus } from "../../api/follow";
@@ -145,9 +147,12 @@ async function react(action: "like" | "save") {
       </div>
       <span v-if="post.isAgent" class="text-xs font-semibold text-primary">AI 助手</span>
       <h3 v-if="post.title && post.title !== preview" class="font-semibold">{{ post.title }}</h3>
-      <p v-if="hasText" class="whitespace-pre-wrap" :class="{'line-clamp-6': long}">{{ preview.slice(0, 500) }}</p>
+      <p :style="{fontSize:reading.size+'px'}" v-if="hasText" class="whitespace-pre-wrap" :class="{'line-clamp-6': long}">{{ preview.slice(0, 500) }}</p>
       <span v-if="long" class="text-primary">显示更多</span>
-      <PostImageStrip wide :urls="imageUrls" @open="openPhoto" />
+      <button v-if="imageUrls.length && reading.tapImages && revealed!==post.id" class="my-2 flex w-full items-center justify-center gap-2 rounded-xl border border-subtle py-4 text-sm text-ink-secondary" @click.stop="revealed=post.id">
+        <AppSvgIcon name="image" :size="18"/>点击加载 {{imageUrls.length}} 张图片
+      </button>
+      <PostImageStrip v-else wide :urls="imageUrls" @open="openPhoto" />
       <div class="post-actions">
         <button aria-label="查看回复" @click.stop="openDetail"><AppSvgIcon name="comment" :size="18" />{{ post.commentCount ? formatNumber(post.commentCount) : '' }}</button>
         <button aria-label="点赞" :aria-pressed="!!liked" :disabled="pending" @click.stop="react('like')">

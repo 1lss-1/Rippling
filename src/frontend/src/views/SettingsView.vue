@@ -7,7 +7,19 @@
 -->
 <script setup lang="ts">
 import CalendarPanel from '../components/season/CalendarPanel.vue'
-import AgentSettings from "../components/AgentSettings.vue";
+import {defineAsyncComponent,watch} from 'vue'
+import {useRoute} from 'vue-router'
+import {sections,settingsPage} from '../utils/settings'
+import {reading} from '../stores/reading'
+const AgentSettings=defineAsyncComponent(()=>import('../components/AgentSettings.vue'))
+const route=useRoute()
+const panel=computed(()=>settingsPage(route.hash)?.id)
+const term=ref('')
+const groups=computed(()=>{
+  const q=term.value.trim().toLowerCase()
+  const items=sections.filter(i=>(i.title+i.hint+i.keywords).toLowerCase().includes(q))
+  return [...new Set(items.map(i=>i.group))].map(title=>({title,items:items.filter(i=>i.group===title)}))
+})
 import { layoutEnabled, useFeedLayout } from "../composables/useFeedLayout";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useRouter } from "vue-router";
@@ -85,10 +97,7 @@ onMounted(async () => {
       mySignature.value = "";
     }
   }
-  await loadQuestionBox();
-  if (auth.isLoggedIn) {
-    void loadDevices();
-  }
+
 });
 
 // ============================================================
@@ -431,8 +440,8 @@ async function saveQuestionBox(next: Partial<QuestionBoxInfo>): Promise<void> {
 const ABOUT = {
   version: "0.1.0",
   license: "MIT License",
-  repo: "https://github.com/BearThomas/Rippling",
-  repoLabel: "BearThomas/Rippling",
+  repo: "https://github.com/1lss-1/Rippling/tree/lianyi/integration",
+  repoLabel: "1lss-1/Rippling",
 } as const;
 
 const { discovery, setLayout } = useFeedLayout();
@@ -443,10 +452,38 @@ function updateComposer(){
   catch { showToast("浏览器无法保存偏好","error"); }
 }
 const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.image ?? null);
+watch(panel,(next,prev)=>{
+  if(next==='privacy')void loadQuestionBox()
+  if(next==='security')void loadDevices()
+  if(prev==='security')pwdCurrent.value=pwdNew.value=pwdConfirm.value=''
+  expanded.value=false
+},{immediate:true})
 </script>
 
 <template>
   <div class="divide-y divide-[var(--border-subtle)] pb-10">
+    <div v-if="!panel" class="settings-home">
+      <label class="mx-4 my-3 flex items-center rounded-full bg-hover px-4 gap-3 text-ink-muted">
+        <AppSvgIcon name="search" :size="19"/>
+        <input v-model="term" type="search" aria-label="搜索设置" placeholder="搜索设置" class="min-w-0 flex-1 bg-transparent py-3 text-[16px] text-ink outline-none"/>
+      </label>
+      <section v-for="group in groups" :key="group.title" class="border-t border-subtle">
+        <h2 class="px-4 pt-4 pb-1 text-[13px] font-semibold text-ink-muted">{{group.title}}</h2>
+        <RouterLink v-for="item in group.items" :key="item.id" :to="'/settings#'+item.id" class="flex items-center gap-4 px-4 py-3 hover:bg-hover">
+          <span class="grid w-9 place-items-center">
+            <UserAvatar v-if="item.id==='profile'" :src="currentAvatar" :name="auth.username||'?'" size="md"/>
+            <AppSvgIcon v-else :name="item.icon" :size="23"/>
+          </span>
+          <span class="min-w-0 flex-1">
+            <strong class="block text-[16px] font-semibold">{{item.title}}</strong>
+            <span class="block text-[13px] text-ink-muted">{{item.hint}}</span>
+          </span>
+          <AppSvgIcon class="text-ink-muted" name="chevronRight" :size="18"/>
+        </RouterLink>
+      </section>
+      <p v-if="!groups.length" class="p-8 text-center text-ink-muted">没有匹配的设置，试试“字号”或“MCP”。</p>
+    </div>
+    <template v-if="panel==='appearance'">
     <!-- ===================== 外观与动效 ===================== -->
     <section class="px-4 py-5 sm:px-5">
       <div class="mb-3 flex items-center justify-between gap-2">
@@ -556,7 +593,18 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         </div>
       </template>
     </section>
-    <AgentSettings v-if="auth.isLoggedIn" />
+    </template>
+    <AgentSettings v-if="panel==='agent' && auth.isLoggedIn" />
+    <template v-if="panel==='reading'">
+      <section class="space-y-4 p-5">
+        <h2 class="font-bold">正文字号</h2>
+        <p class="rounded-2xl bg-hover p-4" :style="{fontSize:reading.size+'px'}">下课铃响了，操场上的晚霞刚好。要一起去拍照吗？</p>
+        <div class="flex gap-2" role="group" aria-label="正文字号">
+          <button v-for="(size,i) in [15,17,19]" :key="size" class="flex-1 rounded-full border py-2 text-sm" :aria-pressed="reading.size===size"
+            :class="reading.size===size?'bg-ink text-canvas':'border-subtle'" @click="reading.size=size">{{['标准','大','特大'][i]}}</button>
+        </div>
+        <p class="text-xs text-ink-muted">适用于单列帖子和详情正文。本页偏好保存在这台设备。</p>
+      </section>
     <section v-if="layoutEnabled" class="p-5">
       <h2 class="mb-3 text-lg font-bold">首页布局</h2>
       <div class="flex rounded-full bg-canvas-soft p-1" role="group" aria-label="首页布局">
@@ -568,12 +616,23 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         </button>
       </div>
     </section>
-    <label class="flex items-center justify-between p-5 text-sm">
-      发帖时使用弹窗<input type="checkbox" v-model="modalComposer" @change="updateComposer" />
-    </label>
+      <div class="flex items-center justify-between p-5 gap-3 text-sm">
+        <label for="tap-images">单列帖子图片点按加载<small class="block mt-1 text-ink-muted">节省流量，双列和帖子详情仍显示图片。</small></label>
+        <AppSwitch id="tap-images" :model-value="reading.tapImages" @update:model-value="reading.tapImages=$event"/>
+      </div>
+      <div class="flex items-center justify-between p-5 text-sm">
+        <label for="modal-editor">发帖时使用弹窗</label>
+        <AppSwitch id="modal-editor" :model-value="modalComposer" @update:model-value="modalComposer=$event;updateComposer()"/>
+      </div>
+      <div class="flex items-center justify-between p-5 text-sm">
+        <label for="enter-send">私信按回车发送<small class="block mt-1 text-ink-muted">关闭后按回车换行，点发送按钮发出。</small></label>
+        <AppSwitch id="enter-send" :model-value="reading.enterSend" @update:model-value="reading.enterSend=$event"/>
+      </div>
+    </template>
+    <template v-if="panel==='profile'">
     <!-- ===================== 账号设置 ===================== -->
     <section class="px-4 py-5 sm:px-5">
-      <h2 class="mb-2 text-sm font-semibold text-ink">账号设置</h2>
+      <h2 class="mb-2 text-sm font-semibold text-ink">公开资料</h2>
 
       <div class="divide-y divide-[var(--border-subtle)]">
         <!-- 修改用户名 -->
@@ -646,6 +705,12 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
           </span>
         </button>
 
+      </div>
+    </section>
+    </template>
+    <template v-if="panel==='security'">
+      <section class="px-4 py-3 sm:px-5">
+        <div class="divide-y divide-[var(--border-subtle)]">
         <!-- 登录设备管理 -->
         <button
           v-if="auth.isLoggedIn"
@@ -731,6 +796,8 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
 
 
 
+    </template>
+    <template v-if="panel==='privacy'">
     <!-- ===================== 提问箱设置 ===================== -->
     <section class="px-4 py-5 sm:px-5">
       <h2 class="mb-3 text-sm font-semibold text-ink">提问箱设置</h2>
@@ -767,10 +834,13 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
       <p v-else class="text-sm text-ink-muted">加载中…</p>
     </section>
 
+    </template>
+    <template v-if="panel==='about'">
     <!-- ===================== 关于 ===================== -->
     <section class="px-4 py-5 text-sm sm:px-5">
       <h2 class="mb-3 text-sm font-semibold text-ink">关于</h2>
       <div class="space-y-2 text-ink-secondary">
+        <RouterLink class="block font-semibold text-primary" to="/tickets">反馈中心 →</RouterLink>
         <p>{{ theme.siteName }} · 校园论坛</p>
         <p class="tabular-nums text-xs text-ink-muted">
           版本 {{ ABOUT.version }} · {{ ABOUT.license }}
@@ -796,6 +866,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         </div>
       </div>
     </section>
+    </template>
   </div>
 
   <!-- 修改用户名弹窗（AppDialog） -->

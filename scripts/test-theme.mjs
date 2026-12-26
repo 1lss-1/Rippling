@@ -237,7 +237,7 @@ async function main() {
     await goto("/");
     // 清掉本地主题，但把引导标记成已看过 —— 否则引导的遮罩会盖在截图上（看不清颜色）
     await evaluate(`localStorage.clear(); localStorage.setItem('rippling.onboarding.v1', 'done');`);
-    await goto("/settings");
+    await goto("/settings#appearance");
 
     const t1 = await themeNow();
     check(
@@ -266,7 +266,7 @@ async function main() {
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `document.addEventListener('DOMContentLoaded', () => { window.__earlyTheme = document.documentElement.getAttribute('data-theme'); window.__earlyPrimary = getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim(); });`,
     });
-    await goto("/settings");
+    await goto("/settings#appearance");
     const t3 = await themeNow();
     const early = await evaluate("({ theme: window.__earlyTheme, primary: window.__earlyPrimary })");
     check("刷新后仍然是自己的主题", t3.attr === "dark" && t3.source === "local", `实际 ${t3.attr}/${t3.source}`);
@@ -281,7 +281,7 @@ async function main() {
     const put = await api("/api/admin/config", { method: "PUT", body: JSON.stringify(siteAfter) });
     check("管理员改全站主题（HTTP 200）", put.status === 200, `HTTP ${put.status} ${put.text.slice(0, 120)}`);
 
-    await goto("/settings");
+    await goto("/settings#appearance");
     const t4 = await themeNow();
     check(
       "全站换成自定义浅色后，自定义用户仍然是深色",
@@ -333,7 +333,7 @@ async function main() {
 
     // ---------- 7. 坏掉的本地主题要被丢掉 ----------
     await evaluate(`localStorage.setItem('rippling.theme.v1', JSON.stringify({ preset: 'dark' }))`);
-    await goto("/settings");
+    await goto("/settings#appearance");
     const t7 = await themeNow();
     check(
       "半份主题（缺颜色）不回落到坏数据，而是丢掉并跟随全站",

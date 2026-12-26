@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useStaff} from "../../composables/useStaff";
+const staff=useStaff();
 import {
   DialogRoot,
   DialogTrigger,
@@ -54,7 +56,7 @@ watch(
               ['我的关注', '/user/' + auth.userId + '/following', 'users'],
               ['我的粉丝', '/user/' + auth.userId + '/followers', 'heart'],
               ['我的收藏', '/saved', 'bookmark'],
-              ['反馈中心', '/tickets', 'file'],
+              ...(staff===undefined?[]:staff?[['管理工作台','/admin','shield']]:[['反馈中心','/tickets','file']]),
               ['校园应用', '/apps', 'blocks'],
               ['设置', '/settings', 'settings'],
             ]"

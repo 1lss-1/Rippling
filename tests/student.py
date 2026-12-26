@@ -128,17 +128,19 @@ with sync_playwright() as pw:
     review=True
     p.reload()
     p.locator('[data-tour="admin-entry"]').click()
-    p.get_by_text("内容分布",exact=True).wait_for()
+    p.get_by_text("待处理举报与申诉",exact=True).wait_for()
     for restricted in ("数据库", "归档查看", "账号与全站权限", "站点配置"):
         assert not p.get_by_text(restricted, exact=True).count()
     p.locator('[data-tour="review-entry"]').click()
     p.get_by_text("练习帖子").wait_for()
     p.get_by_role("button",name="按推荐接单").click()
     p.get_by_role("button",name="返回自选列表").click()
+    p.get_by_role("tab",name="统计").click()
+    p.get_by_text("内容分布",exact=True).wait_for()
     p.locator("summary").first.click()
     assert p.locator('details button').count()==6
     p.get_by_role("button",name="返回",exact=True).first.click()
-    p.wait_for_url("**/admin")
+    p.wait_for_url("**/profile")
     for width in (320,390,1366):
         p.set_viewport_size(dict(width=width,height=800))
         p.goto(origin+"/maintenance")

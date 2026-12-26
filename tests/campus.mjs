@@ -172,6 +172,10 @@ assert.equal(await getPostById(DB, one, actors.author), null);
 assert.ok(
   !JSON.stringify(await call("reader", "cases")).includes("仅内部材料"),
 );
+assert.equal((await call("reader","cases?scope=reports"))[0].detail,"仅内部材料");
+assert.equal((await call("author","cases?scope=reports")).length,0);
+assert.equal((await call("author","cases?scope=appeals"))[0].mine,1);
+assert.equal((await call("reader","cases?scope=appeals")).length,0);
 await decide("reader", id, "removed", "appeal", 409);
 await decide("author", id, "removed", "appeal");
 await decide("a", id, "appeal", "restore");
@@ -381,6 +385,14 @@ console.log(
 );
 
 const feedback = await call("reader", "ticket", {type:"feedback", title:"意见反馈", content:"字体建议"});
+const reportedTicket=await call("reader","ticket",{type:"report",targetType:"confession",targetId:"example",title:"举报",content:"test"});
+for(const [actor,url] of [["reader","ticket/my"],["a","ticket/list"]]){
+ const reports=await call(actor,url+"?section=reports");
+ const feedbackItems=await call(actor,url+"?section=feedback");
+ assert.ok(reports.some(t=>t.id===reportedTicket.id)&&reports.every(t=>t.type==="report"));
+ assert.ok(feedbackItems.some(t=>t.id===feedback.id)&&feedbackItems.every(t=>t.type!=="report"));
+}
+assert.equal((await call("author","ticket/my?section=reports")).length,0);
 const reply = {id: feedback.id, action:"reply", reason:"收到，已调整字号"};
 await call("a", "ticket/handle", {...reply, reason:"  "}, 400);
 await call("a", "ticket/handle", {...reply, action:"approve"}, 400);
@@ -392,6 +404,11 @@ assert.equal(own.result, reply.reason);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_log WHERE targetId=? AND detail LIKE '%字号%'").get(feedback.id).n,0);
 console.log("PASS feedback, reply, closed-state guard, log privacy, feed channels");
 
+await call("reader","workload",null,403);
+const counters=await call("a","workload");
+assert.equal(counters.posts,(await call("a","cases?queue=1")).length);
+assert.equal(counters.other,(await call("a","ticket/list?section=reports&status=open")).length);
+assert.equal(counters.tickets,(await call("a","ticket/list?section=feedback&status=open")).length);
 await call("reader","log/list",null,403);
 await call("a","log/list");
 for(let i=0;i<6;i++) assert.ok(await reserveUpload(DB,"reader",false));

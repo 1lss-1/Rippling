@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
+import CampusView from "./CampusView.vue";
 import FeedbackNav from "../components/FeedbackNav.vue";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -18,7 +19,10 @@ const PAGE_SIZE = 20;
 const route = useRoute();
 const ready = ref(false);
 const canViewAll = ref(false);
-const queue = computed(() => canViewAll.value && ["open","all"].includes(String(route.query.queue)));
+const emit=defineEmits(["refresh"]);
+const props=defineProps<{staff?:boolean;reports?:boolean}>();
+const queue=computed(()=>props.staff && canViewAll.value);
+const section=computed(()=>props.reports?"reports":"feedback");
 let version = 0;
 
 const loading = shallowRef(true);
@@ -27,12 +31,10 @@ const error = shallowRef(false);
 const tickets = ref<TicketInfo[]>([]);
 const hasMore = shallowRef(true);
 
-const emptyText = computed(() => queue.value ? "暂无工单" : "你还没有提交过反馈");
-function fetchPage(offset: number) {
-  return queue.value ? listTickets({
-    status: route.query.queue === "open" ? "open" : undefined,
-    limit: PAGE_SIZE, offset,
-  }) : getMyTickets(PAGE_SIZE, offset);
+const emptyText=computed(()=>queue.value?(route.query.queue==="all"?"暂无记录":"已处理完所有待办"):props.reports?"还没有其他举报":"你还没有提交过反馈");
+function fetchPage(offset:number){
+  return queue.value ? listTickets({section:section.value,status:route.query.queue==="all"?undefined:"open",limit:PAGE_SIZE,offset})
+    :getMyTickets(PAGE_SIZE,offset,section.value);
 }
 
 async function load(): Promise<void> {
@@ -79,12 +81,13 @@ onMounted(async () => {
 
 <template>
   <div>
-    <FeedbackNav />
+    <FeedbackNav v-if="!staff && !reports" />
     <div v-if="queue" class="flex gap-5 border-b border-subtle px-4 py-3 text-sm">
       <RouterLink replace v-for="[key,label] in [['open','待处理'],['all','全部记录']]" :key="key"
-        :to="{query:{queue:key}}" :class="route.query.queue === key ? 'font-bold text-primary' : 'text-ink-muted'">{{ label }}</RouterLink>
+        :to="{query:{...route.query,queue:key}}" :class="(route.query.queue||'open') === key ? 'font-bold text-primary' : 'text-ink-muted'">{{ label }}</RouterLink>
+      <button class="ml-auto text-primary" :disabled="loading" @click="load();emit('refresh')">刷新</button>
     </div>
-    <section v-else-if="ready" class="border-b border-subtle p-4">
+    <section v-else-if="ready && !staff && !reports" class="border-b border-subtle p-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold">反馈与申请</h2>
         <RouterLink class="btn-primary text-sm" to="/ticket/create?type=feedback">写反馈</RouterLink>
@@ -94,7 +97,7 @@ onMounted(async () => {
         <RouterLink to="/ticket/create?type=permission_request">申请权限</RouterLink>
         <RouterLink to="/ticket/create?type=block_create">申请创建社区</RouterLink>
       </div>
-      <p class="text-sm text-ink-muted">举报请打开原内容的「更多」菜单。帖子和评论的处理进度可在「内容举报」查看。</p>
+      <p class="text-sm text-ink-muted">举报请打开原内容的「更多」菜单。帖子和评论的处理进度可在「我的举报」查看。</p>
     </section>
     <FeedSkeleton v-if="loading" variant="elk" :count="5" />
     <div v-else-if="error" class="px-4 py-6">
@@ -129,7 +132,8 @@ onMounted(async () => {
                 </time>
               </div>
               <p class="mt-1.5 truncate text-[15px] font-medium text-ink">
-                {{ ticket.title }}
+                <span>{{ ticket.title }}</span>
+                <span v-if="ticket.content" class="mt-1 block truncate text-sm font-normal text-ink-secondary">{{ ticket.content }}</span>
               </p>
             </div>
             <AppSvgIcon
@@ -156,5 +160,6 @@ onMounted(async () => {
     <div v-else class="px-4 py-6">
       <EmptyState :text="emptyText" icon="file" />
     </div>
+    <CampusView v-if="!staff && !reports" appeals />
   </div>
 </template>

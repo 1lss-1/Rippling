@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useStaff} from "../composables/useStaff";
+const staff=useStaff();
 import AppSvgIcon from "../components/layout/AppSvgIcon.vue";
 const groups = [
   { title: "校园交流", links: [
@@ -18,11 +20,14 @@ const groups = [
   <div data-tour="apps-list" class="campus-services pb-16">
     <section v-for="group in groups" :key="group.title">
       <h2 class="px-4 pb-2 pt-5 text-xl font-bold">{{ group.title }}</h2>
-      <RouterLink v-for="[name,icon,to,note] in group.links" :key="to" :to="to"
+      <RouterLink v-for="[name,icon,to,note] in group.links.filter(link=>link[2]!=='/tickets'||staff===false)" :key="to" :to="to"
         class="flex min-h-14 items-center gap-4 border-b border-subtle px-4 py-3 hover:bg-hover pressable">
         <AppSvgIcon :name="icon" :size="23" />
         <span class="flex-1">{{ name }}<small v-if="note" class="block text-sm text-ink-muted">{{ note }}</small></span>
         <AppSvgIcon name="chevronRight" :size="18" class="text-ink-muted" />
+      </RouterLink>
+      <RouterLink v-if="staff && group.title==='校园服务'" to="/admin" class="flex items-center gap-4 px-4 py-4 font-semibold hover:bg-hover">
+        <AppSvgIcon name="shield" :size="23"/>管理工作台
       </RouterLink>
     </section>
   </div>

@@ -162,8 +162,8 @@ export async function buildTourSteps(): Promise<TourStep[]> {
         {id:"usage",route:"/maintenance",target:'[data-tour="usage"]',title:"用量周报",body:"切换上传张数和字节数，选择某周查看记录。"},
         {id:"backup",route:"/maintenance",target:'[data-tour="backup"]',title:"备份与恢复",body:"确认数据库、图片和代码恢复点。未核实的状态不视为备份成功。"}
       ]:me.review?[
-        {id:"case-filter",route:"/review",target:'[data-tour="case-filter"]',title:"自选案件",body:"按类别选择案件，隐私风险优先。初审保留即可结案。复审需要另一位管理员。"},
-        {id:"choose-case",route:"/review",target:'[data-tour="choose-case"]',title:"推荐接单",body:"先核对原帖和举报材料。可直接选用常用判定语，或点击「添加常用判定语」保存自己的模板。"}
+        {id:"case-filter",route:"/admin",target:'[data-tour="case-filter"]',title:"自选案件",body:"按类别选择案件，隐私风险优先。初审保留即可结案。复审需要另一位管理员。"},
+        {id:"choose-case",route:"/admin",target:'[data-tour="choose-case"]',title:"推荐接单",body:"先核对原帖和举报材料。可直接选用常用判定语，或点击「添加常用判定语」保存自己的模板。"}
       ]:[{id:"club-terms",route:"/clubs",title:"社团任期",body:"点开社团的「管理社区」，在「资料」上传图标、编辑介绍，在「申请」全选并批准加入。"}];
       steps.splice(layoutEnabled?2:1,0,{
         id:"my-home",route:"/",target:innerWidth<768?'[data-tour="my-home"]':'[data-tour="desktop-home"]',
@@ -175,7 +175,7 @@ export async function buildTourSteps(): Promise<TourStep[]> {
         body:me.maintenance?"管理站点与社团任期。":me.review?"保留可以直接结案，建议撤下需交另一人复审。":"仅在任职社团内补充有来源的批注，不能投删帖票。"
       },...(me.review?[
         {id:"limits",route:"/admin",target:'[data-tour="admin-tabs"]',title:"限时封禁",body:"核对昵称和用户 ID，选择时长并说明原因。学生仍可申诉。到期自动解封，也可以提前解除。"},
-        {id:"notices",route:"/admin",target:'[data-tour="admin-tabs"]',title:"首页公告",body:"打开「首页公告」，核对标题和正文后发布。新公告会替换首条，旧公告保留为普通帖子。"},
+        {id:"notices",route:"/admin",target:'[data-tour="admin-tabs"]',title:"首页公告",body:"打开「首页公告」，核对标题、正文与配图后发布。新公告会替换首条，旧公告保留为普通帖子。"},
         {id:"feedback",route:"/admin",target:'[data-tour="feedback-entry"]',title:"处理反馈",body:"在待处理列表查看工单和附件。回复前核对申请内容，不要公开个人信息。"}
       ]:[]),...path);
       if(me.maintenance)steps.push({id:"distribution",title:"推荐管理",body:"打开公开帖详情，展开「推荐管理」。填写原因后可推流、限流或提前恢复正常。"});

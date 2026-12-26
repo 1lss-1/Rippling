@@ -97,8 +97,7 @@ const routes: RouteRecordRaw[] = [
         meta:{title:"维护中心",requiresAuth:true,showBack:true},
       },
       {
-        path: "review", name:"review", component:()=>import("../views/CampusView.vue"),
-        meta:{title:"反馈中心",requiresAuth:true,showBack:true},
+        path: "review", redirect:"/admin?tab=reports",
       },
       {
         path:"cases", name:"cases", component:()=>import("../views/CampusView.vue"),
@@ -202,7 +201,7 @@ const routes: RouteRecordRaw[] = [
         path: "admin",
         name: "admin",
         component: AdminView,
-        meta: { title: "管理面板", showBack: true, requiresAuth: true },
+        meta: { title: "管理工作台", showBack: true, requiresAuth: true },
       },
       {
         path: "timeline",
@@ -279,7 +278,7 @@ const routes: RouteRecordRaw[] = [
         },
         name: "admin-log",
         component: AdminLogView,
-        meta: { title: "管理日志", showBack: true },
+        meta: { title: "操作记录", showBack: true },
       },
       {
         path: "question-box/:userId",
@@ -350,6 +349,13 @@ router.beforeEach(async (to) => {
   // 单页的登录要求（/settings、/admin 这类，比墙更严）
   if (to.meta.requiresAuth && auth.loaded && !auth.isLoggedIn) {
     return { path: "/login", query: { redirect: to.fullPath } };
+  }
+  if(to.name==="cases" || to.name==="ticket-list"){
+    const {getMyPermissions}=await import("../utils/myPermissions");
+    const {hasPermission,PERM_ACCESS_ADMIN_PANEL}=await import("../utils/permission");
+    if(hasPermission(await getMyPermissions(),PERM_ACCESS_ADMIN_PANEL)){
+      return {path:"/admin",query:{tab:to.name==="cases"?"reports":"tickets",queue:to.query.queue==="all"?"all":undefined}};
+    }
   }
   return true;
 });

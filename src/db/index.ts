@@ -132,6 +132,7 @@ export {
 // 工单
 export {
   createTicket,
+  ticketInbox,
   listTickets,
   listTicketsByType,
   getMyTickets,

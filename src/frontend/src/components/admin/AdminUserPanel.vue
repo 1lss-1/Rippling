@@ -185,7 +185,7 @@ async function executeAction(
     },
     reset: {
       title: `重置「${user.username}」的违规次数？`,
-      description: "违规计数将归零，操作会记入公开管理日志。",
+      description: "违规计数将归零，操作会记入操作记录。",
       confirmText: "确认重置",
       variant: "default" as const,
     },

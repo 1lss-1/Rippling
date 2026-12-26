@@ -260,6 +260,7 @@ async function handleSubmit(): Promise<void> {
       targetId,
       extraData: screenshot.value ? {...extraData, screenshot:screenshot.value} : extraData,
     });
+    if(ticketType.value==="report"){showToast("举报已提交","success");void router.replace("/cases?group=other");return}
     showToast("已提交，可在反馈中心查看进度", "success");
     if (history.state?.back==="/tickets") router.back(); else void router.replace({ name: "ticket-list" });
   } catch {

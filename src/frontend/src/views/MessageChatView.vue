@@ -242,6 +242,9 @@ onBeforeUnmount(() => {
         class="sticky top-[52px] z-20 flex items-center gap-3 border-b border-subtle px-4 py-2.5 backdrop-blur-md sm:px-5"
         style="background-color: color-mix(in srgb, var(--bg-canvas) 88%, transparent)"
       >
+        <RouterLink :to="{name:'messages'}" class="flex shrink-0 items-center gap-1 border-r border-subtle pr-3 py-2 text-xs font-semibold text-primary">
+          <AppSvgIcon name="back" :size="15"/>全部私信
+        </RouterLink>
         <RouterLink
           :to="{ name: 'user-profile', params: { id: peer.id } }"
           class="flex min-w-0 flex-1 items-center gap-2.5 hover:opacity-90"
@@ -265,12 +268,6 @@ onBeforeUnmount(() => {
             </span>
             <span class="mt-0.5 block text-[11px] text-ink-muted">查看主页</span>
           </span>
-        </RouterLink>
-        <RouterLink
-          :to="{ name: 'messages' }"
-          class="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-primary hover:bg-accent-soft pressable"
-        >
-          全部私信
         </RouterLink>
         <PrivacyToggle :key="peerId" :peer="peerId" @change="blocked=$event" />
       </header>
@@ -311,11 +308,11 @@ onBeforeUnmount(() => {
               <time :datetime="message.createdAt" class="tabular-nums">
                 {{ formatDateTime(message.createdAt) }}
               </time>
-              <span aria-hidden="true">·</span>
-              <button
+              <span v-if="!isMine(message)" aria-hidden="true">·</span>
+              <button v-if="!isMine(message)"
                 type="button"
                 class="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[11px] text-ink-muted hover:bg-hover hover:text-danger pressable"
-                :aria-label="`举报这条私信（${message.id}）`"
+                :aria-label="`举报这条私信`"
                 title="举报这条私信"
                 @click="reportMessage(message.id)"
               >

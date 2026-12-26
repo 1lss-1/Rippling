@@ -30,6 +30,7 @@ import {
   createTicket,
   getMyTickets,
   getMyVerificationTicket,
+  ticketInbox,
   listTickets,
   listTicketsByType,
   getTicketById,
@@ -592,7 +593,10 @@ ticketRoutes.get("/my", async (c) => {
   const limit = Math.min(parseInt(c.req.query("limit") ?? "20", 10), 100);
   const offset = parseInt(c.req.query("offset") ?? "0", 10);
 
-  const tickets = await getMyTickets(c.env.DB, user.id, limit, offset);
+  const section=c.req.query("section");
+  const tickets = section==="reports"||section==="feedback"
+    ?await ticketInbox(c.env.DB,user,false,section==="reports",null,limit,offset)
+    :await getMyTickets(c.env.DB, user.id, limit, offset);
 
   return c.json({ success: true, data: tickets });
 });
@@ -652,7 +656,10 @@ ticketRoutes.get("/list", async (c) => {
   const limit = Math.min(parseInt(c.req.query("limit") ?? "20", 10), 100);
   const offset = parseInt(c.req.query("offset") ?? "0", 10);
 
-  const tickets = type
+  const section=c.req.query("section");
+  const tickets = section==="reports"||section==="feedback"
+    ?await ticketInbox(c.env.DB,user,true,section==="reports",status,limit,offset)
+    :type
     ? await listTicketsByType(c.env.DB, type, status, limit, offset)
     : await listTickets(c.env.DB, user as CurrentUser, status, limit, offset);
 

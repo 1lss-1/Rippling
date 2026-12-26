@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { apiGet } from "../api/client";
 const me = ref<{
   clubs: { id: string; name: string }[];
+  admin:boolean;
   review: boolean;
   maintenance: boolean;
 }>();
@@ -18,7 +19,7 @@ onMounted(async () => {
   <div class="profile-links flex flex-col border-y border-subtle px-4">
     <RouterLink to="/saved">我的收藏</RouterLink>
     <RouterLink to="/timeline">校园档案</RouterLink>
-    <RouterLink to="/tickets">反馈中心</RouterLink>
+    <RouterLink v-if="me && !me.admin && !me.review && !me.maintenance" to="/tickets">反馈中心</RouterLink>
     <RouterLink to="/clubs">社团认证与创建社区</RouterLink>
     <RouterLink
       data-tour="club-entry"

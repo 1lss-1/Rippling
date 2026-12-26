@@ -25,8 +25,8 @@ export function createTicket(input: CreateTicketInput): Promise<{ id: string }> 
 }
 
 /** 我的工单列表 */
-export function getMyTickets(limit = 50, offset = 0): Promise<TicketInfo[]> {
-  return apiGet<TicketInfo[]>("/api/ticket/my", { params: { limit, offset } });
+export function getMyTickets(limit = 50, offset = 0, section?:string): Promise<TicketInfo[]> {
+  return apiGet<TicketInfo[]>("/api/ticket/my", { params: { limit, offset,section } });
 }
 
 /** 我的认证工单状态（用于"申请认证"入口智能跳转） */
@@ -42,6 +42,7 @@ export function getMyVerification(): Promise<MyVerificationStatus> {
 
 /** 工单列表（view_ticket 权限，可按类型/状态筛选） */
 export function listTickets(params: {
+  section?:string;
   type?: string;
   status?: string;
   limit?: number;

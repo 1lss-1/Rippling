@@ -301,3 +301,13 @@ export async function updateTicketStatus(
     .run();
   return update.meta.changes === 1;
 }
+
+// Separate reports before pagination. Staff cannot handle their own tickets.
+export async function ticketInbox(db:D1Database,user:CurrentUser,staff:boolean,reports:boolean,status:string|null,limit:number,offset:number) {
+  if(staff && !can(user,PERM_VIEW_TICKET))return [];
+  const rows=await db.prepare(`SELECT * FROM ticket
+    WHERE submittedBy ${staff?"<>":"="} ? AND type ${reports?"=":"<>"} 'report'
+    AND (? IS NULL OR status=?) ORDER BY createdAt ${staff&&status==="open"?"ASC":"DESC"}, id LIMIT ? OFFSET ?`)
+    .bind(user.id,status,status,Math.max(1,Math.min(limit||20,100)),Math.max(offset||0,0)).all<TicketRow>();
+  return rows.results;
+}

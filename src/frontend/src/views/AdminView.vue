@@ -1,12 +1,8 @@
-<!--
-  管理面板页（克制工具页：下划线 AppTabs + KeepAlive 子面板）
-
-  - 进入时校验 access_admin_panel 权限，无权限 Toast 提示并跳回首页
-  - 保留 data-tour="admin-tabs" 与 KeepAlive 子面板缓存
--->
 <script setup lang="ts">
 import { computed, onMounted, shallowRef } from "vue";
-import { useRouter } from "vue-router";
+import CampusView from "./CampusView.vue";
+import TicketListView from "./TicketListView.vue";
+import { useRoute,useRouter } from "vue-router";
 import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import AdminSummaryPanel from "../components/admin/AdminSummaryPanel.vue";
@@ -20,7 +16,7 @@ import AdminDatabasePanel from "../components/admin/AdminDatabasePanel.vue";
 import AdminArchivePanel from "../components/admin/AdminArchivePanel.vue";
 import { getMyPermissions } from "../utils/myPermissions";
 import {
-  hasPermission, PERM_VIEW_ADMIN_LOG,
+  hasPermission, PERM_VIEW_ADMIN_LOG, PERM_VIEW_TICKET,
   PERM_ACCESS_ADMIN_PANEL, PERM_DELETE_OTHERS_POST,
   PERM_EDIT_OTHERS_PERMISSION,
   PERM_VIEW_DATABASE,
@@ -28,6 +24,18 @@ import {
 } from "../utils/permission";
 import { showToast } from "../utils/toast";
 
+import {apiGet} from "../api/client";
+const workload=shallowRef<{posts:number;other:number;tickets:number}>();
+let request=0;
+async function refresh(){
+  const current=++request;
+  try{
+    const result=await apiGet<{posts:number;other:number;tickets:number}>("/api/campus/workload",{silentError:true});
+    if(current===request && Number.isInteger(result?.posts))workload.value=result;
+  }catch{if(current===request)workload.value=undefined}
+}
+const route=useRoute();
+const canTicket=shallowRef(false);
 const canReview = shallowRef(false);
 const canViewLog = shallowRef(false);
 const router = useRouter();
@@ -40,30 +48,36 @@ const canViewDatabase = shallowRef(false);
 const canEditDatabase = shallowRef(false);
 
 const TABS = [
-  { key: "summary", label: "概览", needViewDb: false },
+  { key: "reports", label: "举报处理", needViewDb:false },
+  { key: "tickets", label: "工单处理", needViewDb:false },
   { key: "notice", label: "首页公告", needViewDb: false },
   { key: "users", label: "用户管理", needViewDb: false },
+  { key: "summary", label: "统计", needViewDb:false },
   { key: "database", label: "数据库", needViewDb: true },
   { key: "archive", label: "归档查看", needViewDb: true },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
-const activeTab = shallowRef<TabKey>("summary");
+
 
 const tabOptions = computed<TabOption[]>(() =>
-  TABS.filter((tab) => (tab.key!=="notice" || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value || canReview.value)).map((tab) => ({
+  TABS.filter((tab) => (tab.key!=="reports"||canReview.value) && (tab.key!=="tickets"||canTicket.value) && (tab.key!=="notice" || canReview.value) && (!tab.needViewDb || canViewDatabase.value) && (tab.key !== "users" || canManageUsers.value || canReview.value)).map((tab) => ({
     value: tab.key,
     label: tab.label,
+    count:!workload.value?undefined:tab.key==="reports"?workload.value.posts+workload.value.other:
+      tab.key==="tickets"?workload.value.tickets:undefined,
   }))
 );
 
+const activeTab=computed<TabKey>(()=>(tabOptions.value.find(t=>t.value===route.query.tab)??tabOptions.value[0]).value as TabKey);
 function onTabChange(val: string): void {
   if (tabOptions.value.some((t) => t.value === val)) {
-    activeTab.value = val as TabKey;
+    void router.replace({path:"/admin",query:{tab:val}});
   }
 }
 
 const PANELS: Record<TabKey, unknown> = {
+  reports:CampusView, tickets:TicketListView,
   summary: AdminSummaryPanel,
   notice: Announcement,
   users: Suspensions,
@@ -81,12 +95,14 @@ onMounted(async () => {
   }
 
   canReview.value = hasPermission(mask, PERM_DELETE_OTHERS_POST);
+  canTicket.value=hasPermission(mask,PERM_VIEW_TICKET);
   allowed.value = true;
   canViewLog.value = hasPermission(mask, PERM_VIEW_ADMIN_LOG);
   canManageUsers.value = hasPermission(mask, PERM_EDIT_OTHERS_PERMISSION);
   canViewDatabase.value = hasPermission(mask, PERM_VIEW_DATABASE);
   canEditDatabase.value = hasPermission(mask, PERM_EDIT_DATABASE);
   permReady.value = true;
+  void refresh();
 });
 </script>
 
@@ -95,40 +111,37 @@ onMounted(async () => {
     <FeedSkeleton v-if="!permReady || !allowed" variant="elk" :count="5" />
 
     <template v-else>
-      <header class="flex items-center justify-between px-4 py-4">
-        <div><p class="text-xs font-semibold text-primary">{{ canViewDatabase ? "超级管理员" : "内容管理员" }}</p>
-          <h1 class="mt-1 text-2xl font-bold">管理工作台</h1></div>
-        <RouterLink v-if="canViewLog" class="rounded-full border border-strong px-4 py-2 text-sm font-bold" to="/admin-log">操作记录</RouterLink>
+      <header class="flex items-center gap-3 px-4 py-3 text-xs">
+        <strong class="mr-auto text-primary">{{ canViewDatabase ? "超级管理员" : "内容管理员" }}</strong>
+        <button v-if="canReview" class="text-ink-muted" @click="replay">使用引导</button>
+        <RouterLink v-if="canViewDatabase" data-tour="maintenance-entry" to="/maintenance">系统维护</RouterLink>
+        <RouterLink v-if="canViewLog" class="rounded-full border border-strong px-3 py-1.5 font-semibold" to="/admin-log">操作记录</RouterLink>
       </header>
-      <nav class="flex flex-wrap gap-2 px-4 pb-3 text-sm font-bold">
-        <RouterLink v-if="canReview" data-tour="review-entry" to="/review" class="rounded-full bg-[var(--text-primary)] px-4 py-2 text-[var(--bg-canvas)]">内容审核</RouterLink>
-        <button v-if="canReview" class="rounded-full bg-hover px-4 py-2" @click="replay">使用引导</button>
-        <RouterLink data-tour="feedback-entry" to="/tickets?queue=open" class="rounded-full bg-hover px-4 py-2">处理反馈</RouterLink>
-        <RouterLink v-if="canViewDatabase" data-tour="maintenance-entry" to="/maintenance" class="rounded-full bg-hover px-4 py-2">系统维护</RouterLink>
-      </nav>
-      <div data-tour="admin-tabs" class="bg-canvas">
+      <div data-tour="admin-tabs" class="bg-canvas" :class="{paired:canReview&&canTicket}">
         <AppTabs
           :model-value="activeTab"
           :items="tabOptions"
           variant="underline"
-          aria-label="管理面板栏目"
+          aria-label="管理工作台栏目"
           @update:model-value="onTabChange"
         />
       </div>
 
-      <!-- 子面板（KeepAlive 缓存已加载数据） -->
       <div class="pb-10">
-        <KeepAlive>
-          <component :is="PANELS.users" v-if="activeTab==='users'" />
-          <component
-            :is="PANELS[activeTab]"
-            v-else-if="activeTab === 'database'"
-            :can-query="canEditDatabase"
-          />
-          <component :is="PANELS[activeTab]" v-else :key="activeTab" />
-        </KeepAlive>
+        <CampusView v-if="activeTab==='reports'" :moderating="true" :other-reports="canTicket" :other-count="workload?.other" @refresh="refresh" />
+        <TicketListView v-else-if="activeTab==='tickets'" staff @refresh="refresh" />
+        <AdminDatabasePanel v-else-if="activeTab==='database'" :can-query="canEditDatabase"/>
+        <component v-else :is="PANELS[activeTab]" :key="activeTab" />
         <div v-if="canManageUsers && activeTab==='users'" class="p-4"><details><summary class="font-bold cursor-pointer mb-3">账号与全站权限</summary><AdminUserPanel :can-manage="true" /><ClubGrant /></details></div>
       </div>
     </template>
   </div>
 </template>
+
+<style scoped>
+.paired :deep([role=tablist]) {flex-wrap:wrap;gap:0;padding:0;justify-content:space-evenly}
+.paired :deep([role=tab]) {padding:10px 5px;font-size:13px;flex:1 0 auto}
+.paired :deep([role=tab]:nth-child(-n+2)) {flex:0 0 50%;font-size:16px;font-weight:700;border-bottom:1px solid var(--border-subtle)}
+.paired :deep([role=tab]:nth-child(-n+2) span:nth-child(2)) {color:var(--text-primary);font-size:13px}
+@media(max-width:350px){.paired :deep([role=tab]){font-size:12px;padding-inline:2px}}
+</style>

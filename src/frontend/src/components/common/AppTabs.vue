@@ -50,6 +50,7 @@ function onUpdate(val: string | number): void {
       :class="stretch ? 'w-full' : 'gap-1 px-2 sm:px-3'"
     >
       <TabsTrigger
+        :data-tour="item.value==='reports'?'review-entry':item.value==='tickets'?'feedback-entry':undefined"
         v-for="item in items"
         :key="item.value"
         :value="item.value"

@@ -2,7 +2,8 @@
 import ReviewReasons from "../components/ReviewReasons.vue";
 import EvidenceImage from "../components/EvidenceImage.vue";
 import FeedbackNav from "../components/FeedbackNav.vue";
-import WeeklyReview from "../components/WeeklyReview.vue";
+import TicketListView from "./TicketListView.vue";
+import {formatDateTime} from "../utils/format";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { apiGet, apiPost } from "../api/client";
@@ -32,8 +33,10 @@ const labels: Record<string, string> = {
   upheld: "维持撤下",
   expired: "原帖已变更",
 };
+const props=defineProps<{moderating?:boolean;otherReports?:boolean;otherCount?:number;appeals?:boolean}>();
+const emit=defineEmits(["refresh"]);
 const route = useRoute(),
-  queue = computed(() => route.name === "review"),
+  queue = computed(() => !!props.moderating),
   saved = computed(() => route.name === "saved");
 const rows = ref<Row[]>([]),
   loading = ref(false),
@@ -79,6 +82,7 @@ async function load(append = false) {
     } else {
       const data = await apiGet<Row[]>("/api/campus/cases", {
         params: {
+          scope:props.appeals?"appeals":"reports",
           queue: queue.value ? 1 : 0,
           offset: offset.value,
           filter: filter.value,
@@ -122,6 +126,7 @@ async function decide(item: Row, action: string) {
     });
     delete messages.value[item.id];
     showToast("已提交", "success");
+    emit("refresh");
     await load();
   } catch {
     /* 保留输入，用户可刷新确认状态 */
@@ -131,13 +136,19 @@ async function decide(item: Row, action: string) {
 }
 </script>
 <template>
-  <FeedbackNav v-if="!saved" />
-  <section class="case-list">
+  <FeedbackNav v-if="!saved && !queue && !appeals" />
+  <nav v-if="!saved && !appeals && (!queue || otherReports)" class="flex gap-2 px-4 py-3 text-sm font-semibold">
+    <RouterLink replace v-for="[key,label] in [['posts','帖子与评论'],['other','私信等举报']]" :key="key"
+      :to="{query:{tab:queue?'reports':undefined,group:key}}"
+      class="rounded-full px-4 py-2" :class="(route.query.group||'posts')===key?'bg-ink text-canvas':'bg-hover'">{{ label }}<span v-if="key==='other' && otherCount"> · {{ otherCount }}</span></RouterLink>
+  </nav>
+  <TicketListView v-if="!saved && !appeals && (!queue || otherReports) && route.query.group==='other'" reports :staff="queue" @refresh="emit('refresh')" />
+  <section v-else-if="!appeals || rows.length || error" class="case-list">
     <div class="flex justify-between">
       <strong>{{
-        queue ? "待处理案件" : saved ? "我的收藏" : "处理记录"
+        queue ? "待处理举报与申诉" : saved ? "我的收藏" : appeals?"内容处置与申诉":"举报进度"
       }}</strong>
-      <button class="text-primary" :disabled="loading" @click="load()">
+      <button class="text-primary" :disabled="loading" @click="load();emit('refresh')">
         刷新
       </button>
     </div>
@@ -169,11 +180,11 @@ async function decide(item: Row, action: string) {
         返回自选列表
       </button>
     </div>
-    <WeeklyReview v-if="queue" />
+
     <p v-if="error" role="alert">加载失败，请确认权限后刷新。</p>
     <p v-else-if="loading">加载中…</p>
     <p v-else-if="!rows.length" class="py-12 text-center text-ink-muted">
-      暂无可查看的内容
+      {{queue?"暂无符合条件的待办":"你还没有举报过帖子或评论"}}
     </p>
     <article
       v-for="row in visible"
@@ -190,7 +201,7 @@ async function decide(item: Row, action: string) {
         <div class="flex flex-wrap justify-between gap-1">
           <strong class="text-primary">{{ labels[row.state] }}</strong><time
             class="text-xs text-ink-muted"
-            >{{ row.created }} UTC</time
+            >{{ formatDateTime(row.created.replace(" ","T")+"Z") }}</time
           >
         </div>
         <div v-if="queue" class="flex flex-wrap items-center gap-2 text-xs">
@@ -212,7 +223,7 @@ async function decide(item: Row, action: string) {
           v-if="row.detail"
           class="whitespace-pre-wrap border-l-2 border-primary pl-3 text-ink-secondary"
         >
-          举报材料 · {{ row.detail }}
+          {{ queue?"举报材料":"我的举报理由" }} · {{ row.detail }}
           <EvidenceImage v-for="key in row.screenshots?.split(',')" :key="key" :object-key="key" />
         </p>
         <p v-if="row.reason">撤下理由 · {{ row.reason }}</p>

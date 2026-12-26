@@ -4,6 +4,7 @@
   8 项核心指标（极细网格，tabular-nums） + 最近 5 条工单（Elk 分割行）。
 -->
 <script setup lang="ts">
+import WeeklyReview from "../WeeklyReview.vue";
 import { computed, onMounted, ref, shallowRef } from "vue";
 import FeedSkeleton from "../common/FeedSkeleton.vue";
 import EmptyState from "../common/EmptyState.vue";
@@ -54,8 +55,8 @@ onMounted(() => {
 
     <template v-else-if="summary">
       <section class="border-b border-subtle p-4">
-        <RouterLink class="block rounded-2xl bg-hover p-4" to="/tickets?queue=open">
-          <div class="flex items-center justify-between text-sm font-bold">待处理反馈<AppSvgIcon name="chevronRight" :size="18" /></div>
+        <RouterLink class="block rounded-2xl bg-hover p-4" to="/admin?tab=tickets">
+          <div class="flex items-center justify-between text-sm font-bold">待处理工单（含其他举报）<AppSvgIcon name="chevronRight" :size="18" /></div>
           <p class="my-2 text-3xl font-bold tabular-nums">{{ summary.openTickets }} <span class="text-sm font-normal text-ink-muted">/ {{ summary.totalTickets }} 条</span></p>
           <div class="h-2 overflow-hidden rounded-full bg-[var(--border-strong)]">
             <div class="h-full rounded-full bg-primary" :style="{width:100*summary.openTickets/Math.max(1,summary.totalTickets)+'%'}" />
@@ -71,12 +72,13 @@ onMounted(() => {
           <strong class="min-w-8 text-right tabular-nums">{{ item.value }}</strong>
         </div>
       </section>
+      <WeeklyReview />
       <!-- 最近工单 -->
       <section class="pt-4">
         <div class="flex items-center justify-between px-4 pb-2 sm:px-5">
-          <h2 class="text-sm font-semibold text-ink">最近反馈</h2>
+          <h2 class="text-sm font-semibold text-ink">最近工单</h2>
           <RouterLink
-            to="/tickets?queue=open"
+            to="/admin?tab=tickets"
             class="text-xs font-medium text-primary hover:underline underline-offset-4"
           >
             查看全部

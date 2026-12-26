@@ -59,9 +59,10 @@ const extraEntries = computed<{ key: string; value: string }[]>(() => {
   if (!ticket.value?.extraData) return [];
   try {
     const parsed = JSON.parse(ticket.value.extraData) as Record<string, unknown>;
-    return Object.entries(parsed).map(([key, value]) => ({
-      key,
-      value: typeof value === "string" ? value : JSON.stringify(value),
+    const labels:Record<string,string>={messageContent:"被举报私信",messageCreatedAt:"发送时间",screenshot:"screenshot",attachmentUrl:"附件",eventDate:"活动日期"};
+    return Object.entries(parsed).filter(([key])=>Object.hasOwn(labels,key)).map(([key, value]) => ({
+      key:labels[key],
+      value: key==="messageCreatedAt" ? formatDateTime(String(value)) : typeof value === "string" ? value : JSON.stringify(value),
     }));
   } catch {
     return [];
@@ -183,7 +184,7 @@ onMounted(async () => {
           <div v-for="entry in extraEntries" :key="entry.key" class="flex gap-3">
             <EvidenceImage v-if="entry.key === 'screenshot'" :object-key="entry.value" />
             <template v-else>
-            <dt class="shrink-0 font-mono text-xs text-ink-muted">{{ entry.key }}</dt>
+            <dt class="shrink-0 text-xs text-ink-muted">{{ entry.key }}</dt>
             <dd class="min-w-0 flex-1 break-all text-xs text-ink">{{ entry.value }}</dd>
           </template>
           </div>
@@ -200,7 +201,7 @@ onMounted(async () => {
 
       <!-- 处理操作区（handle_ticket 权限 + open） -->
       <section v-if="showHandlePanel" class="px-4 py-5 sm:px-5">
-        <h2 class="mb-3 text-sm font-semibold text-ink">处理反馈</h2>
+        <h2 class="mb-3 text-sm font-semibold text-ink">{{ ticket.type==="report"?"处理举报":ticket.type==="feedback"?"回复工单":"处理申请" }}</h2>
 
         <div v-if="actions.includes('reject') || actions.includes('reply')" class="mb-3.5">
           <label for="ticket-reject-reason" class="mb-1.5 block text-xs text-ink-muted">
@@ -212,7 +213,7 @@ onMounted(async () => {
             rows="2"
             maxlength="500"
             class="input-base resize-none"
-            placeholder="填写处理说明…"
+             :placeholder="actions.includes('reply')?'输入发给提交人的回复…':'填写处理说明…'"
           />
         </div>
 

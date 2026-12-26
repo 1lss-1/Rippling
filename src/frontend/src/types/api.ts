@@ -586,6 +586,7 @@ export interface PrivateMessageThread {
 
 /** 管理日志（完全公开） */
 export interface AdminLogInfo {
+  subject?:string|null;
   id: string;
   adminId: string;
   adminUsername: string | null;

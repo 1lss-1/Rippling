@@ -111,13 +111,15 @@ uploadRoutes.post("/:kind{image|evidence}", requirePermission(PERM_UPLOAD_IMAGE)
     );
   }
 
+  const cover=c.req.param("kind")==="image" && c.req.query("scope")==="cover";
+  if(cover && file.size>512*1024)return c.json({success:false,error:{code:"SIZE",message:"封面不能超过 512 KiB"}},400);
   const postPhoto = c.req.param("kind") === "image" && c.req.query("scope") === "post";
   const thumbnail = formData.get("thumbnail") as unknown as File | null;
   const evidence = c.req.param("kind") === "evidence";
   if ((evidence && file.size > 512 * 1024) || (postPhoto && (file.size > 1536 * 1024 || (thumbnail && thumbnail.size > 256 * 1024)))) {
     return c.json({success:false,error:{code:"TOO_LARGE",message:evidence ? "反馈截图不能超过 512 KiB" : "照片不能超过 1.5 MiB，预览图不能超过 256 KiB"}},400);
   }
-  if (postPhoto || evidence) {
+  if (cover || postPhoto || evidence) {
     for (const part of postPhoto ? [file, thumbnail] : [file]) {
       if (!part || part.type !== "image/jpeg" || !part.size || part.size > MAX_IMAGE_SIZE) {
         return c.json({success:false,error:{code:"INVALID_IMAGE",message:"需要有效的照片和缩略图"}},400);
@@ -136,7 +138,9 @@ uploadRoutes.post("/:kind{image|evidence}", requirePermission(PERM_UPLOAD_IMAGE)
   // 上传到 B2
   let result: { url: string; key: string };
   try {
-    result = await uploadImageToB2(file, c.env, evidence ? "evidence" : postPhoto ? "photos" : "images");
+    result = await uploadImageToB2(file, c.env, cover?"covers":evidence ? "evidence" : postPhoto ? "photos" : "images");
+    if(cover) await c.env.DB.prepare("UPDATE user_profile SET coverKey=?,updatedAt=? WHERE userId=?")
+      .bind(result.key,nowISO(),user.id).run();
     if (evidence) await c.env.DB.prepare("UPDATE ly_upload SET objectKey=? WHERE id=?")
       .bind(result.key,reservation).run();
     if (postPhoto && thumbnail) {
@@ -164,4 +168,10 @@ uploadRoutes.post("/:kind{image|evidence}", requirePermission(PERM_UPLOAD_IMAGE)
   return c.json({ success: true, data: { url } });
 });
 
+uploadRoutes.delete("/cover",async c=>{
+  const user=c.get("user");
+  if(!user)return c.notFound();
+  await c.env.DB.prepare("UPDATE user_profile SET coverKey=NULL,updatedAt=? WHERE userId=?").bind(nowISO(),user.id).run();
+  return c.json({success:true,data:true});
+});
 export default uploadRoutes;

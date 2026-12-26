@@ -13,9 +13,10 @@ import type { SiteConfigTheme } from "../types";
 export type ThemePreset = SiteConfigTheme["preset"];
 
 /** 顺序即设置页里的显示顺序 */
-export const PRESET_ORDER: ThemePreset[] = ["light", "dark", "campus", "warm"];
+export const PRESET_ORDER: ThemePreset[] = ["light", "dark", "campus", "warm","stellar"];
 
 export const PRESET_LABELS: Record<ThemePreset, string> = {
+  stellar:"星间舞台",
   light: "明亮",
   dark: "深色",
   campus: "校园",
@@ -23,6 +24,7 @@ export const PRESET_LABELS: Record<ThemePreset, string> = {
 };
 
 export const PRESET_COLORS: Record<ThemePreset, Omit<SiteConfigTheme, "preset">> = {
+  stellar:{primaryColor:"#59e8ff",backgroundColor:"#080e25",textColor:"#eef5ff",accentColor:"#ff76bb"},
   light: {
     primaryColor: "#2563eb",
     backgroundColor: "#ffffff",

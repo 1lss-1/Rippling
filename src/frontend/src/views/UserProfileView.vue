@@ -276,7 +276,7 @@ onMounted(() => {
         <AppSvgIcon name="compose" :size="24" />
       </RouterLink>
       <!-- 用户头部（顶条 + 头像 + 统计） -->
-      <UserCard :profile="profile" :is-self="isSelf" @follow-change="onFollowChange">
+      <UserCard @cover="profile.coverUrl=$event" :profile="profile" :is-self="isSelf" @follow-change="onFollowChange">
         <template v-if="isSelf" #actions>
           <RouterLink
             to="/settings"

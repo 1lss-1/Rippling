@@ -101,8 +101,9 @@ async function load(append = false) {
   }
 }
 watch(
-  () => route.name,
+  () => [route.name,route.query.group],
   () => {
+    if(!saved.value&&!props.appeals&&route.query.group==="other"&&(!queue.value||props.otherReports))return;
     messages.value = {};
     filter.value = "";
     void load();

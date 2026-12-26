@@ -69,12 +69,15 @@ export const useNotificationStore = defineStore("notification", {
     /** 启动未读数轮询（登录后可用） */
     startPolling(): void {
       if (this._timer !== null) return;
-      this.refreshUnread();
-      this._timer = window.setInterval(() => this.refreshUnread(), POLL_INTERVAL);
+      document.addEventListener("visibilitychange",this.resume);
+      this.resume();
+      this._timer = window.setInterval(() => this.resume(), POLL_INTERVAL);
     },
 
     /** 停止轮询（登出 / 卸载时调用） */
+    resume(){if(!document.hidden && navigator.onLine)void this.refreshUnread()},
     stopPolling(): void {
+      document.removeEventListener("visibilitychange",this.resume);
       if (this._timer !== null) {
         window.clearInterval(this._timer);
         this._timer = null;

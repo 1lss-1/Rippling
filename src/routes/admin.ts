@@ -51,7 +51,7 @@ import {
   writeAdminLog,
 } from "../db";
 import {
-  PERM_ACCESS_ADMIN_PANEL,
+  PERM_ACCESS_ADMIN_PANEL, PERM_VIEW_TICKET,
   ROLE_SUPER_ADMIN,
   MASK_VIEW_DATABASE, MASK_EDIT_DATABASE, MASK_EDIT_OTHERS_PERMISSION,
   PERM_EDIT_OTHERS_PERMISSION,
@@ -302,16 +302,6 @@ adminRoutes.post("/user/reset-violations", async (c) => {
 //  面板聚合信息
 // ============================================================
 
-/** 执行 COUNT 查询的辅助函数 */
-async function countOf(db: D1Database, sql: string): Promise<number> {
-  const row = await db.prepare(sql).first<{ count: number }>();
-  return row?.count ?? 0;
-}
-
-// ------------------------------------------------------------
-//  GET /summary  — 面板聚合信息（access_admin_panel）
-// ------------------------------------------------------------
-
 adminRoutes.get("/summary", async (c) => {
   const user = c.get("user");
   if (!user) return errorResponse(c, UNAUTHORIZED);
@@ -321,41 +311,24 @@ adminRoutes.get("/summary", async (c) => {
     return errorResponse(c, NOT_FOUND);
   }
 
-  // 各项统计（全部 COUNT 查询，无用户输入无需绑定参数）
-  const [
-    totalUsers,
-    totalPosts,
-    totalComments,
-    totalConfessions,
-    totalTimelineEvents,
-    totalTickets,
-    openTickets,
-    totalBlocks,
-  ] = await Promise.all([
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM user_profile"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM post WHERE parentId IS NULL AND isDeleted = 0"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM post WHERE parentId IS NOT NULL AND isDeleted = 0"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM confession WHERE isDeleted = 0"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM timeline_event"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM ticket"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM ticket WHERE status = 'open'"),
-    countOf(c.env.DB, "SELECT COUNT(*) as count FROM block WHERE isDeleted = 0"),
-  ]);
+  const totals=await c.env.DB.prepare(`SELECT
+    (SELECT count(*) FROM user_profile) totalUsers,
+    count(*) FILTER(WHERE parentId IS NULL) totalPosts,
+    count(parentId) totalComments,
+    (SELECT count(*) FROM confession WHERE isDeleted=0) totalConfessions,
+    (SELECT count(*) FROM timeline_event) totalTimelineEvents,
+    (SELECT count(*) FROM ticket) totalTickets,
+    (SELECT count(*) FROM ticket WHERE status='open') openTickets,
+    (SELECT count(*) FROM block WHERE isDeleted=0) totalBlocks
+    FROM post WHERE isDeleted=0`).first();
 
   // 最近 5 条工单
-  const recentTickets = await getRecentTickets(c.env.DB, 5);
+  const recentTickets = can(user,PERM_VIEW_TICKET)?await getRecentTickets(c.env.DB, 5):[];
 
   return c.json({
     success: true,
     data: {
-      totalUsers,
-      totalPosts,
-      totalComments,
-      totalConfessions,
-      totalTimelineEvents,
-      totalTickets,
-      openTickets,
-      totalBlocks,
+      ...totals,
       recentTickets,
     },
   });

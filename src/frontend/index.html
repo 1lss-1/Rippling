@@ -29,6 +29,10 @@
       (function () {
         try {
           var raw = localStorage.getItem("rippling.theme.v1");
+          if(localStorage.getItem("ly.system")==="1"){
+            const night=matchMedia("(prefers-color-scheme: dark)").matches;
+            raw=JSON.stringify({preset:night?"dark":"light",primaryColor:night?"#60a5fa":"#2563eb",backgroundColor:night?"#000000":"#ffffff",textColor:night?"#f4f4f5":"#18181b",accentColor:night?"#fb7185":"#e11d48"});
+          }
           if (!raw) return;
           var t = JSON.parse(raw);
           var hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -37,6 +41,7 @@
           var root = document.documentElement;
           if (typeof t.preset === "string") root.setAttribute("data-theme", t.preset);
           root.setAttribute("data-theme-source", "local");
+          root.style.backgroundColor=t.preset==="dark"?"#000000":t.backgroundColor;
           root.style.setProperty("--c-primary", t.primaryColor);
           root.style.setProperty("--c-bg", t.backgroundColor);
           root.style.setProperty("--c-text", t.textColor);

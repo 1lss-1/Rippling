@@ -1,3 +1,4 @@
+import { getUserPublicProfile } from "../src/db/user";
 import { getPostAuthorBrief } from "../src/db/enrichment";
 import {transferBlockOwnership} from "../src/db/block";
 import { DatabaseSync } from "node:sqlite";
@@ -446,6 +447,18 @@ try {
   assert.equal((await access("reader")).status,404);
   assert.equal((await access("author")).status,200);
   assert.equal((await access("a")).headers.get("cache-control"),"private, no-store");
+  const cover=await app.request("http://localhost/upload/image?scope=cover",{method:"POST",headers:{actor:"author"},body:form},simulatedStorage);
+  assert.equal(cover.status,200);
+  const coverUrl=(await cover.json()).data.url;
+  assert.equal((await getUserPublicProfile(DB,"author",actors.reader)).coverUrl,coverUrl);
+  await app.request("http://localhost/upload/cover",{method:"DELETE",headers:{actor:"reader"}},{DB});
+  const readCover=()=>app.request("http://localhost"+coverUrl.slice(4),{headers:{actor:"reader"}},simulatedStorage);
+  assert.equal((await readCover()).status,200);
+  await app.request("http://localhost/upload/cover",{method:"DELETE",headers:{actor:"author"}},{DB});
+  assert.equal((await readCover()).status,404);
+  const summary=await app.request("http://localhost/admin/summary",{headers:{actor:"a"}},{DB});
+  assert.equal((await summary.json()).data.totalUsers,db.prepare("SELECT count(*) n FROM user_profile").get().n);
+  console.log("PASS cover ownership, reset, staff totals");
   console.log("PASS attachment upload, ownership, authorization after submission, cache policy");
 } finally { globalThis.fetch=realFetch; }
 

@@ -65,6 +65,7 @@ async function uploadTo(
 /**
  * 上传图片（登录态，需 upload_image 权限）
  */
+export function uploadCover(file:File){return uploadTo("/api/upload/image?scope=cover",file,true)}
 export async function uploadImage(file: File,thumbnail?: File): Promise<{ url: string }> {
   return uploadTo(thumbnail ? "/api/upload/image?scope=post" : "/api/upload/image", file, true, thumbnail);
 }

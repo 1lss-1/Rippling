@@ -449,6 +449,130 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
 
 <template>
   <div class="divide-y divide-[var(--border-subtle)] pb-10">
+    <!-- ===================== 外观与动效 ===================== -->
+    <section class="px-4 py-5 sm:px-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-ink">外观与主题</h2>
+        <span
+          class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+          :class="theme.hasLocalTheme ? 'bg-accent-soft text-primary' : 'bg-hover text-ink-secondary'"
+        >
+          {{ theme.system?"跟随系统":theme.hasLocalTheme ? "我自己的" : "跟随全站" }}
+        </span>
+      </div>
+
+      <div class="mb-4 flex justify-between"><label for="auto-night">跟随系统切换日夜</label><AppSwitch id="auto-night" :model-value="theme.system" @update:model-value="theme.followDevice($event)" /></div>
+      <!-- 预设（保持按钮文本仅为预设名以兼容 test-theme.mjs） -->
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          v-for="preset in PRESET_ORDER"
+          :key="preset" :aria-pressed="!theme.system && activeTheme.preset===preset"
+          :data-skin="preset"
+          type="button"
+          class="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left pressable"
+          :class="
+            !theme.system && theme.hasLocalTheme && activeTheme.preset === preset
+              ? 'border-primary bg-accent-soft'
+              : 'border-subtle bg-surface hover:border-strong'
+          "
+          @click="pickPreset(preset)"
+        >
+          <img v-if="preset==='stellar'" class="w-2/5 rounded-lg" src="../assets/freyja.webp" loading="lazy" alt=""/>
+          <span v-else class="flex shrink-0 gap-1" aria-hidden="true">
+            <i
+              v-for="(dot, i) in presetDots(preset)"
+              :key="i"
+              class="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
+              :style="{ backgroundColor: dot }"
+            />
+          </span>
+          <span class="flex-1 text-sm font-medium text-ink">{{ PRESET_LABELS[preset] }}<small v-if="preset==='stellar'" class="block text-ink-muted">超时空要塞 Δ × F · 芙蕾雅</small></span>
+          <AppSvgIcon
+            v-if="!theme.system && theme.hasLocalTheme && activeTheme.preset === preset"
+            name="check"
+            :size="15"
+            class="shrink-0 text-primary"
+          />
+        </button>
+      </div>
+
+      <details class="mt-4"><summary class="text-sm cursor-pointer">自定义配色</summary>
+      <h3 class="mb-2.5 mt-5 text-xs font-semibold text-ink-muted">颜色微调</h3>
+      <div class="space-y-2.5">
+        <label
+          v-for="field in COLOR_FIELDS"
+          :key="field"
+          class="flex items-center gap-3 text-sm text-ink"
+        >
+          <span class="flex-1">{{ COLOR_LABELS[field] }}</span>
+          <span class="font-mono text-xs uppercase tabular-nums text-ink-muted">
+            {{ activeTheme[field] }}
+          </span>
+          <input
+            type="color"
+            :value="activeTheme[field]"
+            :aria-label="`${COLOR_LABELS[field]}颜色`"
+            class="h-8 w-11 shrink-0 cursor-pointer rounded-lg border border-strong bg-surface p-0.5"
+            @input="onColorInput(field, $event)"
+          />
+        </label>
+      </div>
+      <p class="mt-2.5 text-xs leading-relaxed text-ink-muted">
+        自定义配色仅保存在当前设备。
+      </p>
+
+      </details>
+      <!-- 减少动画（AppSwitch） -->
+      <div class="mt-4 flex items-center justify-between gap-4 border-t border-subtle pt-4">
+        <label for="switch-reduced-motion" class="min-w-0 flex-1 cursor-pointer">
+          <span class="block text-sm font-medium text-ink">减少动画</span>
+          <span class="mt-0.5 block text-xs text-ink-muted">
+            关闭过渡与呼吸动效（系统开启“减少动态效果”时默认生效）
+          </span>
+        </label>
+        <AppSwitch
+          id="switch-reduced-motion"
+          :model-value="motion.reduced"
+          aria-label="减少动画"
+          @update:model-value="motion.toggleReduced($event)"
+        />
+      </div>
+
+      <button
+        v-if="theme.hasLocalTheme"
+        type="button"
+        class="btn-secondary mt-4 w-full"
+        @click="followSite"
+      >
+        恢复跟随全站
+      </button>
+
+      <template v-if="isSuperAdmin">
+        <div class="mt-5 border-t border-subtle pt-4">
+          <label for="custom-css-preview" class="mb-2 block text-xs font-semibold text-ink-muted">
+            自定义 CSS 本地预览
+          </label>
+          <textarea
+            id="custom-css-preview"
+            v-model="customCss"
+            rows="4"
+            spellcheck="false"
+            class="input-base font-mono text-xs"
+            placeholder="例如：.memo-card { border-radius: 16px; }…"
+          />
+          <button
+            type="button"
+            class="btn-secondary mt-2 w-full"
+            @click="previewCustomCss"
+          >
+            应用预览
+          </button>
+          <p class="mt-1.5 text-xs text-ink-muted">
+            预览仅当前会话生效，刷新后恢复。
+          </p>
+        </div>
+      </template>
+    </section>
     <AgentSettings v-if="auth.isLoggedIn" />
     <section v-if="layoutEnabled" class="p-5">
       <h2 class="mb-3 text-lg font-bold">首页布局</h2>
@@ -622,126 +746,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
       </form>
     </section>
 
-    <!-- ===================== 外观与动效 ===================== -->
-    <section class="px-4 py-5 sm:px-5">
-      <div class="mb-3 flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold text-ink">主题</h2>
-        <span
-          class="rounded-full px-2.5 py-0.5 text-xs font-medium"
-          :class="theme.hasLocalTheme ? 'bg-accent-soft text-primary' : 'bg-hover text-ink-secondary'"
-        >
-          {{ theme.hasLocalTheme ? "我自己的" : "跟随全站" }}
-        </span>
-      </div>
 
-      <!-- 预设（保持按钮文本仅为预设名以兼容 test-theme.mjs） -->
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          v-for="preset in PRESET_ORDER"
-          :key="preset"
-          type="button"
-          class="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left pressable"
-          :class="
-            theme.hasLocalTheme && activeTheme.preset === preset
-              ? 'border-primary bg-accent-soft'
-              : 'border-subtle bg-surface hover:border-strong'
-          "
-          @click="pickPreset(preset)"
-        >
-          <span class="flex shrink-0 gap-1" aria-hidden="true">
-            <i
-              v-for="(dot, i) in presetDots(preset)"
-              :key="i"
-              class="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-              :style="{ backgroundColor: dot }"
-            />
-          </span>
-          <span class="flex-1 text-sm font-medium text-ink">{{ PRESET_LABELS[preset] }}</span>
-          <AppSvgIcon
-            v-if="theme.hasLocalTheme && activeTheme.preset === preset"
-            name="check"
-            :size="15"
-            class="shrink-0 text-primary"
-          />
-        </button>
-      </div>
-
-      <!-- 颜色微调 -->
-      <h3 class="mb-2.5 mt-5 text-xs font-semibold text-ink-muted">颜色微调</h3>
-      <div class="space-y-2.5">
-        <label
-          v-for="field in COLOR_FIELDS"
-          :key="field"
-          class="flex items-center gap-3 text-sm text-ink"
-        >
-          <span class="flex-1">{{ COLOR_LABELS[field] }}</span>
-          <span class="font-mono text-xs uppercase tabular-nums text-ink-muted">
-            {{ activeTheme[field] }}
-          </span>
-          <input
-            type="color"
-            :value="activeTheme[field]"
-            :aria-label="`${COLOR_LABELS[field]}颜色`"
-            class="h-8 w-11 shrink-0 cursor-pointer rounded-lg border border-strong bg-surface p-0.5"
-            @input="onColorInput(field, $event)"
-          />
-        </label>
-      </div>
-      <p class="mt-2.5 text-xs leading-relaxed text-ink-muted">
-        自定义配色仅保存在当前设备。
-      </p>
-
-      <!-- 减少动画（AppSwitch） -->
-      <div class="mt-4 flex items-center justify-between gap-4 border-t border-subtle pt-4">
-        <label for="switch-reduced-motion" class="min-w-0 flex-1 cursor-pointer">
-          <span class="block text-sm font-medium text-ink">减少动画</span>
-          <span class="mt-0.5 block text-xs text-ink-muted">
-            关闭过渡与呼吸动效（系统开启“减少动态效果”时默认生效）
-          </span>
-        </label>
-        <AppSwitch
-          id="switch-reduced-motion"
-          :model-value="motion.reduced"
-          aria-label="减少动画"
-          @update:model-value="motion.toggleReduced($event)"
-        />
-      </div>
-
-      <button
-        v-if="theme.hasLocalTheme"
-        type="button"
-        class="btn-secondary mt-4 w-full"
-        @click="followSite"
-      >
-        恢复跟随全站
-      </button>
-
-      <template v-if="isSuperAdmin">
-        <div class="mt-5 border-t border-subtle pt-4">
-          <label for="custom-css-preview" class="mb-2 block text-xs font-semibold text-ink-muted">
-            自定义 CSS 本地预览
-          </label>
-          <textarea
-            id="custom-css-preview"
-            v-model="customCss"
-            rows="4"
-            spellcheck="false"
-            class="input-base font-mono text-xs"
-            placeholder="例如：.memo-card { border-radius: 16px; }…"
-          />
-          <button
-            type="button"
-            class="btn-secondary mt-2 w-full"
-            @click="previewCustomCss"
-          >
-            应用预览
-          </button>
-          <p class="mt-1.5 text-xs text-ink-muted">
-            预览仅当前会话生效，刷新后恢复。
-          </p>
-        </div>
-      </template>
-    </section>
 
     <!-- ===================== 提问箱设置 ===================== -->
     <section class="px-4 py-5 sm:px-5">

@@ -74,6 +74,7 @@ export const useThemeStore = defineStore("theme", {
     /** 是否已完成首次加载 */
     loaded: false,
     /** 用户自己挑的主题；null = 跟随全站 */
+    system:false, night:false,
     localTheme: null as SiteConfigTheme | null,
   }),
 
@@ -86,6 +87,7 @@ export const useThemeStore = defineStore("theme", {
     siteTheme: (state): SiteConfigTheme => coerceSiteTheme(state.config?.theme),
     /** 最终生效的主题（本地优先） */
     theme(): SiteConfigTheme {
+      if(this.system)return themeForPreset(this.night?"dark":"light");
       return this.localTheme ?? this.siteTheme ?? DEFAULT_THEME;
     },
     /** 当前主题预设 */
@@ -105,6 +107,10 @@ export const useThemeStore = defineStore("theme", {
      */
     init(): void {
       this.localTheme = readLocalTheme();
+      try{this.system=localStorage.getItem("ly.system")==="1"}catch{}
+      const media=matchMedia("(prefers-color-scheme: dark)");
+      this.night=media.matches;
+      media.addEventListener("change",e=>{this.night=e.matches;if(this.system)this.applyTheme()});
       this.applyTheme();
     },
 
@@ -140,6 +146,11 @@ export const useThemeStore = defineStore("theme", {
     },
 
     /** 换一个预设（= 用户自定义，立刻落本地） */
+    followDevice(value:boolean){
+      this.system=value;
+      try{localStorage.setItem("ly.system",value?"1":"0")}catch{}
+      this.applyTheme();
+    },
     setPreset(preset: ThemePreset): void {
       this.setLocalTheme(themeForPreset(preset));
     },
@@ -161,6 +172,7 @@ export const useThemeStore = defineStore("theme", {
         console.warn("[theme] 忽略一个不合法的主题:", theme);
         return;
       }
+      if(this.system)this.followDevice(false);
       this.localTheme = next;
       writeLocalTheme(next);
       this.applyTheme();
@@ -168,6 +180,7 @@ export const useThemeStore = defineStore("theme", {
 
     /** 恢复跟随全站 */
     clearLocalTheme(): void {
+      this.followDevice(false);
       this.localTheme = null;
       writeLocalTheme(null);
       this.applyTheme();
@@ -215,6 +228,7 @@ export const useThemeStore = defineStore("theme", {
       const active = this.theme ?? DEFAULT_THEME;
 
       // 1. 预设主题（data-theme 触发 theme.css 中的变量组）
+      root.style.backgroundColor="";
       root.setAttribute("data-theme", active.preset);
       // 本地自定义期间给个标记，方便排查"这套颜色哪来的"
       root.setAttribute("data-theme-source", this.hasLocalTheme ? "local" : "site");
@@ -227,7 +241,7 @@ export const useThemeStore = defineStore("theme", {
 
       // 3. 同步浏览器地址栏主题色
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", active.primaryColor);
+      if (meta) meta.setAttribute("content", active.preset==="dark"?"#000000":active.backgroundColor);
     },
 
     /**

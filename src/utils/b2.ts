@@ -265,7 +265,7 @@ function resolveB2Config(env: CloudflareEnv): {
 export async function uploadImageToB2(
   file: File,
   env: CloudflareEnv,
-  folder: "images" | "photos" | "thumbs" | "evidence" = "images"
+  folder: "images" | "photos" | "thumbs" | "covers" | "evidence" = "images"
 ): Promise<{ url: string; key: string }> {
   const { bucket, region, host } = resolveB2Config(env);
 

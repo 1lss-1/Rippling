@@ -101,6 +101,7 @@ export interface AdminUserInfo {
 
 /** 用户公开资料（GET /api/user/profile，含头像与关注关系） */
 export interface UserPublicProfile {
+  coverUrl?:string|null;
   verifiedRole?: "super" | "admin" | "leader" | null;
   userId: string;
   username: string;
@@ -606,7 +607,7 @@ export type LoginWallMode = "none" | "soft" | "hard";
 
 /** 主题配置（与 config/site.config.json 的 theme 字段一致） */
 export interface SiteConfigTheme {
-  preset: "light" | "dark" | "campus" | "warm";
+  preset: "light" | "dark" | "campus" | "warm" | "stellar";
   primaryColor: string;
   backgroundColor: string;
   textColor: string;

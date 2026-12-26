@@ -55,7 +55,7 @@
 }
 
 /* 深色预设（DESIGN.md 中性炭灰系） */
-:root[data-theme="dark"] {
+:root[data-theme="dark"], :root[data-theme="stellar"] {
   color-scheme: dark;
 
   --c-primary: #60a5fa;

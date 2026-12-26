@@ -49,6 +49,14 @@ const imageRoutes = new Hono<E>();
 
 imageRoutes.get("/", async (c) => {
   let key = c.req.query("key") ?? "";
+  const cover=key.startsWith("covers/");
+  if(cover){
+    if(!await c.env.DB.prepare("SELECT 1 FROM user_profile WHERE coverKey=? AND isDeactivated=0").bind(key).first()) return c.notFound();
+    const tag='"'+key+'"';
+    c.header("Cache-Control","private, no-cache");
+    c.header("ETag",tag);
+    if(c.req.header("If-None-Match")===tag)return c.body(null,304);
+  }
   const evidence = key.startsWith("evidence/");
   if (evidence) {
     c.header("Cache-Control","private, no-store");
@@ -79,7 +87,7 @@ imageRoutes.get("/", async (c) => {
   }
 
   // key 安全校验：非空 + images/ 前缀 + 无穿越字符（不合法统一按 404 处理，避免探测）
-  if (!evidence && !protectedPhoto && !isSafeImageKey(key)) {
+  if (!cover && !evidence && !protectedPhoto && !isSafeImageKey(key)) {
     return c.json(
       { success: false, error: { code: NOT_FOUND.code, message: NOT_FOUND.message } },
       NOT_FOUND.statusCode as any
@@ -111,7 +119,7 @@ imageRoutes.get("/", async (c) => {
   // 直接返回二进制内容（不做 JSON 包装）
   return c.body(image.body, 200, {
     "Content-Type": image.contentType,
-    "Cache-Control": evidence || protectedPhoto ? "private, no-store" : IMAGE_CACHE_CONTROL,
+    "Cache-Control": cover?"private, no-cache":evidence || protectedPhoto ? "private, no-store" : IMAGE_CACHE_CONTROL,
     "X-Content-Type-Options":"nosniff",
   });
 });

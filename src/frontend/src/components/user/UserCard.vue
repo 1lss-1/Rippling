@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CoverEditor from "./CoverEditor.vue";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import VerifiedMark from "./VerifiedMark.vue";
@@ -9,7 +10,7 @@ import { showToast } from "../../utils/toast";
 import type { UserPublicProfile } from "../../types";
 
 const props = defineProps<{ profile: UserPublicProfile; isSelf: boolean }>();
-const emit = defineEmits<{ "follow-change": [next: boolean] }>();
+const emit = defineEmits<{ "cover":[url:string|null]; "follow-change": [next: boolean] }>();
 const router = useRouter();
 const joined = computed(() => {
   const date = new Date(props.profile.createdAt);
@@ -37,7 +38,10 @@ async function shareProfile() {
 
 <template>
   <section class="profile-card border-b border-subtle bg-canvas" aria-label="个人资料">
-    <div class="cover" aria-hidden="true" />
+    <div class="cover relative" :style="profile.coverUrl?{backgroundImage:'none'}:{}">
+      <img v-if="profile.coverUrl" :src="profile.coverUrl" class="w-full h-full object-cover" alt="主页封面"/>
+      <CoverEditor v-if="isSelf" :key="profile.userId" :current="profile.coverUrl" @saved="emit('cover',$event)" />
+    </div>
     <div class="px-4 pb-4">
       <div class="flex items-start justify-between">
         <UserAvatar class="portrait" :src="profile.avatar" :name="profile.username"
@@ -86,7 +90,7 @@ async function shareProfile() {
 <style scoped>
 .cover { aspect-ratio: 3 / 1; background: #91b9d8 url("../../assets/profile-bay.svg") center/cover; }
 .profile-card .portrait {
-  width: 21%; height: auto; aspect-ratio: 1; margin-top: -10%;
+  position:relative; width: 21%; height: auto; aspect-ratio: 1; margin-top: -10%;
   box-shadow: 0 0 0 4px var(--bg-canvas); background-color: var(--bg-canvas-soft);
   font-size: clamp(24px, 6vw, 38px);
 }

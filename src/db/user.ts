@@ -69,6 +69,7 @@ export interface PublicUserProfile {
 
 /** 含敏感字段用户资料（仅本人或有权限者可见） */
 export interface FullUserProfile extends PublicUserProfile {
+  coverUrl:string|null;
   studentId: string | null;
   permissions: bigint;
   violationCount: number;
@@ -215,6 +216,7 @@ export async function getUserProfileByUsername(
 
 /** 用户公开资料（比 PublicUserProfile 多头像与关注关系） */
 export interface UserPublicProfile extends PublicUserProfile {
+  coverUrl:string|null;
   verifiedRole: VerifiedRole;
   /** 头像 URL（user 表 image 字段） */
   avatar: string | null;
@@ -242,13 +244,17 @@ export async function getUserPublicProfile(
   const row = await db
     .prepare(
       `SELECT p.userId, p.username, p.studentId, p.permissions, ${verificationColumn}, p.badge, p.signature, p.createdAt,
+              p.coverKey,
+              (SELECT count(*) FROM follow WHERE followerId=p.userId) AS followingCount,
+              (SELECT count(*) FROM follow WHERE followingId=p.userId) AS followerCount,
+              EXISTS(SELECT 1 FROM follow WHERE followerId=? AND followingId=p.userId) AS follows,
               u.image AS avatar, COALESCE(qb.enabled, 0) AS boxEnabled
        FROM user_profile p
        LEFT JOIN user u ON u.id = p.userId
        LEFT JOIN question_box qb ON qb.ownerId = p.userId
        WHERE p.userId = ?`
     )
-    .bind(userId)
+    .bind(currentUser?.id??null,userId)
     .first<{
       userId: string;
       username: string;
@@ -259,32 +265,10 @@ export async function getUserPublicProfile(
       signature: string | null;
       createdAt: string;
       avatar: string | null;
-      boxEnabled: number;
+      boxEnabled: number; coverKey:string|null;followingCount:number;followerCount:number;follows:number;
     }>();
 
   if (!row) return null;
-
-  // 关注数：TA 关注了多少人（followerId = TA）
-  const followingRow = await db
-    .prepare("SELECT COUNT(*) as count FROM follow WHERE followerId = ?")
-    .bind(userId)
-    .first<{ count: number }>();
-
-  // 粉丝数：多少人关注了 TA（followingId = TA）
-  const followerRow = await db
-    .prepare("SELECT COUNT(*) as count FROM follow WHERE followingId = ?")
-    .bind(userId)
-    .first<{ count: number }>();
-
-  // 当前用户是否关注了 TA
-  let isFollowedByMe = false;
-  if (currentUser && currentUser.id !== userId) {
-    const rel = await db
-      .prepare("SELECT id FROM follow WHERE followerId = ? AND followingId = ?")
-      .bind(currentUser.id, userId)
-      .first();
-    isFollowedByMe = !!rel;
-  }
 
   // nameColor 不再取 user_profile.nameColor，按用户等级动态计算
   const nameColors = await loadNameColors(db);
@@ -301,9 +285,8 @@ export async function getUserPublicProfile(
     grade,
     avatar: row.avatar,
     questionBoxEnabled: !!row.boxEnabled,
-    followingCount: followingRow?.count ?? 0,
-    followerCount: followerRow?.count ?? 0,
-    isFollowedByMe,
+    coverUrl:row.coverKey?"/api/image?key="+encodeURIComponent(row.coverKey):null,
+    followingCount:row.followingCount,followerCount:row.followerCount,isFollowedByMe:!!row.follows,
     createdAt: row.createdAt,
   };
 }

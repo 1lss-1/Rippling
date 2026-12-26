@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {useStaff} from "../../composables/useStaff";
 const staff=useStaff();
+import {useThemeStore} from "../../stores/theme";
+const theme=useThemeStore();
 import {
   DialogRoot,
   DialogTrigger,
@@ -46,6 +48,7 @@ watch(
             auth.username
           }}</DialogTitle>
         </div>
+        <img v-if="theme.preset==='stellar'" src="../../assets/freyja.webp" alt="芙蕾雅" class="mt-4 rounded-xl"/>
         <nav
           class="mt-2 flex flex-col"
           aria-label="个人快捷入口"
@@ -66,6 +69,9 @@ watch(
             ><AppSvgIcon :name="icon" />{{ label }}</RouterLink
           >
         </nav>
+        <button class="flex items-center gap-5 border-t border-subtle w-full py-4 font-semibold" @click="theme.setPreset(theme.preset==='dark'?'light':'dark')">
+          <AppSvgIcon :name="theme.preset==='dark'?'sun':'moon'"/>{{theme.preset==='dark'?'日间模式':'夜间模式'}}
+        </button>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

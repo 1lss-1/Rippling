@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {useSeason} from '../../stores/season'
+const season = useSeason()
+import Scenery from '../season/Scenery.vue'
 import CoverEditor from "./CoverEditor.vue";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
@@ -40,6 +43,7 @@ async function shareProfile() {
   <section class="profile-card border-b border-subtle bg-canvas" aria-label="个人资料">
     <div class="cover relative" :style="profile.coverUrl?{backgroundImage:'none'}:{}">
       <img v-if="profile.coverUrl" :src="profile.coverUrl" class="w-full h-full object-cover" alt="主页封面"/>
+      <Scenery v-else-if="season.active" :card="season.active"/>
       <CoverEditor v-if="isSelf" :key="profile.userId" :current="profile.coverUrl" @saved="emit('cover',$event)" />
     </div>
     <div class="px-4 pb-4">

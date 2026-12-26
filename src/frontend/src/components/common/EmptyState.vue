@@ -2,6 +2,9 @@
   空状态占位：柔和圆形图标容器 + 引导文案 + 可选行动插槽
 -->
 <script setup lang="ts">
+import {useSeason} from '../../stores/season'
+const season = useSeason()
+import Scenery from '../season/Scenery.vue'
 import AppSvgIcon from "../layout/AppSvgIcon.vue";
 
 withDefaults(
@@ -19,7 +22,8 @@ withDefaults(
 
 <template>
   <div class="flex flex-col items-center justify-center px-6 py-12 text-center sm:py-16">
-    <span
+    <div v-if="season.active" class="relative overflow-hidden rounded-xl w-36 aspect-[3/1]"><Scenery :card="season.active"/></div>
+    <span v-else
       class="flex h-12 w-12 items-center justify-center rounded-full bg-hover text-ink-muted"
     >
       <AppSvgIcon :name="icon" :size="22" />

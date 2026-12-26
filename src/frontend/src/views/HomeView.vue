@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeasonPass from '../components/season/Pass.vue'
 import { layoutEnabled, useFeedLayout } from "../composables/useFeedLayout";
 import DiscoveryFeed from "../components/post/DiscoveryFeed.vue";
 import { nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from "vue";
@@ -224,6 +225,7 @@ function goCreatePost(): void {
       class="compose-fab fixed z-40 flex items-center justify-center rounded-full text-white md:hidden">
       <AppSvgIcon name="compose" :size="24" />
     </button>
+    <SeasonPass/>
     <!-- 骨架屏 / 错误态 -->
     <FeedSkeleton v-if="loading" variant="elk" :count="5" />
     <ErrorState v-else-if="error" @retry="loadFeed" />

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {useSeason} from '../../stores/season'
+const season = useSeason()
+import Scenery from '../season/Scenery.vue'
 import {useStaff} from "../../composables/useStaff";
 const staff=useStaff();
 import {useThemeStore} from "../../stores/theme";
@@ -48,7 +51,7 @@ watch(
             auth.username
           }}</DialogTitle>
         </div>
-        <img v-if="theme.preset==='stellar'" src="../../assets/freyja.webp" alt="芙蕾雅" class="mt-4 rounded-xl"/>
+        <div v-if="season.active" class="mt-4 relative aspect-[3/1] overflow-hidden rounded-xl"><Scenery :card="season.active"/></div>
         <nav
           class="mt-2 flex flex-col"
           aria-label="个人快捷入口"

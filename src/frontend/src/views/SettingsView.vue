@@ -6,6 +6,7 @@
   - 3 个手写底部弹层替换为 AppDialog，原生复选框替换为 AppSwitch，设备解绑接入 ConfirmDialog
 -->
 <script setup lang="ts">
+import CalendarPanel from '../components/season/CalendarPanel.vue'
 import AgentSettings from "../components/AgentSettings.vue";
 import { layoutEnabled, useFeedLayout } from "../composables/useFeedLayout";
 import { computed, onMounted, ref, shallowRef } from "vue";
@@ -496,6 +497,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
         </button>
       </div>
 
+      <CalendarPanel/>
       <details class="mt-4"><summary class="text-sm cursor-pointer">自定义配色</summary>
       <h3 class="mb-2.5 mt-5 text-xs font-semibold text-ink-muted">颜色微调</h3>
       <div class="space-y-2.5">

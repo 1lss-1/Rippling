@@ -9,6 +9,8 @@
   提交成功 → 跳转帖子详情。
 -->
 <script setup lang="ts">
+import {useSeason} from '../stores/season'
+const season = useSeason()
 import ImageLightbox from "../components/common/ImageLightbox.vue";
 import PollEditor from "../components/post/PollEditor.vue";
 import { useAuthStore } from "../stores/auth";
@@ -242,6 +244,7 @@ onMounted(async () => {
     class="mx-auto max-w-2xl space-y-5 px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 lg:pb-10 sm:pt-5"
     @submit.prevent="!poll && onSubmit()"
   >
+    <p v-if="season.active" class="scene-postmark">{{season.active.colors[4]}}　{{season.active.name}}　/　{{season.active.title}}</p>
     <p v-if="draftStatus" role="status" class="text-xs text-ink-muted">{{draftStatus}}</p>
     <fieldset :disabled="submitting" class="min-w-0 space-y-5">
     <nav class="flex items-center border-b border-subtle text-center text-[15px] font-semibold" aria-label="发布类型">
@@ -338,7 +341,7 @@ onMounted(async () => {
           name="content"
           rows="5"
           class="min-h-[140px] w-full resize-y bg-transparent p-4 text-[15px] leading-[1.7] text-ink outline-none placeholder:text-ink-muted"
-          placeholder="分享校园里的新鲜事…"
+          :placeholder="season.active?.prompt||'分享校园里的新鲜事…'"
           :maxlength="CONTENT_LIMIT"
         />
 

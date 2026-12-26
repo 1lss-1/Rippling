@@ -1,0 +1,76 @@
+:root[data-scene] {
+  --scene-ink:var(--scene-dark);
+  --scene-line:linear-gradient(110deg,var(--scene-ink),var(--scene-tint));
+  --scene-wash:color-mix(in srgb,var(--scene-tint) 14%,var(--bg-surface));
+  --emblem:"✦";
+}
+:root[data-scene]:is([data-theme=dark],[data-theme=stellar]){--scene-ink:var(--scene-bright)}
+:root[data-scene=lantern]{--emblem:"福"}
+:root[data-scene=snow]{--emblem:"❄"}
+:root[data-scene=moon],:root[data-scene=night]{--emblem:"☾"}
+:root[data-scene=river]{--emblem:"≈"}
+:root[data-scene=bloom]{--emblem:"✿"}
+:root[data-scene=letter]{--emblem:"✉"}
+:root[data-scene=autumn]{--emblem:"❧"}
+:root[data-scene][data-theme] #app .stream-tabs{background:linear-gradient(120deg,var(--scene-wash),transparent 72%)}
+:root[data-scene][data-theme] #app .stream-tabs button[aria-pressed=true]::after {
+  inset:auto 25% 3px;background:var(--scene-line);height:4px;
+}
+:root[data-scene][data-theme] #app .stream-tabs button[aria-pressed=true]::before{
+  content:var(--emblem);color:var(--scene-ink);font-size:16px;
+}
+:root[data-scene][data-theme] #app [data-tour=tabbar] a[aria-current] span.relative {
+  padding:6px 15px;border-radius:24px;color:var(--scene-ink);background:var(--scene-wash)
+}
+:root[data-scene][data-theme] #app .compose-fab{
+  background:linear-gradient(135deg,var(--scene-bright),var(--scene-tint));color:var(--scene-dark);
+  border-radius:50% 50% 10% 50%;box-shadow:0 4px 15px #0003;outline:1px solid var(--scene-tint);outline-offset:3px
+}
+:root[data-scene] .compose-fab::after {
+  content:var(--emblem);position:absolute;right:-5px;top:-5px;
+  display:grid;place-items:center;width:23px;height:23px;
+  font:bold 14px serif;border-radius:50%;background:var(--scene-dark);color:var(--scene-bright)
+}
+.scene-postmark{display:flex;gap:16px;align-items:center;color:var(--scene-ink);font:600 13px serif}
+.scene-postmark::after{content:"";flex:1;border-top:1px dashed currentColor;opacity:.45}
+:root[data-scene][data-theme] #app .profile-card h1::after{
+  content:var(--emblem);margin-inline-start:7px;color:var(--scene-ink);font-size:14px
+}
+:root[data-scene=stage][data-theme] #app .stream-tabs button[aria-pressed=true]::before{
+  content:"";width:17px;height:16px;background:var(--beam);
+  clip-path:polygon(0 40%,13% 40%,13% 60%,0 60%,0 40%,23% 40%,23% 15%,36% 15%,36% 85%,23% 85%,23% 40%,46% 40%,46% 0,59% 0,59% 100%,46% 100%,46% 40%,69% 40%,69% 25%,82% 25%,82% 75%,69% 75%,69% 40%,90% 40%,100% 40%,100% 60%,90% 60%,90% 40%)
+}
+:root[data-scene=stage][data-theme] #app .compose-fab{background:var(--beam);border-radius:50%;outline-style:dashed}
+:root[data-scene=stage][data-theme] #app [data-tour=tabbar] a[aria-current] span.relative{
+  background:var(--beam);color:#10204a;clip-path:polygon(15% 0,100% 0,85% 100%,0 100%);border-radius:4px
+}
+:root[data-scene=stage][data-theme] #app .discussion{
+  background:radial-gradient(ellipse at top right,#b756ee12,transparent 45%),linear-gradient(115deg,#34b2ed0a,transparent 42%);
+  border-image:linear-gradient(90deg,transparent,#71cffa55,#ea92ff55,transparent) 1
+}
+@media(min-width:1024px){
+  :root[data-scene][data-theme] #app aside nav a[aria-current]{
+    color:var(--scene-ink);background:linear-gradient(105deg,var(--scene-wash),transparent);
+    border-inline-start:3px solid var(--scene-ink)
+  }
+  :root[data-scene][data-theme] #app aside{
+    background-image:radial-gradient(ellipse at 50% 0%,var(--scene-wash),transparent 45%)
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-scene]:not([data-motion=reduced]) .post-actions button[aria-pressed=true]:active svg{transform:rotate(-14deg) scale(1.25)}
+}
+:root[data-scene]:not([data-scene=stage]) #app .discussion {
+  background:linear-gradient(115deg,color-mix(in srgb,var(--scene-wash) 52%,transparent),transparent 27%)
+}
+:root[data-scene] .post-actions [aria-label=点赞]{position:relative}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-scene]:not([data-motion=reduced]) .post-actions [aria-label=点赞][aria-pressed=true]:focus::before {
+    content:var(--emblem);position:absolute;pointer-events:none;left:0;top:0;
+    animation:scene-spark .65s ease-out forwards;color:var(--scene-ink)
+  }
+}
+@keyframes scene-spark{
+  from{transform:translateY(0) scale(.65)}
+  to{transform:translateY(-25px) rotate(20deg) scale(1.25);opacity:0}
+}

@@ -244,7 +244,7 @@
 :root[data-scene=stage] #app :is(.stream-tabs button[aria-pressed=true],[role=tab][data-state=active])::after,
 :root[data-scene=stage] #app .compose-fab {background:var(--beam);box-shadow:0 0 14px #629dff60}
 :root[data-scene=stage] #app .compose-fab {color:#06102e}
-:root[data-scene=stage] #app .discussion {background:linear-gradient(100deg,#23427820,transparent 52%,#602e6812)}
+:root[data-scene=stage] #app [data-page=home] .discussion {background:linear-gradient(100deg,#23427820,transparent 52%,#602e6812)}
 :root[data-scene=stage] #app .stream-tabs {background:linear-gradient(115deg,#28cdea12,transparent,#ff65b71a)}
 :root[data-scene=stage] #app [data-tour=tabbar] a[aria-current]{color:var(--accent)}
 :root:is([data-theme=dark],[data-theme=stellar]) :is(.profile-card h1,[data-avatar=default],a[style*="color:"],span.truncate[style*="color:"]) {color:var(--text-primary)!important}

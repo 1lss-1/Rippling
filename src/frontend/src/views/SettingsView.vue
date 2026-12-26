@@ -38,12 +38,14 @@ import { compressImage } from "../utils/compressImage";
 import { formatDateTime } from "../utils/format";
 import { showToast } from "../utils/toast";
 import { buildTourSteps, restartTour } from "../utils/onboarding";
-import { PRESET_COLORS, PRESET_LABELS, PRESET_ORDER } from "../utils/themePresets";
+import { PRESET_LABELS } from "../utils/themePresets";
 import type { ThemePreset } from "../utils/themePresets";
 import type { QuestionBoxInfo, SiteConfigTheme, UserDevice } from "../types";
 
 const router = useRouter();
 const auth = useAuthStore();
+import {useSeason} from '../stores/season'
+const season=useSeason()
 const theme = useThemeStore();
 const motion = useMotionStore();
 const { confirm } = useConfirm();
@@ -357,15 +359,10 @@ async function handleSignOut(): Promise<void> {
 
 const activeTheme = computed(() => theme.theme);
 
-function presetDots(preset: ThemePreset): string[] {
-  return [
-    PRESET_COLORS[preset].primaryColor,
-    PRESET_COLORS[preset].accentColor,
-    PRESET_COLORS[preset].backgroundColor,
-  ];
-}
+const expanded = ref(false)
 
 function pickPreset(preset: ThemePreset): void {
+  season.preview=""
   theme.setPreset(preset);
 }
 
@@ -463,41 +460,24 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
       </div>
 
       <div class="mb-4 flex justify-between"><label for="auto-night">跟随系统切换日夜</label><AppSwitch id="auto-night" :model-value="theme.system" @update:model-value="theme.followDevice($event)" /></div>
-      <!-- 预设（保持按钮文本仅为预设名以兼容 test-theme.mjs） -->
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          v-for="preset in PRESET_ORDER"
-          :key="preset" :aria-pressed="!theme.system && activeTheme.preset===preset"
-          :data-skin="preset"
-          type="button"
-          class="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left pressable"
-          :class="
-            !theme.system && theme.hasLocalTheme && activeTheme.preset === preset
-              ? 'border-primary bg-accent-soft'
-              : 'border-subtle bg-surface hover:border-strong'
-          "
-          @click="pickPreset(preset)"
-        >
-          <img v-if="preset==='stellar'" class="w-2/5 rounded-lg" src="../assets/freyja.webp" loading="lazy" alt=""/>
-          <span v-else class="flex shrink-0 gap-1" aria-hidden="true">
-            <i
-              v-for="(dot, i) in presetDots(preset)"
-              :key="i"
-              class="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-              :style="{ backgroundColor: dot }"
-            />
-          </span>
-          <span class="flex-1 text-sm font-medium text-ink">{{ PRESET_LABELS[preset] }}<small v-if="preset==='stellar'" class="block text-ink-muted">超时空要塞 Δ × F · 芙蕾雅</small></span>
-          <AppSvgIcon
-            v-if="!theme.system && theme.hasLocalTheme && activeTheme.preset === preset"
-            name="check"
-            :size="15"
-            class="shrink-0 text-primary"
-          />
+      <div class="appearance">
+        <button v-for="preset in ['light','dark'] as const" :key="preset" type="button"
+          :data-skin="preset" :aria-pressed="activeTheme.preset===preset" @click="pickPreset(preset)">
+          <span class="sample" :class="preset"><i/><i/></span>
+          {{ PRESET_LABELS[preset] }}
+        </button>
+        <button type="button" aria-controls="wardrobe" :aria-expanded="expanded"
+          :class="{selected:activeTheme.preset==='stellar'}" @click="expanded=!expanded">
+          <span class="sample extra">✦</span>其他装扮
         </button>
       </div>
-
-      <CalendarPanel/>
+      <section v-if="expanded" id="wardrobe" class="mt-4">
+        <button class="stage-option" data-skin="stellar" type="button" :aria-pressed="activeTheme.preset==='stellar'" @click="pickPreset('stellar')">
+          <small>MACROSS　Δ × F</small>
+          <strong>星间舞台</strong>
+          <span>{{activeTheme.preset==='stellar'?'✓ 已使用':'使用装扮　↗'}}</span>
+        </button>
+        <CalendarPanel/>
       <details class="mt-4"><summary class="text-sm cursor-pointer">自定义配色</summary>
       <h3 class="mb-2.5 mt-5 text-xs font-semibold text-ink-muted">颜色微调</h3>
       <div class="space-y-2.5">
@@ -524,6 +504,7 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
       </p>
 
       </details>
+      </section>
       <!-- 减少动画（AppSwitch） -->
       <div class="mt-4 flex items-center justify-between gap-4 border-t border-subtle pt-4">
         <label for="switch-reduced-motion" class="min-w-0 flex-1 cursor-pointer">
@@ -1029,3 +1010,18 @@ const currentAvatar = computed(() => myAvatarUrl.value ?? auth.session?.user?.im
     </template>
   </AppDialog>
 </template>
+
+<style scoped>
+.appearance{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.appearance button{display:grid;justify-items:center;gap:8px;font-size:14px;padding:10px 4px;border:1px solid var(--border-subtle);border-radius:16px}
+.appearance :is([aria-pressed=true],.selected){border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.sample{width:64px;height:38px;display:grid;gap:4px;padding:7px;background:#f5f8fa;box-shadow:inset 0 0 0 1px #90a2b32c;border-radius:8px;color:#172033}
+.sample i{background:linear-gradient(90deg,currentColor 18%,transparent 18% 26%,currentColor 26%);border-radius:2px}
+.sample i+i{opacity:.36;width:72%}
+.sample.dark{background:#080b11;color:white}
+.sample.extra{place-content:center;background:linear-gradient(135deg,#c0f6fa,#c8bbff,#ffcee7);font-size:21px;color:#283666}
+.stage-option{display:grid;text-align:left;align-content:center;gap:5px;padding:18px;width:100%;border-radius:16px;min-height:125px;background:linear-gradient(90deg,#0a112d 2%,transparent 69%),#0c1433 url('../assets/freyja.webp') center/cover;color:white}
+.stage-option small{font:700 11px monospace;color:#85f7ff;letter-spacing:1px}
+.stage-option strong{font-size:23px;letter-spacing:2px}
+.stage-option span{font-size:12px}
+</style>

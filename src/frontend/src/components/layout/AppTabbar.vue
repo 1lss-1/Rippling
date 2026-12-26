@@ -5,6 +5,9 @@
   保留 data-tour="tabbar" 供首次使用引导定位。
 -->
 <script setup lang="ts">
+import FlightIcon from "../season/FlightIcon.vue"
+import {useSeason} from "../../stores/season"
+const season=useSeason()
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import AppSvgIcon from "./AppSvgIcon.vue";
@@ -51,13 +54,14 @@ const activeTab = computed<NavTabName | null>(() => route.path==="/apps"?"blocks
         :aria-current="activeTab === tab.name ? 'page' : undefined"
       >
         <span class="relative flex items-center justify-center">
-          <AppSvgIcon :name="tab.icon" :size="20" />
+          <FlightIcon v-if="season.active?.scene==='stage' && tab.name!=='profile'" :name="tab.name"/>
+          <AppSvgIcon v-else :name="tab.icon"  :size="20" />
           <span
             v-if="tab.name === 'notifications' && notification.hasUnread"
             class="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-primary"
           />
         </span>
-        <span class="sr-only">{{ tab.label }}</span>
+        <span :class="season.active?.scene==='stage'?'nav-caption':'sr-only'">{{ tab.name==='profile'?'我的':tab.label }}</span>
       </RouterLink>
     </div>
   </nav>

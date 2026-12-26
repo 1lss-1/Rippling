@@ -13,11 +13,11 @@ import type { SiteConfigTheme } from "../types";
 export type ThemePreset = SiteConfigTheme["preset"];
 
 /** 顺序即设置页里的显示顺序 */
-export const PRESET_ORDER: ThemePreset[] = ["light", "dark", "campus", "warm","stellar"];
+export const PRESET_ORDER: ThemePreset[] = ["light", "dark", "stellar"];
 
 export const PRESET_LABELS: Record<ThemePreset, string> = {
   stellar:"星间舞台",
-  light: "明亮",
+  light: "正常",
   dark: "深色",
   campus: "校园",
   warm: "暖色",
@@ -99,6 +99,7 @@ export function normalizeTheme(input: unknown): SiteConfigTheme | null {
 export function coerceSiteTheme(input: unknown): SiteConfigTheme {
   if (!input || typeof input !== "object") return DEFAULT_THEME;
   const raw = input as Record<string, unknown>;
+  if(raw.preset==="warm"||raw.preset==="campus")return DEFAULT_THEME;
   const preset = isPreset(raw.preset) ? raw.preset : "light";
   const base = PRESET_COLORS[preset];
   const pick = (key: "primaryColor" | "backgroundColor" | "textColor" | "accentColor") =>

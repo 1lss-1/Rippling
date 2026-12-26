@@ -18,15 +18,19 @@ const encore=[
 const date=computed(()=>new Date(s.day*dayMs).toISOString().slice(5,10).replace('-','.'))
 </script>
 <template>
-<section v-if="card" class="pass-wrap" :class="{folded:s.compact}">
+<section v-if="card" class="pass-wrap" :class="{folded:s.compact,flightpass:card.id==='stage'}">
   <button v-if="s.compact" class="w-full text-left" @click="s.fold()">{{card.colors[4]}}　{{card.name}} · 展开{{card.id==='stage'?'门票':'明信片'}}</button>
   <div v-else class="pass" :style="{background:card.colors[0]}">
     <button type="button" class="face" :aria-expanded="back" @click="back=!back">
       <Scenery :card="card"/>
       <span class="face-text" v-if="!back">
-        <small>{{s.preview?'试穿':date}}　/　{{card.id==='stage'?'Δ × F　LIVE':card.name}}</small>
+        <small v-if="card.id==='stage'">MACROSS　Δ × F</small>
+        <small v-else>{{s.preview?'试穿':date}}　/　{{card.name}}</small>
         <strong>{{card.title}}</strong>
-        <span class="hint">{{card.id==='stage'?'前排 '+seat+' · 查看票根':'翻面读信'}}　↗</span>
+        <span v-if="card.id==='stage'" class="itinerary">
+          <span>DATE<b>{{date}}</b></span><i></i><span>SEAT<b>A{{seat}}</b></span>
+        </span>
+        <span v-else class="hint">翻面读信　↗</span>
       </span>
       <span class="face-text reverse" :class="{ticket:card.id==='stage'}" v-else>
         <small>{{card.name}}　/　{{card.id==='stage'?'ADMIT ONE':'致今天的你'}}</small>
@@ -67,4 +71,18 @@ const date=computed(()=>new Date(s.day*dayMs).toISOString().slice(5,10).replace(
 }
 @keyframes open-pass{from{transform:translateY(5px);opacity:.4}}
 @keyframes seal{from{transform:scale(1.6) rotate(-32deg);opacity:.2}}
+ .flightpass:not(.folded){padding:0}
+.flightpass .pass{height:clamp(136px,36vw,204px);mask:none;border-radius:0}
+.flightpass .face-text:not(.reverse){gap:6px;background:linear-gradient(90deg,#08112bf7,#101838aa 28%,transparent 63%),linear-gradient(0deg,#0713317a,transparent 32%)}
+.flightpass .face-text small{color:#86f3ff;letter-spacing:2px;font:700 10px monospace}
+.flightpass .face-text strong{font:900 italic clamp(25px,7vw,38px)/1.18 sans-serif;letter-spacing:.06em}
+.itinerary{display:flex;align-items:center;gap:9px;margin-top:6px;font:9px monospace;letter-spacing:1px;color:#abc6e8}
+.itinerary b{display:block;font:600 14px monospace;color:white}
+.itinerary i{height:20px;border-left:1px solid #ffffff70;transform:skew(-12deg)}
+.flightpass .stub{position:absolute;right:8px;inset-block:8px;width:44px;border:none;background:none;justify-content:space-between;align-items:flex-end}
+.flightpass .stub button{background:#071531b8;border:1px solid #ffffff40;border-radius:50%;width:34px;height:34px;line-height:1}
+.flightpass .stub .stamp{width:44px;height:52px;border-radius:13px;display:grid;place-items:center;padding:5px;color:#d9ffff}
+.flightpass .stamp b{font-size:16px;width:23px;height:23px;line-height:21px;border:1px solid}
+.flightpass .ticket{padding-right:33%}
+.flightpass .ticket::after{right:18%;width:9%}
 </style>

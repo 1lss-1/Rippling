@@ -7,6 +7,9 @@
   - 平板折叠态通过 reka-ui Tooltip 悬停提示名称
 -->
 <script setup lang="ts">
+import FlightIcon from "../season/FlightIcon.vue"
+import {useSeason} from "../../stores/season"
+const season=useSeason()
 import { getMyPermissions } from "../../utils/myPermissions";
 import { hasPermission, PERM_ACCESS_ADMIN_PANEL } from "../../utils/permission";
 import { watch, computed, onBeforeUnmount, onMounted, shallowRef } from "vue";
@@ -148,7 +151,8 @@ function itemClass(item: SidebarItem): string {
                 :aria-label="item.label"
               >
                 <span class="relative flex shrink-0 items-center justify-center">
-                  <AppSvgIcon :name="item.icon" :size="21" />
+                  <FlightIcon v-if="season.active?.scene==='stage' && ['home','blocks','notifications'].includes(item.name)" :name="item.name"/>
+                  <AppSvgIcon v-else :name="item.icon"  :size="21" />
                   <span
                     v-if="item.badgeDot"
                     class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-accent-warm ring-2 ring-[var(--bg-canvas)]"

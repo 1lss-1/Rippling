@@ -14,10 +14,11 @@ export const useSeason=defineStore('season',()=>{
   const day=ref(chinaDay(Date.now()))
   const auto=ref(read('auto')!=='off')
   const preview=ref('')
+  const canPreview=import.meta.env.VITE_LAB_PREVIEW==='1'
   const album=ref((read('album')||'').split(',').filter(Boolean))
   const folded=ref(read('folded')||'')
   const today=computed(()=>forDay(day.value))
-  const active=computed(()=>calendar.find(c=>c.id===preview.value) ||
+  const active=computed(()=>(canPreview && calendar.find(c=>c.id===preview.value)) ||
     (auto.value && today.value) || (theme.preset==='stellar'?stage:null))
   const serial=computed(()=>day.value+'-'+active.value?.id)
   const compact=computed(()=>folded.value===serial.value)
@@ -58,5 +59,5 @@ export const useSeason=defineStore('season',()=>{
     root.style.setProperty('--scene-bright',c?.colors[2]||'')
     root.style.setProperty('--scene-tint',c?.colors[3]||'')
   },{immediate:true})
-  return {auto,preview,today,active,day,compact,fold,collect,album,start}
+  return {canPreview,auto,preview,today,active,day,compact,fold,collect,album,start}
 })

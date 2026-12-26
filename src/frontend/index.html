@@ -36,7 +36,7 @@
           if (!raw) return;
           var t = JSON.parse(raw);
           var hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-          if (!t || !hex.test(t.primaryColor) || !hex.test(t.backgroundColor) ||
+          if (!t || !["light","dark","stellar"].includes(t.preset) || !hex.test(t.primaryColor) || !hex.test(t.backgroundColor) ||
               !hex.test(t.textColor) || !hex.test(t.accentColor)) return;
           var root = document.documentElement;
           if (typeof t.preset === "string") root.setAttribute("data-theme", t.preset);

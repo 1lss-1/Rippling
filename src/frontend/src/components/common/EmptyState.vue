@@ -22,7 +22,7 @@ withDefaults(
 
 <template>
   <div class="flex flex-col items-center justify-center px-6 py-12 text-center sm:py-16">
-    <div v-if="season.active" class="relative overflow-hidden rounded-xl w-36 aspect-[3/1]"><Scenery :card="season.active"/></div>
+    <div v-if="season.active && $route.name!=='user-profile'" class="relative overflow-hidden rounded-xl w-36 aspect-[3/1]"><Scenery :card="season.active"/></div>
     <span v-else
       class="flex h-12 w-12 items-center justify-center rounded-full bg-hover text-ink-muted"
     >

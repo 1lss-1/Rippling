@@ -247,6 +247,9 @@ async function main() {
     );
 
     // ---------- 2. 点「深色」 ----------
+    check("一级菜单只显示正常与深色两个预设", await evaluate(
+      `Array.from(document.querySelectorAll('[data-skin]')).map(el => el.dataset.skin).join(',') === 'light,dark'`
+    ));
     const clickedDark = await clickByText("深色");
     await sleep(300);
     const t2 = await themeNow();
@@ -274,14 +277,14 @@ async function main() {
     );
 
     // ---------- 4. 管理员改全站主题 → 自定义的人不该变 ----------
-    const siteAfter = { ...siteBefore, theme: { preset: "warm", primaryColor: "#f97316", backgroundColor: "#fffbeb", textColor: "#431407", accentColor: "#ef4444" } };
+    const siteAfter = { ...siteBefore, theme: { preset: "light", primaryColor: "#f97316", backgroundColor: "#fffbeb", textColor: "#431407", accentColor: "#ef4444" } };
     const put = await api("/api/admin/config", { method: "PUT", body: JSON.stringify(siteAfter) });
     check("管理员改全站主题（HTTP 200）", put.status === 200, `HTTP ${put.status} ${put.text.slice(0, 120)}`);
 
     await goto("/settings");
     const t4 = await themeNow();
     check(
-      "全站换成暖色后，自定义用户仍然是深色",
+      "全站换成自定义浅色后，自定义用户仍然是深色",
       t4.attr === "dark" && t4.source === "local",
       `实际 ${t4.attr}/${t4.source}`
     );
@@ -293,17 +296,22 @@ async function main() {
     check("点得到「恢复跟随全站」", clickedFollow === true);
     check(
       "恢复后立刻变成全站的新主题（证明第 4 条不是空转）",
-      t5.attr === "warm" && t5.source === "site" && !t5.stored,
+      t5.attr === "light" && t5.source === "site" && !t5.stored,
       `实际 ${t5.attr}/${t5.source}/stored=${t5.stored}`
     );
     check(
-      "暖色那套的具体颜色也真的用上了（--c-bg = #fffbeb）",
+      "自定义浅色那套的具体颜色也真的用上了（--c-bg = #fffbeb）",
       t5.bg.toLowerCase() === "#fffbeb",
       `实际 ${t5.bg}`
     );
-    writeFileSync(`${SHOT_DIR}/02-warm.png`, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+    writeFileSync(`${SHOT_DIR}/02-light.png`, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
 
     // ---------- 6. 颜色微调（所有人可用） ----------
+    await evaluate(`document.querySelector('[aria-controls="wardrobe"]').click()`);
+    await sleep(150);
+    check("星间舞台只在其他装扮中显示", await evaluate(
+      `!!document.querySelector('#wardrobe [data-skin="stellar"]') && !document.querySelector('[data-skin="campus"],[data-skin="warm"]')`
+    ));
     const colorOk = await evaluate(
       `(() => {
          const input = document.querySelector('input[type="color"]');
@@ -319,7 +327,7 @@ async function main() {
     check("设置页有颜色微调框", colorOk === true);
     check(
       "改主色立即生效，预设不变",
-      t6.primary.toLowerCase() === "#ff0000" && t6.attr === "warm" && stored6?.primaryColor === "#ff0000",
+      t6.primary.toLowerCase() === "#ff0000" && t6.attr === "light" && stored6?.primaryColor === "#ff0000",
       `实际 primary=${t6.primary} preset=${t6.attr} stored=${t6.stored}`
     );
 
@@ -329,7 +337,7 @@ async function main() {
     const t7 = await themeNow();
     check(
       "半份主题（缺颜色）不回落到坏数据，而是丢掉并跟随全站",
-      t7.attr === "warm" && t7.source === "site" && !t7.stored,
+      t7.attr === "light" && t7.source === "site" && !t7.stored,
       `实际 ${t7.attr}/${t7.source}/stored=${t7.stored}`
     );
 

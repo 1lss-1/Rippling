@@ -52,7 +52,7 @@ function onUpdate(val: string | number): void {
       <TabsTrigger
         :data-tour="item.value==='reports'?'review-entry':item.value==='tickets'?'feedback-entry':undefined"
         v-for="item in items"
-        :key="item.value"
+        :key="item.value" :data-tour-tab="item.value"
         :value="item.value"
         :disabled="item.disabled"
         class="relative shrink-0 whitespace-nowrap px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink disabled:opacity-40 data-[state=active]:font-semibold data-[state=active]:text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-[2px] after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity after:content-[''] data-[state=active]:after:opacity-100"

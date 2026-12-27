@@ -1,20 +1,7 @@
-/**
- * 首次使用引导（onboarding tour）的状态与步骤
- *
- * 状态存 localStorage：unseen / skipped / done。
- *   只有 unseen 会自动弹出欢迎卡片；跳过和走完都记下来，不再打扰。
- *   设置页 → 「重新观看使用引导」可以把状态改回 unseen 并立刻打开。
- *
- * 每一步都可以带：
- *   route  —— 先跳到这个路由
- *   target —— 要高亮的元素（页面里挂 data-tour="xxx"）
- * 目标找不到时（页面结构变了 / 手机上不渲染桌面侧栏）自动跳过这一条，
- * 而不是卡住整段引导。
- */
-
+/** 按账号保存引导进度。入口和到达后的说明共用一个步骤。 */
 import { apiGet } from "../api/client";
 import { ref } from "vue";
-import { getRecommendFeed } from "../api/recommend";
+
 
 export type TourStatus = "unseen" | "skipped" | "done";
 
@@ -51,7 +38,9 @@ export function writeTourStatus(status: TourStatus): void {
 
 export interface TourStep {
   id: string;
-  /** 需要先导航到的路由（不写 = 停在当前页） */
+  /** 在当前页先展示入口，再导航到 route。 */
+  entry?: string;
+  action?: string;
   route?: string;
   /** 高亮目标选择器（不写 = 居中的说明卡片） */
   target?: string;
@@ -59,129 +48,64 @@ export interface TourStep {
   body: string;
 }
 
-export const WELCOME_STEP: TourStep = {
-  id: "welcome",
-  title: "第一次来？用一分钟熟悉一下",
-  body: "先看看怎么浏览校园动态、发帖和查看消息。你可以随时跳过，之后在设置里重新打开引导。",
+const welcome: TourStep = {
+  id: "welcome", title: "跟着点一次，记住常用入口",
+  body: "点亮起的按钮亲自试试，或选「演示点击」跟着看。随时可以跳过，之后在设置里重看。",
 };
 
-export const FINISH_STEP: TourStep = {
-  id: "finish",
-  title: "就这些，开始用吧",
-  body: "遇到问题或想创建社区？前往「我的主页」里的「反馈中心」。",
-};
+const nav = (name: string) => `[data-tour-nav="${name}"]`;
+const back = '[data-tour="return"]';
 
-/** 首页第一条帖子的 id（用于「帖子详情」那一步），由首页加载后回填 */
-export const tourContext = { firstPostId: null as string | null };
-
-export function setTourFirstPostId(id: string | null): void {
-  tourContext.firstPostId = id;
-}
-
-/** 兜底：首页还没加载完时，自己问一次推荐流 */
-async function resolveFirstPostId(): Promise<string | null> {
-  if (tourContext.firstPostId) return tourContext.firstPostId;
-  try {
-    const feed = await getRecommendFeed();
-    const first = (feed.items ?? []).find((item) => item.type === "post");
-    return first ? first.id : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 组装步骤序列
- *
- */
-export async function buildTourSteps(): Promise<TourStep[]> {
-  const firstPostId = await resolveFirstPostId();
-
-  const steps: TourStep[] = [
-    WELCOME_STEP,
-    ...(layoutEnabled?[{id:"layouts",route:"/",title:"选择首页布局",body:"单列适合读长帖和讨论，双列适合看图片。点选下方预览，随时可用首页右上角的图标切换。"}]:[]),
-    {id:"home-feed",route:"/",title:"为你推荐和正在关注",body:"校园公告排在推荐页首条。切换到「正在关注」，只看你关注的人。"},
-    {
-      id: "home-fab",
-      route: "/",
-      target: '[data-tour="home-fab"]',
-      title: "发帖",
-      body: "点右下角的发布按钮。帖子默认发到全校广场，也可以选择社区或设为仅自己可见。",
-    },
-    {
-      id: "tabbar",
-      route: "/",
-      target: '[data-tour="tabbar"]',
-      title: "五个主入口",
-      body: "从底部切换主页、搜索、个人主页、社区和消息。",
-    },
-    {
-      id: "blocks",
-      route: "/blocks",
-      target: '[data-tour="blocks-list"]',
-      title: "社区",
-      body: "这里可以查看已加入的社区，也可以申请加入新社区。",
-    },
-    {
-      id: "apps",
-      route: "/apps",
-      target: '[data-tour="apps-list"]',
-      title: "应用",
-      body: "在社区页切到「校园应用」，可查看校园档案，也可进入反馈中心提交申诉或查看处理进度。",
-    },
-    {
-      id: "profile",
-      route: "/profile",
-      target: '[data-tour="profile-menu"]',
-      title: "我的",
-      body: "点「编辑资料」更新个人信息，在「更多」中查看收藏、校园档案和反馈中心。",
-    },
-    {
-      id: "search",
-      route: "/search",
-      target: '[data-tour="search-tabs"]',
-      title: "搜索页",
-      body: "先看近 7 天校园热点，或输入关键词按分类查找。",
-    },
-  ];
-
-  if (firstPostId) {
-    steps.push({
-      id: "post-detail",
-      route: `/post/${firstPostId}`,
-      target: '[data-tour="post-actions"]',
-      title: "帖子详情",
-      body: "点爱心点赞，在底部写回复。选择匿名后，其他人会看到「匿名用户」。",
+export async function buildTourSteps(workbenchOnly = false): Promise<TourStep[]> {
+  const steps: TourStep[] = [welcome];
+  if (!workbenchOnly) {
+    if (layoutEnabled) steps.push({
+      id:"layouts", route:"/", title:"选一个喜欢的首页布局",
+      body:"点选下方预览。以后点首页右上角的图标，就能在单列和双列之间切换。"
     });
+    steps.push(
+      {id:"home-feed",route:"/",target:".stream-tabs",title:"浏览校园动态",body:"「为你推荐」里有全校动态和置顶公告。「正在关注」只看你关注的人。"},
+      {id:"post-detail",entry:'[data-tour="home-feed"] [data-tour-post]',action:"打开一条帖子",target:'[data-tour="post-actions"]',title:"参与讨论",body:"在这里点赞、收藏或分享。在底部写下回复，点发送前还可以修改。"},
+      {id:"back-post",entry:back,action:"返回首页",route:"/",title:"回到首页",body:"接下来试着打开发帖页。"},
+      {id:"compose",entry:'[data-tour="home-fab"],[data-tour-nav="compose"]',action:"打开发帖页",route:"/post/create",target:'[aria-label="发布类型"]',title:"选择发布类型",body:"可以发帖子、投票或匿名留言。发帖默认面向全校，也可以选择已加入的社区或仅自己可见。引导不会发布内容。"},
+      {id:"back-compose",entry:back,action:"退出发帖页",route:"/",title:"回到首页",body:"接下来试试搜索。"},
+      {id:"search",entry:'[data-tour-nav="search"],[data-tour="header-search"]',action:"打开搜索",route:"/search",target:'[data-tour="search-tabs"]',title:"搜索校园内容",body:"不输入关键词时可以看校园热点。输入关键词后，用这里的分类筛选结果。"},
+      {id:"blocks",entry:nav("blocks"),action:"进入社区",route:"/blocks",target:'[data-tour="blocks-list"] > div:first-child',title:"发现社区",body:"你可以浏览各个社区的帖子。加入社区后，就能在里面发帖。"},
+      {id:"apps",entry:'[data-tour="blocks-list"] a[href="/apps"]',action:"打开校园应用",route:"/apps",target:'[data-tour="apps-list"] section:first-child',title:"校园应用",body:"在这里查看投票、匿名留言和私信。往下还有校园档案和社团服务。"},
+      {id:"messages",entry:nav("notifications"),action:"查看通知",route:"/notifications",target:'[aria-label="通知类型筛选"]',title:"通知与私信",body:"切换到「私信」查看最近的对话。「全部已读」只清除未读标记，会保留消息。"},
+      {id:"profile",entry:nav("profile"),action:"打开我的主页",route:"/profile",target:'main a[href="/settings"]',title:"你的个人主页",body:"点「设置」修改个人资料、外观和阅读偏好。切到「更多」可以找到收藏和校园档案。"},
+    );
   }
-
   try {
-    const me=await apiGet<{maintenance:boolean;review:boolean;clubs:unknown[]}>("/api/campus/me",{silentError:true});
-    if(me.maintenance||me.review||me.clubs.length){
-      const path:TourStep[]=me.maintenance?[
-        {id:"usage",route:"/maintenance",target:'[data-tour="usage"]',title:"用量周报",body:"切换上传张数和字节数，选择某周查看记录。"},
-        {id:"backup",route:"/maintenance",target:'[data-tour="backup"]',title:"备份与恢复",body:"确认数据库、图片和代码恢复点。未核实的状态不视为备份成功。"}
-      ]:me.review?[
-        {id:"case-filter",route:"/admin",target:'[data-tour="case-filter"]',title:"自选案件",body:"按类别选择案件，隐私风险优先。初审保留即可结案。复审需要另一位管理员。"},
-        {id:"choose-case",route:"/admin",target:'[data-tour="choose-case"]',title:"推荐接单",body:"先核对原帖和举报材料。可直接选用常用判定语，或点击「添加常用判定语」保存自己的模板。"}
-      ]:[{id:"club-terms",route:"/clubs",title:"社团任期",body:"点开社团的「管理社区」，在「资料」上传图标、编辑介绍，在「申请」全选并批准加入。"}];
-      steps.splice(layoutEnabled?2:1,0,{
-        id:"my-home",route:"/",target:innerWidth<768?'[data-tour="my-home"]':'[data-tour="desktop-home"]',
-        title:"我的主页",body:"从个人主页进入管理工作台或查看更多个人功能。"
-      },{
-        id:"role-entry",route:me.maintenance||me.review?"/admin":"/profile",
-        target:me.maintenance?'[data-tour="maintenance-entry"]':me.review?'[data-tour="review-entry"]':'[data-tour="club-entry"]',
-        title:me.maintenance?"维护中心":me.review?"开始审核":"管理我的社团",
-        body:me.maintenance?"管理站点与社团任期。":me.review?"保留可以直接结案，建议撤下需交另一人复审。":"仅在任职社团内补充有来源的批注，不能投删帖票。"
-      },...(me.review?[
-        {id:"limits",route:"/admin",target:'[data-tour="admin-tabs"]',title:"限时封禁",body:"核对昵称和用户 ID，选择时长并说明原因。学生仍可申诉。到期自动解封，也可以提前解除。"},
-        {id:"notices",route:"/admin",target:'[data-tour="admin-tabs"]',title:"首页公告",body:"打开「首页公告」，核对标题、正文与配图后发布。新公告会替换首条，旧公告保留为普通帖子。"},
-        {id:"feedback",route:"/admin",target:'[data-tour="feedback-entry"]',title:"处理反馈",body:"在待处理列表查看工单和附件。回复前核对申请内容，不要公开个人信息。"}
-      ]:[]),...path);
-      if(me.maintenance)steps.push({id:"distribution",title:"推荐管理",body:"打开公开帖详情，展开「推荐管理」。填写原因后可推流、限流或提前恢复正常。"});
+    const me = await apiGet<{maintenance:boolean;review:boolean;clubs:unknown[]}>("/api/campus/me",{silentError:true});
+    if (me.review || me.maintenance) {
+      steps.push({id:"admin",route:"/admin",entry:workbenchOnly ? undefined : '[data-tour="admin-entry"]',action:"进入管理工作台",target:'[data-tour="admin-tabs"]',title:"先处理举报和工单",body:"举报处理用于核查违规内容，工单处理用于答复同学。演示只查看页面，不会接单或提交判定。"});
+      if (me.review) {
+        const tab = (key:string, title:string, body:string):TourStep => ({
+          id:key,entry:`[data-tour="admin-tabs"] [data-tour-tab="${key}"]`,action:"查看"+title,
+          route:"/admin?tab="+key,target:'[data-tour="admin-panel"]',title,body
+        });
+        steps.push(
+          tab("reports","举报处理","按类别筛选，优先核查隐私风险。核对原帖和举报材料后可选用常用判定语。建议撤下时需要另一位管理员复审。"),
+          tab("tickets","工单处理","先阅读申请和附件，再回复提交人。不要在公开页面转发个人信息。"),
+          tab("notice","首页公告","确认标题、正文和配图。新公告会替换推荐页首条，旧公告保留为普通帖子。"),
+          tab("users","用户管理","核对昵称和用户 ID，再选择封禁时长并说明原因。学生仍可申诉，到期自动恢复。")
+        );
+      }
+      if (me.maintenance) steps.push(
+        {id:"usage",entry:'[data-tour="maintenance-entry"]',action:"打开系统维护",route:"/maintenance",target:'[data-tour="usage"]',title:"用量周报",body:"切换上传张数和字节数，选择某周查看记录。"},
+        {id:"backup",route:"/maintenance",target:'[data-tour="backup"]',title:"备份与恢复",body:"检查数据库、图片和代码的恢复点。未核实的状态不代表备份成功。"}
+      );
+      if (me.maintenance && !workbenchOnly) {
+        const post = steps.find(s=>s.id==="post-detail");
+        if(post) post.body += "展开「推荐管理」可调整公开帖的推荐强度。";
+      }
+    } else if (me.clubs.length) {
+      const apps = steps.find(s=>s.id==="apps");
+      if(apps) apps.body = "在「社团认证与创建社区」中管理社团任期。进入自己的社区，可以更新图标、编辑介绍和批量审批加入申请。";
     }
-  } catch { /* 没有确认权限时不引导进入管理页 */ }
-  steps.push(FINISH_STEP);
+  } catch { /* 权限未确认时仅展示通用步骤 */ }
+  steps.push({id:"finish",title:"已经走完了",body:workbenchOnly?"现在可以回到工作台处理待办。":"以后想再看一次，可以在「我的主页」的「设置」里重开引导。",route:workbenchOnly?"/admin":"/"});
   return steps;
 }
 

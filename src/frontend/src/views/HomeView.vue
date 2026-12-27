@@ -11,7 +11,6 @@ import FeedSkeleton from "../components/common/FeedSkeleton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import ErrorState from "../components/common/ErrorState.vue";
 import { getRecommendFeed } from "../api/recommend";
-import { setTourFirstPostId } from "../utils/onboarding";
 import { readFeedSnapshot, writeFeedSnapshot } from "../utils/feedCache";
 import { useAuthStore } from "../stores/auth";
 import type { PinnedItemInfo, RecommendItem } from "../types";
@@ -100,8 +99,6 @@ async function loadFeed(silent = false): Promise<void> {
       items: items.value,
       nextCursor: nextCursor.value,
     });
-    const firstPost = items.value.find((item) => item.type === "post");
-    setTourFirstPostId(firstPost ? firstPost.id : null);
     if (!pinnedTouched.value) {
       const viewed = new Set(readViewedPinned());
       pinnedCollapsed.value =
@@ -188,8 +185,6 @@ onMounted(() => {
     items.value = snapshot.items.filter(visible);
     nextCursor.value = snapshot.nextCursor;
     loading.value = false;
-    const firstPost = items.value.find((item) => item.type === "post");
-    setTourFirstPostId(firstPost ? firstPost.id : null);
   }
   void loadFeed(Boolean(snapshot));
 });

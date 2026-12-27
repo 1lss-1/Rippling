@@ -22,7 +22,7 @@ import AppSidebar from "./AppSidebar.vue";
 import AppTabbar from "./AppTabbar.vue";
 import OnboardingTour from "../onboarding/OnboardingTour.vue";
 import { useAuthStore } from "../../stores/auth";
-import { buildTourSteps, readTourStatus, startTour } from "../../utils/onboarding";
+import { buildTourSteps, readTourStatus, startTour, tourOpen } from "../../utils/onboarding";
 
 const MEMOS_ROUTE_NAMES = new Set([
   "confession",
@@ -38,7 +38,7 @@ const workspace = computed(() =>
 const modal=ref(false);
 watch(()=>route.name, name=>{
   modal.value=false;
-  try { modal.value=name==="post-create" && localStorage.getItem("ly.composer")==="modal"; } catch {}
+  try { modal.value=!tourOpen.value && name==="post-create" && localStorage.getItem("ly.composer")==="modal"; } catch {}
 },{immediate:true});
 function closeEditor(){
   if(history.state?.back) router.back();
@@ -55,22 +55,19 @@ const surfaceMode = computed<"elk" | "memos">(() =>
 );
 
 /** 首次使用引导：仅对已登录且未看过的用户自动触发一次 */
-async function maybeAutoStart(): Promise<void> {
-  if (readTourStatus() !== "unseen") return;
-  try {
-    const steps = await buildTourSteps();
-    if (!steps.length) return;
-    startTour(steps);
-  } catch {
-    // 引导拼装失败时静默忽略，不影响正常使用
-  }
-}
-
 watch(
-  () => auth.loaded,
-  (loaded) => {
-    if (!loaded || !auth.isLoggedIn) return;
-    setTimeout(() => void maybeAutoStart(), 700);
+  () => [auth.loaded, auth.userId, route.path] as const,
+  ([loaded, userId, path], _, onCleanup) => {
+    if (!loaded || !userId || path !== "/" || tourOpen.value || readTourStatus() !== "unseen") return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const steps = await buildTourSteps();
+      if (!cancelled && !tourOpen.value && readTourStatus() === "unseen") startTour(steps);
+    }, 700);
+    onCleanup(() => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    });
   },
   { immediate: true }
 );

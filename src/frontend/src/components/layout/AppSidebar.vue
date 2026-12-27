@@ -145,7 +145,7 @@ function itemClass(item: SidebarItem): string {
           <TooltipRoot v-for="item in navItems" :key="item.name">
             <TooltipTrigger as-child>
               <RouterLink
-                :to="item.to" :data-tour="item.name==='profile'?'desktop-home':undefined"
+                :to="item.to" :data-tour-nav="item.name" :data-tour="item.name==='profile'?'desktop-home':undefined"
                 class="flex h-11 w-full items-center justify-center gap-3.5 rounded-lg pressable lg:justify-start lg:px-3"
                 :class="itemClass(item)"
                 :aria-label="item.label"
@@ -185,7 +185,7 @@ function itemClass(item: SidebarItem): string {
         <TooltipRoot>
           <TooltipTrigger as-child>
             <RouterLink
-              to="/post/create"
+              to="/post/create" data-tour-nav="compose"
               class="btn-primary h-11 w-full !rounded-full !px-0 lg:!px-4"
               aria-label="发布帖子"
             >

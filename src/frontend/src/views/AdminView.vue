@@ -9,7 +9,7 @@ import AppTabs, { type TabOption } from "../components/common/AppTabs.vue";
 import AdminSummaryPanel from "../components/admin/AdminSummaryPanel.vue";
 import ClubGrant from "../components/ClubGrant.vue";
 import {buildTourSteps,startTour} from "../utils/onboarding";
-async function replay(){startTour(await buildTourSteps())}
+async function replay(){startTour(await buildTourSteps(true))}
 import Announcement from "../components/admin/Announcement.vue";
 import Suspensions from "../components/admin/Suspensions.vue";
 import AdminUserPanel from "../components/admin/AdminUserPanel.vue";
@@ -129,7 +129,7 @@ onMounted(async () => {
         />
       </div>
 
-      <div class="pb-10">
+      <div data-tour="admin-panel" class="pb-10">
         <CampusView v-if="activeTab==='reports'" :moderating="true" :other-reports="canTicket" :other-count="workload?.other" @refresh="refresh" />
         <TicketListView v-else-if="activeTab==='tickets'" staff @refresh="refresh" />
         <AdminDatabasePanel v-else-if="activeTab==='database'" :can-query="canEditDatabase"/>

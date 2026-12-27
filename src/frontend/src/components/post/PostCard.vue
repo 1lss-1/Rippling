@@ -121,7 +121,7 @@ async function react(action: "like" | "save") {
 
 
 <template>
-  <article class="feed-row-interactive discussion" role="link" aria-label="打开帖子"
+  <article :data-tour-post="post.id" class="feed-row-interactive discussion" role="link" aria-label="打开帖子"
     tabindex="0" @click="openDetail" @keydown.enter.self="openDetail">
     <RouterLink v-if="authorProfileLink" :to="authorProfileLink" :aria-label="authorName" @click.stop>
       <UserAvatar :src="post.author?.avatar" :name="authorName" size="lg" />

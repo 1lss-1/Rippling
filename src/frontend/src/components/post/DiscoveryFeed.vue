@@ -71,6 +71,7 @@ const columns = computed(() => {
       <RouterLink
         v-for="card in column"
         :key="card.item.type + card.item.id"
+        :data-tour-post="card.item.type === 'post' ? card.item.id : undefined"
         :to="{ name: card.item.type + '-detail', params: { id: card.item.id } }"
         class="block overflow-hidden rounded-xl bg-canvas hover:bg-hover focus-visible:ring-2"
       >

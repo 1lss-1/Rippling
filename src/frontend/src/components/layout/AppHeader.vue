@@ -82,7 +82,7 @@ function goBack(): void {
       <!-- 返回按钮 -->
       <button v-if="!primary || !auth.isLoggedIn" type="button"
         class="-ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-hover pressable"
-        aria-label="返回"
+        aria-label="返回" data-tour="return"
         @click="goBack"
       >
         <AppSvgIcon name="back" :size="20" />

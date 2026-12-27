@@ -48,7 +48,7 @@ const activeTab = computed<NavTabName | null>(() => route.path==="/apps"?"blocks
       <RouterLink
         v-for="tab in TABS"
         :key="tab.name"
-        :to="tab.path" :data-tour="tab.name==='profile'?'my-home':undefined"
+        :to="tab.path" :data-tour-nav="tab.name" :data-tour="tab.name==='profile'?'my-home':undefined"
         class="flex flex-col items-center justify-center h-[52px] text-ink pressable"
         :aria-label="tab.label"
         :aria-current="activeTab === tab.name ? 'page' : undefined"

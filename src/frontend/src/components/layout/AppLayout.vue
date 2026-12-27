@@ -12,9 +12,10 @@
     - 其余路由挂 data-surface="elk"（通透主画布 --bg-canvas）
 -->
 <script setup lang="ts">
+import {useMotionStore} from "../../stores/motion";
 import AppDialog from "../common/AppDialog.vue";
 import { useRouter } from "vue-router";
-import { computed, watch,ref } from "vue";
+import { computed, watch,ref, onBeforeUnmount, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import AppHeader from "./AppHeader.vue";
 import AppRightRail from "./AppRightRail.vue";
@@ -32,6 +33,43 @@ const MEMOS_ROUTE_NAMES = new Set([
 
 const route = useRoute();
 const router = useRouter();
+const navigating=ref(false);
+const motion=useMotionStore();
+let position=history.state?.position ?? 0;
+let pending="", timer=0;
+let animation:Animation|undefined;
+function settle(){
+  clearTimeout(timer);
+  pending="";
+  navigating.value=false;
+}
+const stopStart=router.beforeEach(to=>{
+  settle();
+  pending=to.fullPath;
+  timer=window.setTimeout(()=>{navigating.value=true},180);
+});
+const stopError=router.onError(settle);
+const stopEnd=router.afterEach(async(to,from,failure)=>{
+  if(pending===to.fullPath)settle();
+  if(failure)return;
+  const next=history.state?.position ?? position;
+  const back=next<position;
+  position=next;
+  animation?.cancel();
+  if(motion.reduced || to.path===from.path || tourOpen.value)return;
+  await nextTick();
+  if(route.fullPath!==to.fullPath)return;
+  const main=document.getElementById("main-content");
+  if(!main?.animate)return;
+  const primary=["/","/search","/notifications","/blocks","/profile","/apps"];
+  const swap=primary.includes(to.path)&&primary.includes(from.path);
+  // A transformed ancestor would temporarily move fixed compose and reply controls.
+  const shift=swap || main.querySelector(".fixed,.compose-fab") ? 0 : back?-14:18;
+  animation=main.animate([{opacity:.48,transform:shift?`translateX(${shift}px)`:"none"},{opacity:1,transform:"none"}],
+    {duration:swap?145:195,easing:"cubic-bezier(.2,.75,.25,1)"});
+});
+onBeforeUnmount(()=>{stopStart();stopEnd();stopError();settle();animation?.cancel()});
+
 const workspace = computed(() =>
   ["review", "maintenance", "admin", "admin-log", "clubs"].includes(String(route.name))
 );
@@ -86,6 +124,9 @@ watch(
       跳到主内容
     </a>
     <div class="mx-auto flex min-h-screen min-h-dvh w-full max-w-layout justify-center">
+      <div v-if="navigating" role="status" class="route-progress fixed inset-x-0 top-0 z-50 h-0.5 bg-accent-soft">
+        <span class="sr-only">正在打开页面</span>
+      </div>
       <!-- 左侧导航（平板 68px 图标栏 / 桌面 232px 完整导航） -->
       <AppSidebar />
 
@@ -127,3 +168,9 @@ watch(
     <OnboardingTour />
   </div>
 </template>
+
+<style scoped>
+.route-progress::before {content:"";display:block;background:#1d9bf0;height:100%;transform-origin:left;animation:advance 3s ease-out forwards}
+@keyframes advance {from{transform:scaleX(.12)}to{transform:scaleX(.89)}}
+@media(prefers-reduced-motion:reduce){.route-progress::before{animation:none}}
+</style>

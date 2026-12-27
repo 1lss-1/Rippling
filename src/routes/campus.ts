@@ -290,13 +290,32 @@ api.post("/post", async (c) => {
 api.get("/workload", async c=>{
   const u=c.get("user")!;
   if(!can(u,PERM_ACCESS_ADMIN_PANEL))return c.json(denied,403);
-  const data=await c.env.DB.prepare(`SELECT
-    (SELECT count(*) FROM ly_case k JOIN post p ON p.id=k.postId WHERE ?=1 AND p.authorId<>?
-     AND k.state IN ('open','second','appeal') AND (k.state<>'second' OR k.firstBy<>?)) AS posts,
-    count(CASE WHEN type='report' THEN 1 END) AS other,
-    count(CASE WHEN type<>'report' THEN 1 END) AS tickets
-    FROM ticket WHERE ?=1 AND status='open' AND submittedBy<>?`)
-    .bind(+reviewer(u),u.id,u.id,+can(u,PERM_VIEW_TICKET),u.id).first();
+  const review=+reviewer(u), tickets=+can(u,PERM_VIEW_TICKET);
+  const data=await c.env.DB.prepare(`
+    WITH pending AS (
+      SELECT 'post' AS kind,k.risk AS risk,unixepoch(k.created) AS started
+      FROM ly_case k JOIN post p ON p.id=k.postId
+      WHERE ?=1 AND p.authorId<>? AND k.state IN ('open','second','appeal')
+        AND (k.state<>'second' OR k.firstBy<>?)
+      UNION ALL
+      SELECT CASE WHEN type='report' THEN 'other' ELSE 'ticket' END,0,unixepoch(createdAt)
+      FROM ticket WHERE ?=1 AND status='open' AND submittedBy<>?
+    ), completed AS (
+      SELECT unixepoch(changed)-unixepoch(created) AS elapsed FROM ly_case
+      WHERE ?=1 AND state IN ('kept','removed','restored','upheld') AND changed>=datetime('now','-7 days')
+      UNION ALL
+      SELECT unixepoch(updatedAt)-unixepoch(createdAt) FROM ticket
+      WHERE ?=1 AND status='closed' AND updatedAt>=strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')
+    )
+    SELECT count(*) FILTER (WHERE kind='post') AS posts,
+      count(*) FILTER (WHERE kind='other') AS other,
+      count(*) FILTER (WHERE kind='ticket') AS tickets,
+      count(*) FILTER (WHERE risk=1) AS privacy,
+      count(*) FILTER (WHERE started<=unixepoch()-86400) AS overdue,
+      (SELECT count(*) FROM completed) AS resolved,
+      (SELECT count(*) FROM completed WHERE elapsed BETWEEN 0 AND 86400) AS withinDay
+    FROM pending`).bind(review,u.id,u.id,tickets,u.id,review,tickets).first();
+  c.header("Cache-Control","private, no-store");
   return c.json({success:true,data});
 });
 

@@ -122,7 +122,7 @@ onMounted(async () => {
                       : 'bg-hover text-ink-muted'
                   "
                 >
-                  {{ ticketStatusLabel(ticket.status) }}
+                  {{ queue && ticket.status==='open' && Date.now()-Date.parse(ticket.createdAt)>=86400000 ? '已等满 24 小时' : ticketStatusLabel(ticket.status) }}
                 </span>
                 <time
                   :datetime="ticket.createdAt"

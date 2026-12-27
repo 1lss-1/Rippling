@@ -5,7 +5,7 @@ import FeedbackNav from "../components/FeedbackNav.vue";
 import TicketListView from "./TicketListView.vue";
 import {formatDateTime} from "../utils/format";
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute,useRouter } from "vue-router";
 import { apiGet, apiPost } from "../api/client";
 import { showToast } from "../utils/toast";
 type Row = {
@@ -35,6 +35,7 @@ const labels: Record<string, string> = {
 };
 const props=defineProps<{moderating?:boolean;otherReports?:boolean;otherCount?:number;appeals?:boolean}>();
 const emit=defineEmits(["refresh"]);
+const router=useRouter();
 const route = useRoute(),
   queue = computed(() => !!props.moderating),
   saved = computed(() => route.name === "saved");
@@ -101,11 +102,11 @@ async function load(append = false) {
   }
 }
 watch(
-  () => [route.name,route.query.group],
+  () => [route.name,route.query.group,route.query.filter],
   () => {
     if(!saved.value&&!props.appeals&&route.query.group==="other"&&(!queue.value||props.otherReports))return;
     messages.value = {};
-    filter.value = "";
+    filter.value = queue.value && ["privacy","open","second","appeal"].includes(String(route.query.filter)) ? String(route.query.filter) : "";
     void load();
   },
   { immediate: true },
@@ -162,7 +163,7 @@ async function decide(item: Row, action: string) {
         data-tour="case-filter" aria-label="案件分类"
         v-model="filter"
         class="input-base"
-        @change="load()"
+        @change="router.replace({query:{...route.query,filter:filter||undefined}})"
       >
         <option value="">全部待办</option>
         <option value="privacy">隐私风险</option>
@@ -207,7 +208,7 @@ async function decide(item: Row, action: string) {
         </div>
         <div v-if="queue" class="flex flex-wrap items-center gap-2 text-xs">
           <strong class="text-danger" v-if="row.risk">隐私风险</strong>
-          <span>已等待 {{ waitTime(row.created) }}</span>
+          <span :class="{'text-danger':Date.now()-Date.parse(row.created.replace(' ','T')+'Z')>=86400000}">已等待 {{ waitTime(row.created) }}</span>
           <button v-if="!picked" class="ml-auto text-sm font-semibold text-primary" @click="picked = row.id">
             单独查看
           </button>

@@ -15,6 +15,7 @@ export function getRecommendFeed(
   channel?: "posts" | "following"
 ): Promise<RecommendFeed> {
   return apiGet<RecommendFeed>("/api/recommend", {
+    silentError: true,
     params: { lastScore, lastId, channel },
   });
 }

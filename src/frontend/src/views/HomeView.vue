@@ -17,6 +17,12 @@ import type { PinnedItemInfo, RecommendItem } from "../types";
 
 const router = useRouter();
 let disposed=false;
+let version=0;
+const refreshing=ref(false), stale=ref(false);
+function anchor(){
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-tour="home-feed"] [data-tour-post]'))
+    .find(el=>el.getBoundingClientRect().bottom>64);
+}
 let restore=history.state?.lyReturn;
 const channels = [{key: "posts", label: "为你推荐"}, {key: "following", label: "正在关注"}] as const;
 type Channel = typeof channels[number]["key"];
@@ -25,19 +31,30 @@ function visible(item: RecommendItem) {
   return item.type === "post" && (channel.value === "posts" || (item.data.authorVisible && item.data.followed));
 }
 onBeforeRouteLeave(()=>{
-  history.replaceState({...history.state,lyReturn:{channel:channel.value,top:window.scrollY,count:items.value.length}}, "");
+  const el=anchor();
+  history.replaceState({...history.state,lyReturn:{channel:channel.value,top:window.scrollY,
+    count:items.value.length,id:el?.dataset.tourPost,offset:el?.getBoundingClientRect().top}}, "");
 });
 async function restorePosition(){
   if(!restore || disposed) return;
-  const {top,count}=restore;
+  const {top,count,id,offset}=restore;
+  const current=version;
+  const findAnchor=()=>id && document.querySelector<HTMLElement>(`[data-tour="home-feed"] [data-tour-post="${CSS.escape(id)}"]`);
   restore=null;
   // 只恢复位置和加载量。重新向服务器请求，避免复用已撤权的正文。
   for(let page=1;page<8 && items.value.length<count && nextCursor.value && !disposed;page++){
+    if(current!==version || findAnchor())break;
     await loadMore();
+    await nextTick();
     if(loadMoreError.value)break;
   }
   await nextTick();
-  requestAnimationFrame(()=>{if(!disposed)window.scrollTo({top,behavior:"instant"})});
+  requestAnimationFrame(()=>{
+    if(disposed||version!==current)return;
+    const el=findAnchor();
+    const target=el && Number.isFinite(offset)?window.scrollY+el.getBoundingClientRect().top-offset:top;
+    window.scrollTo({top:target,behavior:"instant"});
+  });
 }
 const auth = useAuthStore();
 const { discovery, setLayout } = useFeedLayout();
@@ -84,11 +101,16 @@ function markPinnedViewed(targetId: string): void {
 }
 
 async function loadFeed(silent = false): Promise<void> {
+  const current=++version;
+  observer?.disconnect();
+  refreshing.value=silent;
+  stale.value=false;
   if (!silent) loading.value = true;
   error.value = false;
   loadMoreError.value = false;
   try {
     const feed = await getRecommendFeed(undefined, undefined, channel.value);
+    if(disposed||current!==version)return;
     pinned.value = channel.value === "posts" ? (feed.pinned ?? []).filter(p => p.targetType === "post") : [];
     announcement.value=channel.value==="posts"?feed.items.find(i=>i.type==="post"&&i.data.announcement):undefined;
     pinned.value=pinned.value.filter(i=>i.targetId!==announcement.value?.id);
@@ -105,21 +127,28 @@ async function loadFeed(silent = false): Promise<void> {
         pinned.value.length > 0 && pinned.value.every((p) => viewed.has(p.targetId));
     }
   } catch {
-    if (!silent) error.value = true;
+    if(current===version){
+      stale.value=silent;
+      error.value=!silent;
+    }
   } finally {
+    if(disposed||current!==version)return;
     loading.value = false;
+    refreshing.value=false;
     await nextTick();
-    if (!error.value) await restorePosition();
-    if (!disposed) setupObserver();
+    if (!error.value && current===version) await restorePosition();
+    if (!disposed && current===version && !stale.value) setupObserver();
   }
 }
 
 async function loadMore(): Promise<void> {
-  if (loadingMore.value || !nextCursor.value) return;
+  if (disposed || refreshing.value || loading.value || loadingMore.value || !nextCursor.value) return;
+  const current=version;
   loadingMore.value = true;
   loadMoreError.value = false;
   try {
     const feed = await getRecommendFeed(nextCursor.value.lastScore, nextCursor.value.lastId, channel.value);
+    if(disposed||current!==version)return;
     const seen=new Set(items.value.map(i=>i.id));
     items.value.push(...feed.items.filter(i=>visible(i)&&i.id!==announcement.value?.id&&!seen.has(i.id)));
     nextCursor.value = feed.nextCursor;
@@ -132,6 +161,12 @@ async function loadMore(): Promise<void> {
 }
 
 function selectChannel(next: Channel): void {
+  restore=null;
+  if(channel.value===next && items.value.length){
+    window.scrollTo({top:0,behavior:"instant"});
+    void loadFeed(true);
+    return;
+  }
   observer?.disconnect();
   window.scrollTo({top: 0, behavior: "instant"});
   channel.value = next;
@@ -169,7 +204,7 @@ function setupObserver(): void {
   if (!sentinelEl.value) return;
   observer = new IntersectionObserver(
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
+      if (!loadMoreError.value && entries.some((entry) => entry.isIntersecting)) {
         void loadMore();
       }
     },
@@ -186,10 +221,16 @@ onMounted(() => {
     nextCursor.value = snapshot.nextCursor;
     loading.value = false;
   }
+  window.addEventListener("online", reconnect);
   void loadFeed(Boolean(snapshot));
 });
 
+function reconnect(){
+  if(error.value || stale.value)void loadFeed(stale.value);
+  else if(loadMoreError.value)void loadMore();
+}
 onBeforeUnmount(() => {
+  window.removeEventListener("online", reconnect);
   disposed=true;
   observer?.disconnect();
   observer = null;
@@ -205,7 +246,7 @@ function goCreatePost(): void {
     <Teleport defer to="#feed-tools">
       <nav aria-label="首页信息流" class="stream-tabs">
         <button v-for="tab in channels" :key="tab.key" type="button"
-          :aria-pressed="channel === tab.key" :disabled="loading || loadingMore"
+          :aria-pressed="channel === tab.key" :disabled="loading || loadingMore || refreshing"
           :title="channel === tab.key ? '再次点击刷新' : tab.label" @click="selectChannel(tab.key)">
           {{ tab.label }}
           <AppSvgIcon v-if="channel === tab.key" name="refresh" :size="13" />
@@ -222,6 +263,8 @@ function goCreatePost(): void {
     </button>
     <SeasonPass/>
     <!-- 骨架屏 / 错误态 -->
+    <div v-if="refreshing" role="status" class="text-center text-sm text-primary py-2">正在刷新…</div>
+    <button v-if="stale" class="w-full py-3 text-sm text-primary bg-hover" @click="loadFeed(true)">刷新失败，已保留当前内容 · 点击重试</button>
     <FeedSkeleton v-if="loading" variant="elk" :count="5" />
     <ErrorState v-else-if="error" @retry="loadFeed" />
 

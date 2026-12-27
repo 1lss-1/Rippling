@@ -422,6 +422,15 @@ console.log("PASS feedback, reply, closed-state guard, log privacy, feed channel
 
 await call("reader","workload",null,403);
 const counters=await call("a","workload");
+assert.equal(counters.privacy,(await call("a","cases?queue=1&filter=privacy")).length);
+assert.ok(counters.withinDay<=counters.resolved);
+db.exec("INSERT INTO ticket(id,type,title,submittedBy,status,createdAt,updatedAt) VALUES('slow23','feedback','test','reader','open',datetime('now','-3 days'),CURRENT_TIMESTAMP)");
+assert.equal((await call("a","workload")).overdue,counters.overdue+1);
+db.exec("UPDATE ticket SET status='closed',updatedAt=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id='slow23'");
+const resolved=await call("a","workload");
+assert.equal(resolved.resolved,counters.resolved+1);
+assert.equal(resolved.withinDay,counters.withinDay);
+db.exec("DELETE FROM ticket WHERE id='slow23'");
 assert.equal(counters.posts,(await call("a","cases?queue=1")).length);
 assert.equal(counters.other,(await call("a","ticket/list?section=reports&status=open")).length);
 assert.equal(counters.tickets,(await call("a","ticket/list?section=feedback&status=open")).length);
